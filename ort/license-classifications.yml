@@ -89,14 +89,6 @@ categorizations:
     categories:
       - "permissive"
       - "include-in-notice-file"
-  - id: "BSD-2-Clause-FreeBSD"
-    categories:
-      - "permissive"
-      - "include-in-notice-file"
-  - id: "BSD-2-Clause-NetBSD"
-    categories:
-      - "permissive"
-      - "include-in-notice-file"
   - id: "BSD-3-Clause"
     categories:
       - "permissive"
@@ -116,10 +108,6 @@ categorizations:
   - id: "BUSL-1.1"
     categories:
       - "review-required"
-      - "include-in-notice-file"
-  - id: "bzip2-1.0.5"
-    categories:
-      - "permissive"
       - "include-in-notice-file"
   - id: "bzip2-1.0.6"
     categories:
@@ -223,7 +211,7 @@ categorizations:
       - "include-source-code-offer-in-notice-file"
   - id: "GPL-2.0-only WITH Font-exception-2.0"
     categories:
-      - "weak-copyleft"
+      - "strong-copyleft"
       - "include-in-notice-file"
       - "include-source-code-offer-in-notice-file"
   - id: "GPL-2.0-or-later"
