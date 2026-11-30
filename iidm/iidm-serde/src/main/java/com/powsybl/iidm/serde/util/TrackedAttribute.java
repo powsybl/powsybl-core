@@ -3,6 +3,7 @@ package com.powsybl.iidm.serde.util;
 
 import com.powsybl.commons.io.TreeDataWriter;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -40,7 +41,7 @@ public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWrit
     public record Snapshot<T>(TrackedAttribute<T> trackedAttribute, T attribueValue) {
         public Optional<Consumer<TreeDataWriter>> diff() {
             T attribueValueAfter = trackedAttribute.getter().get();
-            return !attribueValue.equals(attribueValueAfter)
+            return !Objects.equals(attribueValue, attribueValueAfter)
                     ? Optional.of(writer -> trackedAttribute.writer().write(writer, trackedAttribute.name(), attribueValueAfter))
                     : Optional.empty();
         }
