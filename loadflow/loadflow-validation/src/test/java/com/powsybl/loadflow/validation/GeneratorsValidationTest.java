@@ -382,6 +382,44 @@ class GeneratorsValidationTest extends AbstractValidationTest {
         assertFalse(result);
     }
 
+    @DisplayName("Rule: Active power p matches expected setpoint computed with the balance type guesser of the generator data")
+    @Test
+    void checkGeneratorShouldUseGuesserOfGeneratorData() {
+        // Given: a network balanced proportionally to generation P (same data as BalanceTypeGuesserTest)
+        Network network = mock(Network.class);
+        Generator gen1 = mockGenerator("gen1", -126.083, 126.0, 0.0, 500.0);
+        Generator gen2 = mockGenerator("gen2", -129.085, 129.0, 0.0, 500.0);
+        Generator gen3 = mockGenerator("gen3", -155.236, 195.107, -227.5, 227.5);
+        when(network.getGeneratorStream()).thenAnswer(dummy -> Stream.of(gen1, gen2, gen3));
+        BalanceTypeGuesser guesser = new BalanceTypeGuesser(network, 0.1);
+        assertEquals(BalanceType.PROPORTIONAL_TO_GENERATION_P, guesser.getBalanceType());
+
+        double genTargetP = 100.0;
+        double genMinP = 0.0;
+        double genMaxP = 200.0;
+        double balancedP = new GeneratorData("gen", Double.NaN, q, v, genTargetP, targetQ, targetV, regulationMode, regulating, genMinP, genMaxP, minQ, maxQ,
+                connected, mainComponent, guesser).expectedP();
+        assertNotEquals(genTargetP, balancedP, 1.0);
+
+        // When / Then: p matches the balanced setpoint with the network guesser, not targetP without balancing
+        assertTrue(GeneratorsValidation.checkGenerator(new GeneratorData("gen", -balancedP, q, v, genTargetP, targetQ, targetV, regulationMode, regulating,
+                genMinP, genMaxP, minQ, maxQ, connected, mainComponent, guesser), strictConfig, NullWriter.INSTANCE));
+        assertFalse(GeneratorsValidation.checkGenerator(new GeneratorData("gen", -balancedP, q, v, genTargetP, targetQ, targetV, regulationMode, regulating,
+                genMinP, genMaxP, minQ, maxQ, connected, mainComponent, BalanceTypeGuesser.NO_BALANCING_GUESSER), strictConfig, NullWriter.INSTANCE));
+    }
+
+    private static Generator mockGenerator(String id, double p, double targetP, double minP, double maxP) {
+        Terminal terminal = mock(Terminal.class);
+        when(terminal.getP()).thenReturn(p);
+        Generator gen = mock(Generator.class);
+        when(gen.getId()).thenReturn(id);
+        when(gen.getTerminal()).thenReturn(terminal);
+        when(gen.getTargetP()).thenReturn(targetP);
+        when(gen.getMinP()).thenReturn(minP);
+        when(gen.getMaxP()).thenReturn(maxP);
+        return gen;
+    }
+
     @DisplayName("Rule: If voltage regulator is disabled, reactive power Q matches targetQ")
     @Test
     void checkGeneratorsShouldFailWhenVoltageRegulatorDisabledAndQNotMatchTargetQ() {

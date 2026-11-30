@@ -24,8 +24,12 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.io.IOException;
+import java.io.StringWriter;
+import java.io.Writer;
+import java.nio.file.Files;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -90,6 +94,7 @@ class TransformersValidationTest extends AbstractValidationTest {
         Mockito.when(transformer.getId()).thenReturn("transformer");
         Mockito.when(transformer.getTerminal1()).thenReturn(terminal);
         Mockito.when(transformer.getRatioTapChanger()).thenReturn(ratioTapChanger);
+        Mockito.when(transformer.hasRatioTapChanger()).thenReturn(true);
     }
 
     @Test
@@ -132,6 +137,26 @@ class TransformersValidationTest extends AbstractValidationTest {
 
         ValidationWriter validationWriter = ValidationUtils.createValidationWriter(network.getId(), strictConfig, NullWriter.INSTANCE, ValidationType.TWTS);
         assertTrue(ValidationType.TWTS.check(network, strictConfig, validationWriter));
+    }
+
+    @Test
+    void checkNetworkTwtsWritesTwtsTable() throws IOException {
+        Network network = Mockito.mock(Network.class);
+        Mockito.when(network.getId()).thenReturn("network");
+        Mockito.when(network.getTwoWindingsTransformerStream()).thenAnswer(dummy -> Stream.of(transformer));
+
+        Writer writer = new StringWriter();
+        assertTrue(TransformersValidation.checkTransformers(network, strictConfig, writer));
+        String content = writer.toString();
+        assertEquals(String.join(System.lineSeparator(),
+                "network TWTS check",
+                "id;characteristic;value",
+                "transformer;error;0.0226000",
+                "transformer;upIncrement;0.906257",
+                "transformer;downIncrement;-0.800773"), content.trim());
+
+        assertTrue(TransformersValidation.checkTransformers(network, strictConfig, data));
+        assertEquals(content, Files.readString(data));
     }
 
     @DisplayName("Rule: voltage is lower than target")
