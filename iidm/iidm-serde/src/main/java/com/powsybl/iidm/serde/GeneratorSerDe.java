@@ -15,7 +15,7 @@ import com.powsybl.iidm.serde.util.IidmSerDeUtil;
 import com.powsybl.iidm.serde.util.TrackedAttribute;
 import org.jspecify.annotations.NonNull;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -124,7 +124,7 @@ class GeneratorSerDe extends AbstractComplexIdentifiableSerDe<Generator, Generat
          <xs:attribute name="localTargetQ" use="optional" type="xs:double"/>
          <xs:attribute name="localTargetV" use="optional" type="xs:double"/>
          */
-        List<TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
+        List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(3) { };
         trackedAttributes.add(TrackedAttribute.ofDouble("targetP", generator::getTargetP));
         trackedAttributes.add(TrackedAttribute.ofDouble("localTargetQ", generator::getLocalTargetQ));
         trackedAttributes.add(TrackedAttribute.ofDouble("localTargetV", generator::getLocalTargetV));

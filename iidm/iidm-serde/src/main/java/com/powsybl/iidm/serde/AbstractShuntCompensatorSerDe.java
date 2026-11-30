@@ -15,7 +15,7 @@ import com.powsybl.iidm.serde.util.TrackedAttribute;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
@@ -133,7 +133,7 @@ abstract class AbstractShuntCompensatorSerDe extends AbstractComplexIdentifiable
          <xs:attribute name="solvedSectionCount" type="xs:int"/>
          <xs:attribute name="localTargetV" use="optional" type="xs:double"/>
          */
-        List<TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
+        List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(3) { };
         trackedAttributes.add(TrackedAttribute.ofInt(SECTION_COUNT, shuntCompensator::getSectionCount));
         trackedAttributes.add(TrackedAttribute.ofInt("solvedSectionCount", shuntCompensator::getSolvedSectionCount));
         trackedAttributes.add(TrackedAttribute.ofDouble(LOCAL_TARGET_V, shuntCompensator::getLocalTargetV));

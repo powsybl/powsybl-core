@@ -12,7 +12,7 @@ import com.powsybl.iidm.network.BoundaryLine.Generation;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
 import com.powsybl.iidm.serde.util.TrackedAttribute;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -125,7 +125,7 @@ class BoundaryLineSerDe extends AbstractSimpleIdentifiableSerDe<BoundaryLine, Bo
          <xs:attribute name="generationTargetQ" use="optional" type="xs:double"/>
          */
         Generation generation = boundaryLine.getGeneration();
-        List<TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
+        List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
         trackedAttributes.add(TrackedAttribute.ofDouble("p0", boundaryLine::getP0));
         trackedAttributes.add(TrackedAttribute.ofDouble("q0", boundaryLine::getQ0));
         trackedAttributes.add(TrackedAttribute.ofBoolean("generationVoltageRegulationOn", generation::isVoltageRegulationOn));

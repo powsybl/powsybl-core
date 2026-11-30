@@ -13,7 +13,7 @@ import com.powsybl.iidm.network.DcTerminal;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.serde.util.TrackedAttribute;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
@@ -59,7 +59,7 @@ public class DcLineSerDe extends AbstractSimpleIdentifiableSerDe<DcLine, DcLineA
 
         DcTerminal dcTerminal1 = dcLine.getDcTerminal1();
         DcTerminal dcTerminal2 = dcLine.getDcTerminal2();
-        List<TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
+        List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
         trackedAttributes.add(TrackedAttribute.ofBoolean("connected1", dcTerminal1::isConnected));
         trackedAttributes.add(TrackedAttribute.ofBoolean("connected2", dcTerminal1::isConnected));
         trackedAttributes.addAll(getTrackedAttributePI(dcTerminal1).toList());

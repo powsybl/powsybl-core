@@ -12,7 +12,7 @@ import com.powsybl.iidm.network.ThreeWindingsTransformerAdder.LegAdder;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
 import com.powsybl.iidm.serde.util.TrackedAttribute;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
@@ -141,7 +141,7 @@ class ThreeWindingsTransformerSerDe extends AbstractTransformerSerDe<ThreeWindin
          <xs:attribute name="p3" use="optional" type="xs:double"/>
          <xs:attribute name="q3" use="optional" type="xs:double"/>
          */
-        List<TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
+        List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
         ///FIXME add bus and connectableBus
         trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getLeg1().getTerminal()::getP));
         trackedAttributes.add(TrackedAttribute.ofDouble("q1", twt.getLeg1().getTerminal()::getQ));
