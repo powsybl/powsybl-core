@@ -309,6 +309,70 @@ public final class VoltageRegulationUtils {
     public record VoltageRegulationData(RegulationMode regulationMode, double targetV, double targetQ, double targetValue) { }
 
     /**
+     * Gives the result of {@link VoltageRegulationHolder#isWithMode(RegulationMode)} from values.
+     * If the holder has no voltage regulation, the method returns true for the REACTIVE_POWER mode.
+     *
+     * @param withVoltageRegulation true if the holder has a voltage regulation
+     * @param regulationMode the mode of the voltage regulation
+     * @param mode the mode to check
+     */
+    public static boolean holderIsWithMode(boolean withVoltageRegulation, RegulationMode regulationMode, RegulationMode mode) {
+        if (mode == null) {
+            return false;
+        }
+        if (REACTIVE_POWER == mode && !withVoltageRegulation) {
+            return true;
+        }
+        return withVoltageRegulation && mode == regulationMode;
+    }
+
+    /**
+     * Gives the result of {@link VoltageRegulationHolder#isRegulatingWithMode(RegulationMode)} from values.
+     * If the holder has no voltage regulation, the method returns true for the REACTIVE_POWER mode.
+     *
+     * @param withVoltageRegulation true if the holder has a voltage regulation
+     * @param regulating the regulating status of the voltage regulation
+     * @param regulationMode the mode of the voltage regulation
+     * @param mode the mode to check
+     */
+    public static boolean holderIsRegulatingWithMode(boolean withVoltageRegulation, boolean regulating, RegulationMode regulationMode, RegulationMode mode) {
+        if (REACTIVE_POWER == mode && !withVoltageRegulation) {
+            return true;
+        }
+        return withVoltageRegulation && regulating && regulationMode == mode;
+    }
+
+    /**
+     * Gives the result of {@link VoltageRegulationHolder#getRegulatingTargetV()} from values.
+     * If the holder regulates in VOLTAGE or VOLTAGE_PER_REACTIVE_POWER mode with a regulating terminal, the method returns the target value.
+     * If not, it returns the local target voltage.
+     *
+     * @param voltageMode true if the holder is with the VOLTAGE or the VOLTAGE_PER_REACTIVE_POWER mode
+     * @param regulatingTerminal true if the voltage regulation has a regulating terminal
+     * @param targetValue the target value of the voltage regulation
+     * @param localTargetV the local target voltage of the holder
+     */
+    public static double holderRegulatingTargetV(boolean voltageMode, boolean regulatingTerminal, double targetValue, double localTargetV) {
+        return voltageMode && regulatingTerminal ? targetValue : localTargetV;
+    }
+
+    /**
+     * Gives the result of {@link VoltageRegulationHolder#getRegulatingTargetQ()} from values.
+     * If the holder regulates in REACTIVE_POWER mode with a regulating terminal, the method returns the target value
+     * in the sign convention of the holder. If not, it returns the local target reactive power.
+     *
+     * @param reactivePowerMode true if the holder is with the REACTIVE_POWER mode
+     * @param regulatingTerminal true if the voltage regulation has a regulating terminal
+     * @param targetValue the target value of the voltage regulation
+     * @param localTargetQ the local target reactive power of the holder
+     * @param signToUseLoadConvention the sign that {@link #getSignToUseLoadSignConvention(VoltageRegulationHolder)} gives for the holder
+     */
+    public static double holderRegulatingTargetQ(boolean reactivePowerMode, boolean regulatingTerminal, double targetValue, double localTargetQ,
+                                                 int signToUseLoadConvention) {
+        return reactivePowerMode && regulatingTerminal ? signToUseLoadConvention * targetValue : localTargetQ;
+    }
+
+    /**
      * Determines the sign convention to be used for the `targetValue` parameter when regulating in the REACTIVE_POWER mode.
      * The sign depends on the type of VoltageRegulationHolder.
      *

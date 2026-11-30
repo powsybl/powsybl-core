@@ -180,4 +180,43 @@ class VoltageRegulationUtilsTest {
         assertTrue(Double.isNaN(voltageRegulationData.targetValue()));
     }
 
+    @Test
+    void holderIsWithMode() {
+        // Without a voltage regulation, only the reactive power mode is true
+        assertTrue(VoltageRegulationUtils.holderIsWithMode(false, null, REACTIVE_POWER));
+        assertFalse(VoltageRegulationUtils.holderIsWithMode(false, null, VOLTAGE));
+        assertFalse(VoltageRegulationUtils.holderIsWithMode(false, null, null));
+        assertTrue(VoltageRegulationUtils.holderIsWithMode(true, VOLTAGE, VOLTAGE));
+        assertFalse(VoltageRegulationUtils.holderIsWithMode(true, VOLTAGE, REACTIVE_POWER));
+        assertFalse(VoltageRegulationUtils.holderIsWithMode(true, VOLTAGE, null));
+        assertFalse(VoltageRegulationUtils.holderIsWithMode(true, null, VOLTAGE));
+    }
+
+    @Test
+    void holderIsRegulatingWithMode() {
+        assertTrue(VoltageRegulationUtils.holderIsRegulatingWithMode(false, false, null, REACTIVE_POWER));
+        assertFalse(VoltageRegulationUtils.holderIsRegulatingWithMode(false, false, null, VOLTAGE));
+        assertTrue(VoltageRegulationUtils.holderIsRegulatingWithMode(true, true, VOLTAGE, VOLTAGE));
+        assertFalse(VoltageRegulationUtils.holderIsRegulatingWithMode(true, false, VOLTAGE, VOLTAGE));
+        assertFalse(VoltageRegulationUtils.holderIsRegulatingWithMode(true, true, REACTIVE_POWER, VOLTAGE));
+        // A regulating regulation without a mode is regulating with the null mode, as before
+        assertTrue(VoltageRegulationUtils.holderIsRegulatingWithMode(true, true, null, null));
+    }
+
+    @Test
+    void holderRegulatingTargetV() {
+        // The target value applies only to a voltage mode with a regulating terminal
+        assertEquals(402.0, VoltageRegulationUtils.holderRegulatingTargetV(true, true, 402.0, 401.0), 0.0);
+        assertEquals(401.0, VoltageRegulationUtils.holderRegulatingTargetV(true, false, 402.0, 401.0), 0.0);
+        assertEquals(401.0, VoltageRegulationUtils.holderRegulatingTargetV(false, true, 402.0, 401.0), 0.0);
+    }
+
+    @Test
+    void holderRegulatingTargetQ() {
+        // The target value applies only to the reactive power mode with a regulating terminal, in the sign convention of the holder
+        assertEquals(-12.0, VoltageRegulationUtils.holderRegulatingTargetQ(true, true, 12.0, 11.0, -1), 0.0);
+        assertEquals(12.0, VoltageRegulationUtils.holderRegulatingTargetQ(true, true, 12.0, 11.0, 1), 0.0);
+        assertEquals(11.0, VoltageRegulationUtils.holderRegulatingTargetQ(true, false, 12.0, 11.0, -1), 0.0);
+        assertEquals(11.0, VoltageRegulationUtils.holderRegulatingTargetQ(false, true, 12.0, 11.0, -1), 0.0);
+    }
 }
