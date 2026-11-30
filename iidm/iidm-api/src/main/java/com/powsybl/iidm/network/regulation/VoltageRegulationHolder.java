@@ -93,12 +93,9 @@ public interface VoltageRegulationHolder<T extends VoltageRegulationHolder<T>> {
      */
     default boolean isRegulatingWithMode(RegulationMode mode) {
         VoltageRegulation voltageRegulation = getVoltageRegulation();
-        if (RegulationMode.REACTIVE_POWER == mode && voltageRegulation == null) {
-            return true;
-        }
-        return voltageRegulation != null
-            && voltageRegulation.isRegulating()
-            && voltageRegulation.getMode() == mode;
+        return VoltageRegulationUtils.holderIsRegulatingWithMode(voltageRegulation != null,
+            voltageRegulation != null && voltageRegulation.isRegulating(),
+            voltageRegulation != null ? voltageRegulation.getMode() : null, mode);
     }
 
     /**
@@ -117,13 +114,8 @@ public interface VoltageRegulationHolder<T extends VoltageRegulationHolder<T>> {
      */
     default boolean isWithMode(RegulationMode mode) {
         VoltageRegulation voltageRegulation = getVoltageRegulation();
-        if (mode == null) {
-            return false;
-        }
-        if (RegulationMode.REACTIVE_POWER.equals(mode) && voltageRegulation == null) {
-            return true;
-        }
-        return voltageRegulation != null && mode.equals(voltageRegulation.getMode());
+        return VoltageRegulationUtils.holderIsWithMode(voltageRegulation != null,
+            voltageRegulation != null ? voltageRegulation.getMode() : null, mode);
     }
 
     /**
@@ -136,10 +128,10 @@ public interface VoltageRegulationHolder<T extends VoltageRegulationHolder<T>> {
      * Otherwise, the local target voltage value is returned.
      */
     default double getRegulatingTargetV() {
-        if ((isWithMode(RegulationMode.VOLTAGE) || isWithMode(RegulationMode.VOLTAGE_PER_REACTIVE_POWER)) && hasRegulatingTerminal()) {
-            return getVoltageRegulation().getTargetValue();
-        }
-        return getLocalTargetV();
+        boolean voltageMode = isWithMode(RegulationMode.VOLTAGE) || isWithMode(RegulationMode.VOLTAGE_PER_REACTIVE_POWER);
+        boolean regulatingTerminal = hasRegulatingTerminal();
+        return VoltageRegulationUtils.holderRegulatingTargetV(voltageMode, regulatingTerminal,
+            regulatingTerminal ? getVoltageRegulation().getTargetValue() : Double.NaN, getLocalTargetV());
     }
 
     /**
@@ -160,11 +152,10 @@ public interface VoltageRegulationHolder<T extends VoltageRegulationHolder<T>> {
      * </p>
      */
     default double getRegulatingTargetQ() {
-        if (isWithMode(RegulationMode.REACTIVE_POWER) && hasRegulatingTerminal()) {
-            int signToUseLoadConvention = VoltageRegulationUtils.getSignToUseLoadSignConvention(this);
-            return signToUseLoadConvention * getVoltageRegulation().getTargetValue();
-        }
-        return getLocalTargetQ();
+        boolean regulatingTerminal = hasRegulatingTerminal();
+        return VoltageRegulationUtils.holderRegulatingTargetQ(isWithMode(RegulationMode.REACTIVE_POWER), regulatingTerminal,
+            regulatingTerminal ? getVoltageRegulation().getTargetValue() : Double.NaN, getLocalTargetQ(),
+            VoltageRegulationUtils.getSignToUseLoadSignConvention(this));
     }
 
     /**
