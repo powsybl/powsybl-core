@@ -9,6 +9,7 @@ package com.powsybl.iidm.serde;
 
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.OptionalDouble;
 import java.util.stream.Stream;
@@ -52,7 +53,7 @@ public class AreaSerDe extends AbstractSimpleIdentifiableSerDe<Area, AreaAdder, 
          <xs:attribute name="interchangeTarget" use="optional" type="xs:double"/>
          */
         writeVariantDiff(network, variantId, context, getRootElementName(), Stream.of(
-                NetworkSerDe.TrackedAttribute.ofDouble("interchangeTarget", area.getInterchangeTarget()::getAsDouble)
+                TrackedAttribute.ofDouble("interchangeTarget", area.getInterchangeTarget()::getAsDouble)
         ));
     }
 

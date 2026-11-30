@@ -12,6 +12,7 @@ import com.powsybl.iidm.network.extensions.removed.RemoteReactivePowerControl;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.serde.extensions.RemoteReactivePowerControlSerDe;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 import org.jspecify.annotations.NonNull;
 
 import java.util.LinkedList;
@@ -123,10 +124,10 @@ class GeneratorSerDe extends AbstractComplexIdentifiableSerDe<Generator, Generat
          <xs:attribute name="localTargetQ" use="optional" type="xs:double"/>
          <xs:attribute name="localTargetV" use="optional" type="xs:double"/>
          */
-        List<NetworkSerDe.TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble("targetP", generator::getTargetP));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble("localTargetQ", generator::getLocalTargetQ));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble("localTargetV", generator::getLocalTargetV));
+        List<TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
+        trackedAttributes.add(TrackedAttribute.ofDouble("targetP", generator::getTargetP));
+        trackedAttributes.add(TrackedAttribute.ofDouble("localTargetQ", generator::getLocalTargetQ));
+        trackedAttributes.add(TrackedAttribute.ofDouble("localTargetV", generator::getLocalTargetV));
         writeVariantDiff(network, variantId, context, getRootElementName(), trackedAttributes.stream());
     }
 

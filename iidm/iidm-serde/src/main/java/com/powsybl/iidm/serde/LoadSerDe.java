@@ -62,8 +62,8 @@ class LoadSerDe extends AbstractComplexIdentifiableSerDe<Load, LoadAdder, Voltag
          <xs:attribute name="q0" use="required" type="xs:double"/>
          */
         writeVariantDiff(network, variantId, context, getRootElementName(), Stream.concat(
-                Stream.of(NetworkSerDe.TrackedAttribute.ofDouble("p0", load::getP0)),
-                Stream.of(NetworkSerDe.TrackedAttribute.ofDouble("q0", load::getQ0))
+                Stream.of(TrackedAttribute.ofDouble("p0", load::getP0)),
+                Stream.of(TrackedAttribute.ofDouble("q0", load::getQ0))
         ));
     }
 

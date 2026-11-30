@@ -14,6 +14,7 @@ import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.ThreeWindingsTransformerAdder.LegAdder;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
 import com.powsybl.iidm.serde.util.TopologyLevelUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -241,11 +242,11 @@ public final class ConnectableSerDeUtil {
         writer.writeDoubleAttribute("dcI" + numSuffix, t.getI());
     }
 
-    public static Stream<NetworkSerDe.TrackedAttribute<Double>> getTrackedAttributePI(DcTerminal t) {
+    public static Stream<TrackedAttribute<Double>> getTrackedAttributePI(DcTerminal t) {
         String numSuffix = dcTerminalNumSuffix(t);
         return Stream.of(
-            NetworkSerDe.TrackedAttribute.ofDouble("dcP" + numSuffix, t::getP),
-            NetworkSerDe.TrackedAttribute.ofDouble("dcI" + numSuffix, t::getI));
+            TrackedAttribute.ofDouble("dcP" + numSuffix, t::getP),
+            TrackedAttribute.ofDouble("dcI" + numSuffix, t::getI));
     }
 
     public static void readPI(DcTerminal t, TreeDataReader reader) {

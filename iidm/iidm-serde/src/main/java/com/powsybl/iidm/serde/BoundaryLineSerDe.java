@@ -10,6 +10,7 @@ package com.powsybl.iidm.serde;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.BoundaryLine.Generation;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.LinkedList;
 import java.util.List;
@@ -124,13 +125,13 @@ class BoundaryLineSerDe extends AbstractSimpleIdentifiableSerDe<BoundaryLine, Bo
          <xs:attribute name="generationTargetQ" use="optional" type="xs:double"/>
          */
         Generation generation = boundaryLine.getGeneration();
-        List<NetworkSerDe.TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble("p0", boundaryLine::getP0));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble("q0", boundaryLine::getQ0));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofBoolean("generationVoltageRegulationOn", generation::isVoltageRegulationOn));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble(GENERATION_TARGET_P, generation::getTargetP));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble(GENERATION_TARGET_V, generation::getTargetV));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble(GENERATION_TARGET_Q, generation::getTargetQ));
+        List<TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
+        trackedAttributes.add(TrackedAttribute.ofDouble("p0", boundaryLine::getP0));
+        trackedAttributes.add(TrackedAttribute.ofDouble("q0", boundaryLine::getQ0));
+        trackedAttributes.add(TrackedAttribute.ofBoolean("generationVoltageRegulationOn", generation::isVoltageRegulationOn));
+        trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_P, generation::getTargetP));
+        trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_V, generation::getTargetV));
+        trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_Q, generation::getTargetQ));
         writeVariantDiff(network, variantId, context, getRootElementName(), trackedAttributes.stream());
     }
 

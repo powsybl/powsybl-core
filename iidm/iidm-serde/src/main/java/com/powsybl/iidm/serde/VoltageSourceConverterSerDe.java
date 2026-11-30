@@ -12,6 +12,7 @@ import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.util.VoltageRegulationUtils;
 import com.powsybl.iidm.network.util.VoltageRegulationUtils.VoltageRegulationData;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -65,8 +66,8 @@ public class VoltageSourceConverterSerDe extends AbstractAcDcConverterSerDe<Volt
          <xs:attribute name="localTargetQ" use="optional" type="xs:double"/>
          */
         writeVariantDiff(network, variantId, context, getRootElementName(), Stream.concat(
-                Stream.of(NetworkSerDe.TrackedAttribute.ofDouble(LOCAL_TARGET_V, vsc::getLocalTargetV)),
-                Stream.of(NetworkSerDe.TrackedAttribute.ofDouble(LOCAL_TARGET_Q, vsc::getLocalTargetQ))));
+                Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_V, vsc::getLocalTargetV)),
+                Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_Q, vsc::getLocalTargetQ))));
     }
 
     @Override

@@ -10,6 +10,7 @@ package com.powsybl.iidm.serde;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,7 +56,7 @@ class OverloadManagementSystemSerDe extends AbstractComplexIdentifiableSerDe<Ove
          <xs:attribute name="enabled" use="optional" type="xs:boolean"/>
          */
         writeVariantDiff(network, variantId, context, getRootElementName(), Stream.of(
-                NetworkSerDe.TrackedAttribute.ofBoolean("v", oms::isEnabled)
+                TrackedAttribute.ofBoolean("v", oms::isEnabled)
         ));
     }
 

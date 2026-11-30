@@ -11,6 +11,7 @@ import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.extensions.removed.VoltageRegulationExtension;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 import org.jspecify.annotations.NonNull;
 
 import java.util.LinkedList;
@@ -75,10 +76,10 @@ class BatterySerDe extends AbstractSimpleIdentifiableSerDe<Battery, BatteryAdder
          <xs:attribute name="localTargetV" use="optional" type="xs:double"/>
          <xs:attribute name="localTargetQ" use="required" type="xs:double"/>
          **/
-        List<NetworkSerDe.TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble("targetP", battery::getTargetP));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble("localTargetQ", battery::getLocalTargetQ));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble("localTargetV", battery::getLocalTargetV));
+        List<TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
+        trackedAttributes.add(TrackedAttribute.ofDouble("targetP", battery::getTargetP));
+        trackedAttributes.add(TrackedAttribute.ofDouble("localTargetQ", battery::getLocalTargetQ));
+        trackedAttributes.add(TrackedAttribute.ofDouble("localTargetV", battery::getLocalTargetV));
         writeVariantDiff(network, variantId, context, getRootElementName(), trackedAttributes.stream());
     }
 

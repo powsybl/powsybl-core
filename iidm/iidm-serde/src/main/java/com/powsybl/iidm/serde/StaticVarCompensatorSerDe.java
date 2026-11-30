@@ -12,6 +12,7 @@ import com.powsybl.iidm.network.extensions.removed.VoltagePerReactivePowerContro
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.serde.extensions.VoltagePerReactivePowerControlSerDe;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -123,8 +124,8 @@ public class StaticVarCompensatorSerDe extends AbstractComplexIdentifiableSerDe<
          <xs:attribute name="localTargetQ" use="optional" type="xs:double"/>
          */
         writeVariantDiff(network, variantId, context, getRootElementName(), Stream.concat(
-                Stream.of(NetworkSerDe.TrackedAttribute.ofDouble(LOCAL_TARGET_V, svc::getLocalTargetV)),
-                Stream.of(NetworkSerDe.TrackedAttribute.ofDouble(LOCAL_TARGET_Q, svc::getLocalTargetQ))));
+                Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_V, svc::getLocalTargetV)),
+                Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_Q, svc::getLocalTargetQ))));
     }
 
     @Override

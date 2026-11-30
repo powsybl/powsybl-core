@@ -10,6 +10,7 @@ package com.powsybl.iidm.serde;
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.HvdcLineAdder;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.stream.Stream;
 
@@ -49,8 +50,8 @@ class HvdcLineSerDe extends AbstractSimpleIdentifiableSerDe<HvdcLine, HvdcLineAd
          <xs:attribute name="convertersMode" use="required" type="iidm:ConvertersMode"/>
          */
         writeVariantDiff(network, variantId, context, getRootElementName(), Stream.concat(
-                Stream.of(NetworkSerDe.TrackedAttribute.ofDouble("activePowerSetpoint", l::getActivePowerSetpoint)),
-                Stream.of(NetworkSerDe.TrackedAttribute.ofEnum("convertersMode", l::getConvertersMode))));
+                Stream.of(TrackedAttribute.ofDouble("activePowerSetpoint", l::getActivePowerSetpoint)),
+                Stream.of(TrackedAttribute.ofEnum("convertersMode", l::getConvertersMode))));
     }
 
     @Override

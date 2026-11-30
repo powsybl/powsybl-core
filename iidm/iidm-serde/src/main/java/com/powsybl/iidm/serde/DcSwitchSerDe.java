@@ -12,6 +12,7 @@ import com.powsybl.iidm.network.DcSwitchAdder;
 import com.powsybl.iidm.network.DcSwitchKind;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.stream.Stream;
 
@@ -44,7 +45,7 @@ public class DcSwitchSerDe extends AbstractSimpleIdentifiableSerDe<DcSwitch, DcS
     @Override
     public void writeVariantState(DcSwitch dcSwitch, Network network, NetworkSerializerContext context, String variantId) {
         writeVariantDiff(network, variantId, context, getRootElementName(), Stream.of(
-                NetworkSerDe.TrackedAttribute.ofBoolean("open", dcSwitch::isOpen)
+                TrackedAttribute.ofBoolean("open", dcSwitch::isOpen)
         ));
     }
 

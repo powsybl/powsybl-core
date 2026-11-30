@@ -11,6 +11,7 @@ import com.powsybl.commons.PowsyblException;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -132,10 +133,10 @@ abstract class AbstractShuntCompensatorSerDe extends AbstractComplexIdentifiable
          <xs:attribute name="solvedSectionCount" type="xs:int"/>
          <xs:attribute name="localTargetV" use="optional" type="xs:double"/>
          */
-        List<NetworkSerDe.TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofInt(SECTION_COUNT, shuntCompensator::getSectionCount));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofInt("solvedSectionCount", shuntCompensator::getSolvedSectionCount));
-        trackedAttributes.add(NetworkSerDe.TrackedAttribute.ofDouble(LOCAL_TARGET_V, shuntCompensator::getLocalTargetV));
+        List<TrackedAttribute<?>> trackedAttributes = new LinkedList<>() { };
+        trackedAttributes.add(TrackedAttribute.ofInt(SECTION_COUNT, shuntCompensator::getSectionCount));
+        trackedAttributes.add(TrackedAttribute.ofInt("solvedSectionCount", shuntCompensator::getSolvedSectionCount));
+        trackedAttributes.add(TrackedAttribute.ofDouble(LOCAL_TARGET_V, shuntCompensator::getLocalTargetV));
         writeVariantDiff(network, variantId, context, getRootElementName(), trackedAttributes.stream());
     }
 
