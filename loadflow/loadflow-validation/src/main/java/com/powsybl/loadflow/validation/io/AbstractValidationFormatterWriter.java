@@ -62,13 +62,13 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
     protected TableFormatter formatter;
     protected String invalidString;
     protected boolean preLoadflowValidationCompleted = false;
-    private final ElementWriter<BranchData> flowsWriter = new ElementWriter<>("branch", BranchData::getId, BranchData::createEmpty, this::writeBranch);
-    private final ElementWriter<GeneratorData> generatorsWriter = new ElementWriter<>("generator", GeneratorData::generatorId, GeneratorData::createEmpty, this::writeGenerator);
-    private final ElementWriter<BusData> busesWriter = new ElementWriter<>("bus", BusData::busId, BusData::createEmpty, this::writeBus);
-    private final ElementWriter<SvcData> svcsWriter = new ElementWriter<>("svc", SvcData::svcId, SvcData::createEmpty, this::writeSvc);
-    private final ElementWriter<ShuntData> shuntsWriter = new ElementWriter<>("shunt", ShuntData::shuntId, ShuntData::createEmpty, this::writeShunt);
-    private final ElementWriter<TransformerData> twtsWriter = new ElementWriter<>("twt", TransformerData::twtId, TransformerData::createEmpty, this::writeT2wt);
-    private final ElementWriter<TwtData> twts3wWriter = new ElementWriter<>("t3wt", TwtData::getId, TwtData::createEmpty, this::writeT3wt);
+    private final ElementWriter<BranchData> flowsWriter = new ElementWriter<>("branch", ValidationTableColumns.flows(), BranchData::createEmpty);
+    private final ElementWriter<GeneratorData> generatorsWriter = new ElementWriter<>("generator", ValidationTableColumns.generators(), GeneratorData::createEmpty);
+    private final ElementWriter<BusData> busesWriter = new ElementWriter<>("bus", ValidationTableColumns.buses(), BusData::createEmpty);
+    private final ElementWriter<SvcData> svcsWriter = new ElementWriter<>("svc", ValidationTableColumns.svcs(), SvcData::createEmpty);
+    private final ElementWriter<ShuntData> shuntsWriter = new ElementWriter<>("shunt", ValidationTableColumns.shunts(), ShuntData::createEmpty);
+    private final ElementWriter<TransformerData> twtsWriter = new ElementWriter<>("twt", ValidationTableColumns.twts(() -> invalidString), TransformerData::createEmpty);
+    private final ElementWriter<TwtData> twts3wWriter = new ElementWriter<>("t3wt", ValidationTableColumns.twts3w(), TwtData::createEmpty);
 
     protected TableFormatter createTableFormatter(String id, Class<? extends TableFormatterFactory> formatterFactoryClass,
                                                   TableFormatterConfig formatterConfig, Writer writer, ValidationType validationType) {
@@ -83,8 +83,11 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
 
     protected abstract Column[] getColumns();
 
-    protected String getValidated(boolean validated) {
-        return validated ? SUCCESS : FAIL;
+    /**
+     * Columns of the table, depending on the validation type.
+     */
+    protected ValidationColumns<?> getValidationColumns() {
+        return getElementWriter().columns;
     }
 
     @Override
@@ -92,49 +95,43 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
         flowsWriter.write(validatedBranchData);
     }
 
-    protected abstract void writeBranch(Validated<BranchData> v, Validated<BranchData> validatedFlow, boolean found, boolean writeValues) throws IOException;
-
     @Override
     public void writeGenerator(Validated<GeneratorData> validatedGeneratorData) throws IOException {
         generatorsWriter.write(validatedGeneratorData);
     }
-
-    protected abstract void writeGenerator(Validated<GeneratorData> v, Validated<GeneratorData> validatedGenerator, boolean found, boolean writeValues) throws IOException;
 
     @Override
     public void writeBus(Validated<BusData> validatedBusData) throws IOException {
         busesWriter.write(validatedBusData);
     }
 
-    protected abstract void writeBus(Validated<BusData> v, Validated<BusData> validatedBus, boolean found, boolean writeValues) throws IOException;
-
     @Override
     public void writeSvc(Validated<SvcData> validatedSvcData) throws IOException {
         svcsWriter.write(validatedSvcData);
     }
-
-    protected abstract void writeSvc(Validated<SvcData> v, Validated<SvcData> validatedSvc, boolean found, boolean writeValues) throws IOException;
 
     @Override
     public void writeShunt(Validated<ShuntData> validatedShuntData) throws IOException {
         shuntsWriter.write(validatedShuntData);
     }
 
-    protected abstract void writeShunt(Validated<ShuntData> v, Validated<ShuntData> validatedShunt, boolean found, boolean writeValues) throws IOException;
-
     @Override
     public void writeT2wt(Validated<TransformerData> validatedT2wtData) throws IOException {
         twtsWriter.write(validatedT2wtData);
     }
-
-    protected abstract void writeT2wt(Validated<TransformerData> v, Validated<TransformerData> twtData, boolean found, boolean writeValues) throws IOException;
 
     @Override
     public void writeT3wt(Validated<TwtData> validatedTwtData) throws IOException {
         twts3wWriter.write(validatedTwtData);
     }
 
-    protected abstract void writeT3wt(Validated<TwtData> v, Validated<TwtData> validatedTwt, boolean found, boolean writeValues) throws IOException;
+    /**
+     * Writes one element: current values {@code v}, compared with the values {@code stored} from the pre-computation validation.
+     *
+     * @param found       whether stored values were found for this element (otherwise {@code stored} is an empty placeholder)
+     * @param writeValues whether current values are available (otherwise {@code v} is an empty placeholder)
+     */
+    protected abstract <T> void writeRow(ValidationColumns<T> columns, Validated<T> v, Validated<T> stored, boolean found, boolean writeValues) throws IOException;
 
     @Override
     public void setValidationCompleted() {
@@ -142,7 +139,11 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
             preLoadflowValidationCompleted = true;
             return;
         }
-        ElementWriter<?> elementWriter = switch (validationType) {
+        getElementWriter().writeStoredData();
+    }
+
+    private ElementWriter<?> getElementWriter() {
+        return switch (validationType) {
             case FLOWS -> flowsWriter;
             case GENERATORS -> generatorsWriter;
             case BUSES -> busesWriter;
@@ -151,15 +152,6 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
             case TWTS -> twtsWriter;
             case TWTS3W -> twts3wWriter;
         };
-        elementWriter.writeStoredData();
-    }
-
-    /**
-     * Writes one row: current values {@code v}, compared with the values {@code stored} from the pre-computation validation.
-     */
-    @FunctionalInterface
-    private interface RowWriter<T> {
-        void write(Validated<T> v, Validated<T> stored, boolean found, boolean writeValues) throws IOException;
     }
 
     /**
@@ -170,16 +162,14 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
     private final class ElementWriter<T> {
 
         private final String name;
-        private final Function<T, String> idGetter;
+        private final ValidationColumns<T> columns;
         private final Function<String, T> emptyFactory;
-        private final RowWriter<T> rowWriter;
         private final Map<String, Validated<T>> storedData = new HashMap<>();
 
-        private ElementWriter(String name, Function<T, String> idGetter, Function<String, T> emptyFactory, RowWriter<T> rowWriter) {
+        private ElementWriter(String name, ValidationColumns<T> columns, Function<String, T> emptyFactory) {
             this.name = name;
-            this.idGetter = idGetter;
+            this.columns = columns;
             this.emptyFactory = emptyFactory;
-            this.rowWriter = rowWriter;
         }
 
         private Validated<T> createEmpty(String id) {
@@ -188,26 +178,26 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
 
         private void write(Validated<T> v) throws IOException {
             Objects.requireNonNull(v);
-            String id = idGetter.apply(v.data());
+            String id = columns.id(v.data());
             if (compareResults) {
                 if (preLoadflowValidationCompleted) {
                     boolean found = storedData.containsKey(id);
                     Validated<T> stored = found ? storedData.get(id) : createEmpty(id);
-                    rowWriter.write(v, stored, found, true);
+                    writeRow(columns, v, stored, found, true);
                     storedData.remove(id);
                 } else {
                     storedData.put(id, v);
                 }
             } else {
-                rowWriter.write(v, createEmpty(id), false, true);
+                writeRow(columns, v, createEmpty(id), false, true);
             }
         }
 
         private void writeStoredData() {
             storedData.values().forEach(stored -> {
-                String id = idGetter.apply(stored.data());
+                String id = columns.id(stored.data());
                 try {
-                    rowWriter.write(createEmpty(id), stored, true, false);
+                    writeRow(columns, createEmpty(id), stored, true, false);
                 } catch (IOException e) {
                     LOGGER.error("Error writing data of {} {}: {}", name, id, e.getMessage());
                 }
