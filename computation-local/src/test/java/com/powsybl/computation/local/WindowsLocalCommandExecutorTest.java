@@ -16,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -136,6 +137,21 @@ class WindowsLocalCommandExecutorTest {
     }
 
     @Test
+    void testQuotedProgramWithInvalidPath() {
+        String program = "program\u0000.exe";
+        IllegalArgumentException illegalArgEx = assertThrows(IllegalArgumentException.class, () -> capturingWindowsExecutor.execute(program, 5, List.of("x"), outFile, errFile, tempDir, Map.of()));
+        assertEquals("Program path is invalid", illegalArgEx.getMessage());
+        assertEquals(InvalidPathException.class, illegalArgEx.getCause().getClass());
+    }
+
+    @Test
+    void testEmptyProgram() {
+        String program = "";
+        IllegalArgumentException illegalArgEx = assertThrows(IllegalArgumentException.class, () -> capturingWindowsExecutor.execute(program, 5, List.of("x"), outFile, errFile, tempDir, Map.of()));
+        assertEquals("Program path must not be empty", illegalArgEx.getMessage());
+    }
+
+    @Test
     void testArgsEscaping() throws IOException, InterruptedException {
         List<String> args = List.of("a^b", "50%", "hi!", "say \"x\"", "C:\\dir\\", "l1\nl2\r", "");
         capturingWindowsExecutor.execute("echo", 5, args, outFile, errFile, tempDir, Map.of());
@@ -196,7 +212,7 @@ class WindowsLocalCommandExecutorTest {
 
         WindowsLocalCommandExecutor executor = new WindowsLocalCommandExecutor();
         int exitCode = executor.execute(script.toString(), List.of("it's c"),
-            outFile, errFile, tempDir, Map.of("MY_VAR", "a'b"));
+                                        outFile, errFile, tempDir, Map.of("MY_VAR", "a'b"));
 
         assertEquals(0, exitCode);
         assertEquals("a'b;it's c;" + wd + ";" + wd, Files.readString(outFile).trim());
