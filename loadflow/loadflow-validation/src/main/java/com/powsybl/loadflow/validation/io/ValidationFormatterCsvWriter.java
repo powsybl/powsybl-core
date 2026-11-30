@@ -502,7 +502,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
         if (compareResults) {
             formatter = found ?
                     writeBranch(found, validatedFlow) :
-                    writeBranch(found, new Validated<>(createEmptyBranchData(v.data().getId()), false));
+                    writeBranch(found, new Validated<>(BranchData.createEmpty(v.data().getId()), false));
         }
         formatter = writeBranch(writeValues, v);
     }

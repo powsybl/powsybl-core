@@ -86,25 +86,11 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
         return validated ? SUCCESS : FAIL;
     }
 
-    protected static BranchData createEmptyBranchData(String id) {
-        return new BranchData(id,
-                Double.NaN, Double.NaN,
-                Double.NaN, Double.NaN,
-                Double.NaN, Double.NaN, Double.NaN, Double.NaN,
-                Double.NaN, Double.NaN,
-                Double.NaN, Double.NaN, Double.NaN, Double.NaN,
-                Double.NaN, Double.NaN, Double.NaN, Double.NaN,
-                false, false,
-                false, false,
-                0,
-                Double.NaN, false);
-    }
-
     @Override
     public void writeBranch(Validated<BranchData> validatedBranchData) throws IOException {
         Objects.requireNonNull(validatedBranchData);
         String branchId = validatedBranchData.data().getId();
-        Validated<BranchData> emptyValidatedFlow = new Validated<>(createEmptyBranchData(branchId), false);
+        Validated<BranchData> emptyValidatedFlow = new Validated<>(BranchData.createEmpty(branchId), false);
         if (compareResults) {
             if (preLoadflowValidationCompleted) {
                 boolean found = flowsData.containsKey(branchId);
@@ -284,7 +270,7 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
     private void writeFlowsData() {
         flowsData.values().forEach(validatedFlow -> {
             try {
-                writeBranch(new Validated<>(createEmptyBranchData(validatedFlow.data().getId()), false), validatedFlow, true, false);
+                writeBranch(new Validated<>(BranchData.createEmpty(validatedFlow.data().getId()), false), validatedFlow, true, false);
             } catch (IOException e) {
                 LOGGER.error("Error writing data of branch {}: {}", validatedFlow.data().getId(), e.getMessage());
             }
