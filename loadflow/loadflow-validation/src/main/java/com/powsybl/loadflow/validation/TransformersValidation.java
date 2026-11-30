@@ -112,7 +112,7 @@ public final class TransformersValidation {
 
         boolean validated = true;
 
-        if (transformerData.connected() && ValidationUtils.isMainComponent(config, transformerData.mainComponent())) {
+        if (ValidationUtils.isConnectedAndMainComponent(transformerData.connected(), transformerData.mainComponent(), config)) {
             validated = checkTransformerSide(transformerData, config);
         }
         ValidationUtils.write(twtsWriter::writeT2wt, new Validated<>(transformerData, validated));

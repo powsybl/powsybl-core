@@ -82,7 +82,7 @@ public final class Transformers3WValidation {
 
     private static boolean checkLeg(TwtData twtData, ThreeSides side, ValidationConfig config) {
         boolean validated = true;
-        if (twtData.isConnected(side) && twtData.isMainComponent(side)) {
+        if (ValidationUtils.isConnectedAndMainComponent(twtData.isConnected(side), twtData.isMainComponent(side), config)) {
             if (ValidationUtils.areNaN(config, twtData.getP(side), twtData.getComputedP(side)) || Math.abs(twtData.getP(side) - twtData.getComputedP(side)) > config.getThreshold()) {
                 LOGGER.warn("{} {}: {} side {}, P {} {}", ValidationType.TWTS3W, ValidationUtils.VALIDATION_ERROR, twtData.getId(), side, twtData.getP(side), twtData.getComputedP(side));
                 validated = false;

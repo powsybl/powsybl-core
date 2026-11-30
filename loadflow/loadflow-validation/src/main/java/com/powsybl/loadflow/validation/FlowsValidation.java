@@ -68,10 +68,10 @@ public final class FlowsValidation {
         if (!branch.isConnected2()) {
             validated &= checkDisconnectedTerminal(branch.getId(), "2", branch.getP2(), branch.getComputedP2(), branch.getQ2(), branch.getComputedQ2(), config.getThreshold());
         }
-        if (branch.isConnected1() && isMainComponent(config, branch.isMainComponent1())) {
+        if (isConnectedAndMainComponent(branch.isConnected1(), branch.isMainComponent1(), config)) {
             validated &= checkConnectedTerminal(branch.getId(), "1", branch.getP1(), branch.getComputedP1(), branch.getQ1(), branch.getComputedQ1(), config);
         }
-        if (branch.isConnected2() && isMainComponent(config, branch.isMainComponent2())) {
+        if (isConnectedAndMainComponent(branch.isConnected2(), branch.isMainComponent2(), config)) {
             validated &= checkConnectedTerminal(branch.getId(), "2", branch.getP2(), branch.getComputedP2(), branch.getQ2(), branch.getComputedQ2(), config);
         }
         ValidationUtils.write(flowsWriter::writeBranch, new Validated<>(branch, validated));

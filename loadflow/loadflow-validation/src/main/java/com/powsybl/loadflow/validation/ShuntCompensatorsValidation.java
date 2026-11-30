@@ -101,7 +101,7 @@ public final class ShuntCompensatorsValidation {
         String id = d.shuntId();
 
         // Rule: if the shunt is disconnected, q should be NaN or 0
-        if (!d.connected() && !isNaNOrZero(d.q(), config.getThreshold())) { // if the shunt is disconnected then either “q” is not defined or “q” is 0
+        if (!d.connected() && !isNaNOrZero(d.q(), threshold)) {
             LOGGER.warn("{} {}: {}: disconnected shunt Q {}", ValidationType.SHUNTS, ValidationUtils.VALIDATION_ERROR, id, d.q());
             validated = false;
         }

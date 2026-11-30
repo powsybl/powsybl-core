@@ -8,6 +8,7 @@
 package com.powsybl.loadflow.validation;
 
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import com.powsybl.loadflow.validation.util.TwtTestData;
 import org.apache.commons.io.output.NullWriter;
@@ -46,6 +47,19 @@ class Transformers3WValidationTest extends AbstractValidationTest {
         assertFalse(Transformers3WValidation.checkTransformer(twtValidationData.get3WTransformer(), strictConfig, NullWriter.INSTANCE));
         strictConfig.setOkMissingValues(true);
         assertTrue(Transformers3WValidation.checkTransformer(twtValidationData.get3WTransformer(), strictConfig, NullWriter.INSTANCE));
+    }
+
+    @Test
+    void checkTwtsLegOutsideMainComponent() {
+        strictConfig.setThreshold(.3);
+        twtValidationData.setNanLeg1P();
+        ThreeWindingsTransformer twt = twtValidationData.get3WTransformer();
+        Mockito.when(twt.getLeg1().getTerminal().getBusView().getBus().isInMainConnectedComponent()).thenReturn(false);
+
+        // leg 1 is outside the main component: only checked when not restricted to the main component
+        assertTrue(Transformers3WValidation.checkTransformer(twt, strictConfig, NullWriter.INSTANCE));
+        strictConfig.setCheckMainComponentOnly(false);
+        assertFalse(Transformers3WValidation.checkTransformer(twt, strictConfig, NullWriter.INSTANCE));
     }
 
     @Test
