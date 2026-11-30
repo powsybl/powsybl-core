@@ -67,7 +67,7 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
     protected Map<String, Validated<ShuntData>> shuntsData = new HashMap<>();
     protected Map<String, Validated<BranchData>> flowsData = new HashMap<>();
     protected Map<String, Validated<TransformerData>> twtsData = new HashMap<>();
-    protected Map<String, ValidatedTransformer3W> twts3wData = new HashMap<>();
+    protected Map<String, Validated<TwtData>> twts3wData = new HashMap<>();
 
     protected TableFormatter createTableFormatter(String id, Class<? extends TableFormatterFactory> formatterFactoryClass,
                                                   TableFormatterConfig formatterConfig, Writer writer, ValidationType validationType) {
@@ -228,25 +228,25 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
     protected abstract void writeT2wt(Validated<TransformerData> v, Validated<TransformerData> twtData, boolean found, boolean writeValues) throws IOException;
 
     @Override
-    public void writeT3wt(String twtId, TwtData twtData, boolean validated) throws IOException {
-        Objects.requireNonNull(twtId);
-        Objects.requireNonNull(twtData);
+    public void writeT3wt(Validated<TwtData> validatedTwtData) throws IOException {
+        Objects.requireNonNull(validatedTwtData);
+        String twtId = validatedTwtData.data().getId();
+        Validated<TwtData> emptyValidatedTwt = new Validated<>(TwtData.createEmpty(twtId), false);
         if (compareResults) {
             if (preLoadflowValidationCompleted) {
                 boolean found = twts3wData.containsKey(twtId);
-                ValidatedTransformer3W validatedTransformer3W = found ? twts3wData.get(twtId) : new ValidatedTransformer3W(twtId, null, false);
-                writeT3wt(twtId, new ValidatedTransformer3W(twtId, twtData, validated), validatedTransformer3W, found, true);
+                Validated<TwtData> validatedTwt = found ? twts3wData.get(twtId) : emptyValidatedTwt;
+                writeT3wt(validatedTwtData, validatedTwt, found, true);
                 twts3wData.remove(twtId);
             } else {
-                twts3wData.put(twtId, new ValidatedTransformer3W(twtId, twtData, validated));
+                twts3wData.put(twtId, validatedTwtData);
             }
         } else {
-            writeT3wt(twtId, new ValidatedTransformer3W(twtId, twtData, validated), new ValidatedTransformer3W(twtId, null, false), false, true);
+            writeT3wt(validatedTwtData, emptyValidatedTwt, false, true);
         }
     }
 
-    protected abstract void writeT3wt(String twtId, ValidatedTransformer3W validatedTransformer3W1, ValidatedTransformer3W validatedTransformer3W2, boolean found,
-                                      boolean writeValues) throws IOException;
+    protected abstract void writeT3wt(Validated<TwtData> v, Validated<TwtData> validatedTwt, boolean found, boolean writeValues) throws IOException;
 
     @Override
     public void setValidationCompleted() {
@@ -345,11 +345,12 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
     }
 
     private void writeTwts3wData() {
-        twts3wData.values().forEach(twtData -> {
+        twts3wData.values().forEach(validatedTwt -> {
+            String twtId = validatedTwt.data().getId();
             try {
-                writeT3wt(twtData.twtId(), new ValidatedTransformer3W(twtData.twtId(), null, false), twtData, true, false);
+                writeT3wt(new Validated<>(TwtData.createEmpty(twtId), false), validatedTwt, true, false);
             } catch (IOException e) {
-                LOGGER.error("Error writing data of t3wt {}: {}", twtData.twtId(), e.getMessage());
+                LOGGER.error("Error writing data of t3wt {}: {}", twtId, e.getMessage());
             }
         });
     }

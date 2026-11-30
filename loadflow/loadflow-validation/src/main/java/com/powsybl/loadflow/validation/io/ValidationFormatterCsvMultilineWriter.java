@@ -20,9 +20,6 @@ import org.apache.commons.lang3.ArrayUtils;
 import java.io.IOException;
 import java.io.Writer;
 import java.util.Objects;
-import java.util.function.BiFunction;
-import java.util.function.ToDoubleFunction;
-import java.util.function.ToIntFunction;
 
 /**
  *
@@ -218,84 +215,63 @@ public class ValidationFormatterCsvMultilineWriter extends AbstractValidationFor
         }
     }
 
-    private double getTwtSideValue(boolean bool, TwtData twtData, ThreeSides side, BiFunction<TwtData, ThreeSides, Double> f) {
-        return bool ? f.apply(twtData, side) : Double.NaN;
-    }
-
-    private double getTwtValue(boolean bool, TwtData twtData, ToDoubleFunction<TwtData> f) {
-        return bool ? f.applyAsDouble(twtData) : Double.NaN;
-    }
-
-    private int getTwtValue(boolean bool, TwtData twtData, ToIntFunction<TwtData> f) {
-        return bool ? f.applyAsInt(twtData) : 0;
-    }
-
     @Override
-    protected void writeT3wt(String twtId, ValidatedTransformer3W validatedTransformer3W1, ValidatedTransformer3W validatedTransformer3W2, boolean found, boolean writeValues) throws IOException {
-        TwtData twtData1 = validatedTransformer3W1.twtData();
-        TwtData twtData2 = validatedTransformer3W2.twtData();
-        write(twtId, NETWORK_P1, found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getP), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE, TwtData::getP));
-        write(twtId, EXPECTED_P1, found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getComputedP), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE,
-                TwtData::getComputedP));
-        write(twtId, NETWORK_Q1, found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getQ), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE, TwtData::getQ));
-        write(twtId, EXPECTED_Q1, found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getComputedQ), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE,
-                TwtData::getComputedQ));
-        write(twtId, NETWORK_P2, found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getP), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO, TwtData::getP));
-        write(twtId, EXPECTED_P2, found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getComputedP), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO,
-                TwtData::getComputedP));
-        write(twtId, NETWORK_Q2, found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getQ), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO, TwtData::getQ));
-        write(twtId, EXPECTED_Q2, found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getComputedQ), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO,
-                TwtData::getComputedQ));
-        write(twtId, NETWORK_P3, found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getP), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE, TwtData::getP));
-        write(twtId, EXPECTED_P3, found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getComputedP), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE,
-                TwtData::getComputedP));
-        write(twtId, NETWORK_Q3, found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getQ), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE, TwtData::getQ));
-        write(twtId, EXPECTED_Q3, found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getComputedQ), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE,
-                TwtData::getComputedQ));
+    protected void writeT3wt(Validated<TwtData> v, Validated<TwtData> validatedTwt, boolean found, boolean writeValues) throws IOException {
+        String twtId = v.data().getId();
+        TwtData twtData1 = v.data();
+        TwtData twtData2 = validatedTwt.data();
+        write(twtId, NETWORK_P1, found, twtData2.getP(ThreeSides.ONE), writeValues, twtData1.getP(ThreeSides.ONE));
+        write(twtId, EXPECTED_P1, found, twtData2.getComputedP(ThreeSides.ONE), writeValues, twtData1.getComputedP(ThreeSides.ONE));
+        write(twtId, NETWORK_Q1, found, twtData2.getQ(ThreeSides.ONE), writeValues, twtData1.getQ(ThreeSides.ONE));
+        write(twtId, EXPECTED_Q1, found, twtData2.getComputedQ(ThreeSides.ONE), writeValues, twtData1.getComputedQ(ThreeSides.ONE));
+        write(twtId, NETWORK_P2, found, twtData2.getP(ThreeSides.TWO), writeValues, twtData1.getP(ThreeSides.TWO));
+        write(twtId, EXPECTED_P2, found, twtData2.getComputedP(ThreeSides.TWO), writeValues, twtData1.getComputedP(ThreeSides.TWO));
+        write(twtId, NETWORK_Q2, found, twtData2.getQ(ThreeSides.TWO), writeValues, twtData1.getQ(ThreeSides.TWO));
+        write(twtId, EXPECTED_Q2, found, twtData2.getComputedQ(ThreeSides.TWO), writeValues, twtData1.getComputedQ(ThreeSides.TWO));
+        write(twtId, NETWORK_P3, found, twtData2.getP(ThreeSides.THREE), writeValues, twtData1.getP(ThreeSides.THREE));
+        write(twtId, EXPECTED_P3, found, twtData2.getComputedP(ThreeSides.THREE), writeValues, twtData1.getComputedP(ThreeSides.THREE));
+        write(twtId, NETWORK_Q3, found, twtData2.getQ(ThreeSides.THREE), writeValues, twtData1.getQ(ThreeSides.THREE));
+        write(twtId, EXPECTED_Q3, found, twtData2.getComputedQ(ThreeSides.THREE), writeValues, twtData1.getComputedQ(ThreeSides.THREE));
         if (verbose) {
-            write(twtId, "u1", found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getU), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE, TwtData::getU));
-            write(twtId, "u2", found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getU), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO, TwtData::getU));
-            write(twtId, "u3", found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getU), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE, TwtData::getU));
-            write(twtId, "starU", found, getTwtValue(found, twtData2, TwtData::getStarU), writeValues, getTwtValue(writeValues, twtData1, TwtData::getStarU));
-            write(twtId, THETA1, found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getTheta), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE, TwtData::getTheta));
-            write(twtId, THETA2, found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getTheta), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO, TwtData::getTheta));
-            write(twtId, THETA3, found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getTheta), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE,
-                    TwtData::getTheta));
-            write(twtId, "starTheta", found, getTwtValue(found, twtData2, TwtData::getStarTheta), writeValues, getTwtValue(writeValues, twtData1, TwtData::getStarTheta));
-            write(twtId, "g11", found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getG1), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE, TwtData::getG1));
-            write(twtId, "b11", found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getB1), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE, TwtData::getB1));
-            write(twtId, "g12", found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getG2), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE, TwtData::getG2));
-            write(twtId, "b12", found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getB2), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE, TwtData::getB2));
-            write(twtId, "g21", found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getG1), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO, TwtData::getG1));
-            write(twtId, "b21", found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getB1), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO, TwtData::getB1));
-            write(twtId, "g22", found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getG2), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO, TwtData::getG2));
-            write(twtId, "b22", found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getB2), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO, TwtData::getB2));
-            write(twtId, "g31", found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getG1), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE, TwtData::getG1));
-            write(twtId, "b31", found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getB1), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE, TwtData::getB1));
-            write(twtId, "g32", found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getG2), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE, TwtData::getG2));
-            write(twtId, "b32", found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getB2), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE, TwtData::getB2));
-            write(twtId, "r1", found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getR), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE, TwtData::getR));
-            write(twtId, "r2", found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getR), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO, TwtData::getR));
-            write(twtId, "r3", found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getR), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE, TwtData::getR));
-            write(twtId, "x1", found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getX), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE, TwtData::getX));
-            write(twtId, "x2", found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getX), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO, TwtData::getX));
-            write(twtId, "x3", found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getX), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE, TwtData::getX));
-            write(twtId, "ratedU1", found, getTwtSideValue(found, twtData2, ThreeSides.ONE, TwtData::getRatedU), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.ONE,
-                    TwtData::getRatedU));
-            write(twtId, "ratedU2", found, getTwtSideValue(found, twtData2, ThreeSides.TWO, TwtData::getRatedU), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.TWO,
-                    TwtData::getRatedU));
-            write(twtId, "ratedU3", found, getTwtSideValue(found, twtData2, ThreeSides.THREE, TwtData::getRatedU), writeValues, getTwtSideValue(writeValues, twtData1, ThreeSides.THREE,
-                    TwtData::getRatedU));
-            write(twtId, "phaseAngleClock2", found, getTwtValue(found, twtData2, TwtData::getPhaseAngleClock2), writeValues, getTwtValue(writeValues, twtData1, TwtData::getPhaseAngleClock2));
-            write(twtId, "phaseAngleClock3", found, getTwtValue(found, twtData2, TwtData::getPhaseAngleClock3), writeValues, getTwtValue(writeValues, twtData1, TwtData::getPhaseAngleClock3));
-            write(twtId, "ratedU0", found, getTwtValue(found, twtData2, TwtData::getRatedU0), writeValues, getTwtValue(writeValues, twtData1, TwtData::getRatedU0));
-            write(twtId, CONNECTED + "1", found, found && twtData2.isConnected(ThreeSides.ONE), writeValues, writeValues && twtData1.isConnected(ThreeSides.ONE));
-            write(twtId, CONNECTED + "2", found, found && twtData2.isConnected(ThreeSides.TWO), writeValues, writeValues && twtData1.isConnected(ThreeSides.TWO));
-            write(twtId, CONNECTED + "3", found, found && twtData2.isConnected(ThreeSides.THREE), writeValues, writeValues && twtData1.isConnected(ThreeSides.THREE));
-            write(twtId, MAIN_COMPONENT + "1", found, found && twtData2.isMainComponent(ThreeSides.ONE), writeValues, writeValues && twtData1.isMainComponent(ThreeSides.ONE));
-            write(twtId, MAIN_COMPONENT + "2", found, found && twtData2.isMainComponent(ThreeSides.TWO), writeValues, writeValues && twtData1.isMainComponent(ThreeSides.TWO));
-            write(twtId, MAIN_COMPONENT + "3", found, found && twtData2.isMainComponent(ThreeSides.THREE), writeValues, writeValues && twtData1.isMainComponent(ThreeSides.THREE));
-            write(twtId, VALIDATION, found, getValidated(validatedTransformer3W2.validated()), writeValues, getValidated(validatedTransformer3W1.validated()));
+            write(twtId, "u1", found, twtData2.getU(ThreeSides.ONE), writeValues, twtData1.getU(ThreeSides.ONE));
+            write(twtId, "u2", found, twtData2.getU(ThreeSides.TWO), writeValues, twtData1.getU(ThreeSides.TWO));
+            write(twtId, "u3", found, twtData2.getU(ThreeSides.THREE), writeValues, twtData1.getU(ThreeSides.THREE));
+            write(twtId, "starU", found, twtData2.getStarU(), writeValues, twtData1.getStarU());
+            write(twtId, THETA1, found, twtData2.getTheta(ThreeSides.ONE), writeValues, twtData1.getTheta(ThreeSides.ONE));
+            write(twtId, THETA2, found, twtData2.getTheta(ThreeSides.TWO), writeValues, twtData1.getTheta(ThreeSides.TWO));
+            write(twtId, THETA3, found, twtData2.getTheta(ThreeSides.THREE), writeValues, twtData1.getTheta(ThreeSides.THREE));
+            write(twtId, "starTheta", found, twtData2.getStarTheta(), writeValues, twtData1.getStarTheta());
+            write(twtId, "g11", found, twtData2.getG1(ThreeSides.ONE), writeValues, twtData1.getG1(ThreeSides.ONE));
+            write(twtId, "b11", found, twtData2.getB1(ThreeSides.ONE), writeValues, twtData1.getB1(ThreeSides.ONE));
+            write(twtId, "g12", found, twtData2.getG2(ThreeSides.ONE), writeValues, twtData1.getG2(ThreeSides.ONE));
+            write(twtId, "b12", found, twtData2.getB2(ThreeSides.ONE), writeValues, twtData1.getB2(ThreeSides.ONE));
+            write(twtId, "g21", found, twtData2.getG1(ThreeSides.TWO), writeValues, twtData1.getG1(ThreeSides.TWO));
+            write(twtId, "b21", found, twtData2.getB1(ThreeSides.TWO), writeValues, twtData1.getB1(ThreeSides.TWO));
+            write(twtId, "g22", found, twtData2.getG2(ThreeSides.TWO), writeValues, twtData1.getG2(ThreeSides.TWO));
+            write(twtId, "b22", found, twtData2.getB2(ThreeSides.TWO), writeValues, twtData1.getB2(ThreeSides.TWO));
+            write(twtId, "g31", found, twtData2.getG1(ThreeSides.THREE), writeValues, twtData1.getG1(ThreeSides.THREE));
+            write(twtId, "b31", found, twtData2.getB1(ThreeSides.THREE), writeValues, twtData1.getB1(ThreeSides.THREE));
+            write(twtId, "g32", found, twtData2.getG2(ThreeSides.THREE), writeValues, twtData1.getG2(ThreeSides.THREE));
+            write(twtId, "b32", found, twtData2.getB2(ThreeSides.THREE), writeValues, twtData1.getB2(ThreeSides.THREE));
+            write(twtId, "r1", found, twtData2.getR(ThreeSides.ONE), writeValues, twtData1.getR(ThreeSides.ONE));
+            write(twtId, "r2", found, twtData2.getR(ThreeSides.TWO), writeValues, twtData1.getR(ThreeSides.TWO));
+            write(twtId, "r3", found, twtData2.getR(ThreeSides.THREE), writeValues, twtData1.getR(ThreeSides.THREE));
+            write(twtId, "x1", found, twtData2.getX(ThreeSides.ONE), writeValues, twtData1.getX(ThreeSides.ONE));
+            write(twtId, "x2", found, twtData2.getX(ThreeSides.TWO), writeValues, twtData1.getX(ThreeSides.TWO));
+            write(twtId, "x3", found, twtData2.getX(ThreeSides.THREE), writeValues, twtData1.getX(ThreeSides.THREE));
+            write(twtId, "ratedU1", found, twtData2.getRatedU(ThreeSides.ONE), writeValues, twtData1.getRatedU(ThreeSides.ONE));
+            write(twtId, "ratedU2", found, twtData2.getRatedU(ThreeSides.TWO), writeValues, twtData1.getRatedU(ThreeSides.TWO));
+            write(twtId, "ratedU3", found, twtData2.getRatedU(ThreeSides.THREE), writeValues, twtData1.getRatedU(ThreeSides.THREE));
+            write(twtId, "phaseAngleClock2", found, twtData2.getPhaseAngleClock2(), writeValues, twtData1.getPhaseAngleClock2());
+            write(twtId, "phaseAngleClock3", found, twtData2.getPhaseAngleClock3(), writeValues, twtData1.getPhaseAngleClock3());
+            write(twtId, "ratedU0", found, twtData2.getRatedU0(), writeValues, twtData1.getRatedU0());
+            write(twtId, CONNECTED + "1", found, twtData2.isConnected(ThreeSides.ONE), writeValues, twtData1.isConnected(ThreeSides.ONE));
+            write(twtId, CONNECTED + "2", found, twtData2.isConnected(ThreeSides.TWO), writeValues, twtData1.isConnected(ThreeSides.TWO));
+            write(twtId, CONNECTED + "3", found, twtData2.isConnected(ThreeSides.THREE), writeValues, twtData1.isConnected(ThreeSides.THREE));
+            write(twtId, MAIN_COMPONENT + "1", found, twtData2.isMainComponent(ThreeSides.ONE), writeValues, twtData1.isMainComponent(ThreeSides.ONE));
+            write(twtId, MAIN_COMPONENT + "2", found, twtData2.isMainComponent(ThreeSides.TWO), writeValues, twtData1.isMainComponent(ThreeSides.TWO));
+            write(twtId, MAIN_COMPONENT + "3", found, twtData2.isMainComponent(ThreeSides.THREE), writeValues, twtData1.isMainComponent(ThreeSides.THREE));
+            write(twtId, VALIDATION, found, getValidated(validatedTwt.validated()), writeValues, getValidated(v.validated()));
         }
     }
 

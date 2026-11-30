@@ -8,6 +8,7 @@
 package com.powsybl.loadflow.validation.io;
 
 import com.powsybl.commons.io.table.TableFormatterConfig;
+import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.util.BranchData;
@@ -16,6 +17,7 @@ import com.powsybl.loadflow.validation.BalanceTypeGuesser;
 import com.powsybl.loadflow.validation.data.*;
 import com.powsybl.loadflow.validation.util.TwtTestData;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -576,16 +578,21 @@ abstract class AbstractValidationFormatterWriterTest {
     protected void testTwts3w(String twts3wContent, boolean verbose, boolean compareResults, String twt3wId1, String twt3wId2) throws IOException {
         Writer writer = new StringWriter();
         TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
-        TwtData twtData = new TwtData(new TwtTestData().get3WTransformer(), 0, false, false);
         try (ValidationWriter twts3wWriter = getTwts3wValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            twts3wWriter.writeT3wt(twt3wId1, twtData, validated);
+            twts3wWriter.writeT3wt(new Validated<>(createTwtData(twt3wId1), validated));
             twts3wWriter.setValidationCompleted();
             if (compareResults) {
-                twts3wWriter.writeT3wt(twt3wId2, twtData, validated);
+                twts3wWriter.writeT3wt(new Validated<>(createTwtData(twt3wId2), validated));
                 twts3wWriter.setValidationCompleted();
             }
             assertEquals(twts3wContent, writer.toString().trim());
         }
+    }
+
+    private static TwtData createTwtData(String twtId) {
+        ThreeWindingsTransformer twt = new TwtTestData().get3WTransformer();
+        Mockito.when(twt.getId()).thenReturn(twtId);
+        return new TwtData(twt, 0, false, false);
     }
 
     protected abstract ValidationWriter getTwts3wValidationFormatterCsvWriter(TableFormatterConfig config, Writer writer, boolean verbose, boolean compareResults);

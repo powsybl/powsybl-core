@@ -743,12 +743,12 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
     }
 
     @Override
-    protected void writeT3wt(String twtId, ValidatedTransformer3W validatedTransformer3W1, ValidatedTransformer3W validatedTransformer3W2, boolean found, boolean writeValues) throws IOException {
-        formatter.writeCell(twtId);
+    protected void writeT3wt(Validated<TwtData> v, Validated<TwtData> validatedTwt, boolean found, boolean writeValues) throws IOException {
+        formatter.writeCell(v.data().getId());
         if (compareResults) {
-            formatter = write(found, validatedTransformer3W2.twtData(), validatedTransformer3W2.validated());
+            formatter = write(found, validatedTwt.data(), validatedTwt.validated());
         }
-        write(writeValues, validatedTransformer3W1.twtData(), validatedTransformer3W1.validated());
+        write(writeValues, v.data(), v.validated());
     }
 
     private TableFormatter write(boolean writeValues, TwtData twtData, boolean validated) throws IOException {

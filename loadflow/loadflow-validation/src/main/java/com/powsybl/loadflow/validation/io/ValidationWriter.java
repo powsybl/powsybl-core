@@ -31,7 +31,7 @@ public interface ValidationWriter extends AutoCloseable {
 
     void writeT2wt(Validated<TransformerData> validatedT2wtData) throws IOException;
 
-    void writeT3wt(String twtId, TwtData twtData, boolean validated) throws IOException;
+    void writeT3wt(Validated<TwtData> validatedTwtData) throws IOException;
 
     void setValidationCompleted();
 
