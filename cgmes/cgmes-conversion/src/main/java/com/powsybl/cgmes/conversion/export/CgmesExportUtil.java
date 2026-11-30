@@ -44,6 +44,7 @@ import static com.powsybl.cgmes.conversion.naming.CgmesObjectReference.Part.REGU
 import static com.powsybl.cgmes.conversion.naming.CgmesObjectReference.ref;
 import static com.powsybl.cgmes.conversion.naming.CgmesObjectReference.refTyped;
 import static com.powsybl.cgmes.model.CgmesNames.*;
+import static com.powsybl.cgmes.model.CgmesNamespace.DM_NAMESPACE;
 import static com.powsybl.cgmes.model.CgmesNamespace.MD_NAMESPACE;
 import static com.powsybl.cgmes.model.CgmesNamespace.RDF_NAMESPACE;
 
@@ -132,10 +133,25 @@ public final class CgmesExportUtil {
     }
 
     public static void writeModelDescription(Network network, CgmesSubset subset, XMLStreamWriter writer, CgmesMetadataModel modelDescription, CgmesExportContext context) throws XMLStreamException {
+        writeModelStart(MD_NAMESPACE, "FullModel", network, subset, writer, modelDescription, context);
+        writer.writeEndElement();
+    }
+
+    /**
+     * Write the start of the DifferenceModel element and the network metadata, in accordance with IEC-61970-552.
+     * The caller writes the containers of the differences and the end of the element.
+     */
+    public static void writeDifferenceModelStart(Network network, CgmesSubset subset, XMLStreamWriter writer, CgmesMetadataModel modelDescription,
+                                                 CgmesExportContext context) throws XMLStreamException {
+        writeModelStart(DM_NAMESPACE, "DifferenceModel", network, subset, writer, modelDescription, context);
+    }
+
+    private static void writeModelStart(String namespace, String elementName, Network network, CgmesSubset subset, XMLStreamWriter writer,
+                                        CgmesMetadataModel modelDescription, CgmesExportContext context) throws XMLStreamException {
         if (modelDescription.getId() == null || modelDescription.getId().isEmpty()) {
             initializeModelId(network, modelDescription, context);
         }
-        writer.writeStartElement(MD_NAMESPACE, "FullModel");
+        writer.writeStartElement(namespace, elementName);
         writer.writeAttribute(RDF_NAMESPACE, CgmesNames.ABOUT, modelDescription.getId());
         // Report the exported CGMES model identifiers
         CgmesReports.exportedModelIdentifierReport(
@@ -165,7 +181,6 @@ public final class CgmesExportUtil {
             writeAttribute(MD_NAMESPACE, CgmesNames.PROFILE, profile, writer);
         }
         writeAttribute(MD_NAMESPACE, CgmesNames.MODELING_AUTHORITY_SET, modelDescription.getModelingAuthoritySet(), writer);
-        writer.writeEndElement();
     }
 
     private static String toRdfId(String id, CgmesExportContext context) {

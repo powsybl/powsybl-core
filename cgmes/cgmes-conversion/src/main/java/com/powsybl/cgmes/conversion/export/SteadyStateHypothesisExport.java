@@ -12,6 +12,7 @@ import com.powsybl.cgmes.extensions.CgmesTapChanger;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.CgmesSubset;
+import com.powsybl.cgmes.model.statement.CgmesDifference;
 import com.powsybl.cgmes.model.statement.CgmesObject;
 import com.powsybl.cgmes.model.statement.CgmesObjectSink;
 import com.powsybl.cgmes.model.statement.DeferredCgmesObjectSink;
@@ -80,6 +81,19 @@ public final class SteadyStateHypothesisExport {
                 export(network, sshWriter::write, context);
             }
             sshWriter.writeEndDocument();
+        } catch (XMLStreamException e) {
+            throw new UncheckedXmlStreamException(e);
+        }
+    }
+
+    /**
+     * Write the given difference as a difference model of the SSH profile.
+     * The header contains the metadata of the given model. Set the id, the superseded model and the dependencies of the model before the call.
+     */
+    public static void writeDifference(Network network, CgmesDifference difference, XMLStreamWriter writer, CgmesExportContext context,
+                                       CgmesMetadataModel model) {
+        try {
+            new SteadyStateHypothesisWriter(writer, context).writeDifference(network, model, difference);
         } catch (XMLStreamException e) {
             throw new UncheckedXmlStreamException(e);
         }

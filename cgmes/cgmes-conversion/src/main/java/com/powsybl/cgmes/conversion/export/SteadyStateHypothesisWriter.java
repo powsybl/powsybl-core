@@ -7,11 +7,18 @@
  */
 package com.powsybl.cgmes.conversion.export;
 
+import com.powsybl.cgmes.model.CgmesMetadataModel;
+import com.powsybl.cgmes.model.CgmesSubset;
+import com.powsybl.cgmes.model.statement.CgmesDifference;
+import com.powsybl.cgmes.model.statement.CgmesDifferenceXmlWriter;
 import com.powsybl.cgmes.model.statement.CgmesObject;
 import com.powsybl.cgmes.model.statement.CgmesObjectXmlWriter;
+import com.powsybl.iidm.network.Network;
 
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
+
+import static com.powsybl.cgmes.model.CgmesNamespace.DM_NAMESPACE;
 
 /**
  * <p>The serialization of the CGMES Steady State Hypothesis profile.</p>
@@ -38,5 +45,19 @@ public final class SteadyStateHypothesisWriter extends AbstractCgmesWriter {
      */
     public void write(CgmesObject cgmesObject) throws XMLStreamException {
         objectWriter.write(cgmesObject);
+    }
+
+    /**
+     * Write the given difference as a complete difference model of the CGMES Steady State Hypothesis profile:
+     * the RDF root, the DifferenceModel element with the metadata of the given model, and the containers of the differences.
+     */
+    public void writeDifference(Network network, CgmesMetadataModel model, CgmesDifference difference) throws XMLStreamException {
+        writer.setPrefix("dm", DM_NAMESPACE);
+        writeRdfRoot();
+        writer.writeNamespace("dm", DM_NAMESPACE);
+        CgmesExportUtil.writeDifferenceModelStart(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, writer, model, context);
+        new CgmesDifferenceXmlWriter(writer, cimNamespace, this::toRdfAbout).write(difference);
+        writeEnd();
+        writeEndDocument();
     }
 }
