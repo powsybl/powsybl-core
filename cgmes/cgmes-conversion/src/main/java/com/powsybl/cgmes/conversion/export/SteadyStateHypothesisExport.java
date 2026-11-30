@@ -313,7 +313,7 @@ public final class SteadyStateHypothesisExport {
     private static void exportTerminalForSwitch(Switch sw, CgmesObjectSink sink, CgmesExportContext context) {
         if (context.isExportedEquipment(sw)) {
             String switchType = sw.getProperty(PROPERTY_CGMES_ORIGINAL_CLASS); // may be null
-            boolean connected = isConnected(sw, switchType);
+            boolean connected = isConnected(sw.isOpen(), switchType);
 
             exportTerminal(context.getNamingStrategy().getCgmesIdFromAlias(sw, ALIAS_TERMINAL1), connected, sink, context);
             exportTerminal(context.getNamingStrategy().getCgmesIdFromAlias(sw, ALIAS_TERMINAL2), connected, sink, context);
@@ -324,9 +324,9 @@ public final class SteadyStateHypothesisExport {
         return "ACLineSegment".equals(switchType) || "EquivalentBranch".equals(switchType) || "SeriesCompensator".equals(switchType);
     }
 
-    private static boolean isConnected(Switch sw, String switchType) {
+    private static boolean isConnected(boolean open, String switchType) {
         if (isSwitchImportedFromAcLineSegmentEquivalentBranchOrSeriesCompensator(switchType)) {
-            return !sw.isOpen();
+            return !open;
         } else {
             // Terminals for switches are exported as always connected
             // The status of the switch is "open" if any of the original terminals were not connected
@@ -378,7 +378,8 @@ public final class SteadyStateHypothesisExport {
 
     private static void exportTerminals(Connectable<?> c, CgmesObjectSink sink, CgmesExportContext context) {
         if (context.isExportedEquipment(c)) {
-            if (CgmesExportUtil.isEquivalentShuntWithZeroSectionCount(c)) {
+            if (c instanceof ShuntCompensator shuntCompensator
+                && CgmesExportUtil.isEquivalentShuntOutOfService(isEquivalentShunt(shuntCompensator), shuntCompensator.getSectionCount())) {
                 // Equivalent shunts do not have a section count in SSH, SV profiles,
                 // the only way to make output consistent with IIDM section count == 0 is to disconnect its terminal
                 exportTerminal(CgmesExportUtil.getTerminalId(c.getTerminals().get(0), context), false, sink, context);
@@ -774,16 +775,19 @@ public final class SteadyStateHypothesisExport {
 
     private static <I extends ReactiveLimitsHolder & Injection<I>> String obtainOperatingMode(I i, double minP, double maxP, double targetP) {
         String calculatedKind = obtainCalculatedSynchronousMachineKind(minP, maxP, obtainCurve(i), i instanceof Battery || i instanceof Generator gen && gen.isCondenser());
-        return obtainOperatingMode(targetP, i, calculatedKind);
+        return operatingMode(targetP, calculatedKind, isOperatingAsACondenser(i));
     }
 
-    private static String obtainOperatingMode(double targetP, Injection<?> injection, String calculatedKind) {
+    /**
+     * The operating mode of a synchronous machine.
+     */
+    private static String operatingMode(double targetP, String calculatedKind, boolean operatingAsCondenser) {
         if (targetP < 0) {
             return OPERATING_MODE_MOTOR;
         } else if (targetP > 0) {
             return OPERATING_MODE_GENERATOR;
         } else {
-            if (isOperatingAsACondenser(injection) && calculatedKind.toLowerCase().contains(OPERATING_MODE_CONDENSER)) {
+            if (operatingAsCondenser && calculatedKind.toLowerCase().contains(OPERATING_MODE_CONDENSER)) {
                 return OPERATING_MODE_CONDENSER;
             } else {
                 if (calculatedKind.toLowerCase().contains(OPERATING_MODE_GENERATOR)) {
@@ -800,15 +804,18 @@ public final class SteadyStateHypothesisExport {
     private static boolean isOperatingAsACondenser(Injection<?> injection) {
         switch (injection) {
             case Generator generator -> {
-                return generator.isRegulatingWithMode(RegulationMode.VOLTAGE) && !Double.isNaN(generator.getLocalTargetV())
-                    || !Double.isNaN(generator.getRegulatingTargetQ()) && generator.getRegulatingTargetQ() != 0;
+                return operatingAsCondenser(generator.isRegulatingWithMode(RegulationMode.VOLTAGE), generator.getLocalTargetV(), generator.getRegulatingTargetQ());
             }
             case Battery battery -> {
-                return battery.isRegulatingWithMode(RegulationMode.VOLTAGE) && !Double.isNaN(battery.getLocalTargetV())
-                    || !Double.isNaN(battery.getRegulatingTargetQ()) && battery.getRegulatingTargetQ() != 0;
+                return operatingAsCondenser(battery.isRegulatingWithMode(RegulationMode.VOLTAGE), battery.getLocalTargetV(), battery.getRegulatingTargetQ());
             }
             default -> throw new IllegalStateException("Unexpected value: " + injection);
         }
+    }
+
+    private static boolean operatingAsCondenser(boolean regulatingVoltage, double localTargetV, double regulatingTargetQ) {
+        return regulatingVoltage && !Double.isNaN(localTargetV)
+            || !Double.isNaN(regulatingTargetQ) && regulatingTargetQ != 0;
     }
 
     private static void exportStaticVarCompensators(Network network, Map<String, List<RegulatingControlView>> regulatingControlViews,
@@ -842,19 +849,25 @@ public final class SteadyStateHypothesisExport {
         // Multiple tap changers can be stored at the same equipment
         // We use the tap changer id as part of the key for storing the tap changer control id
         if (hasTapChangerControlCapability(ptc)) {
-            RegulatingControlView rcv;
-            PhaseTapChanger.RegulationMode mode = ptc.getRegulationMode();
-            rcv = switch (mode) {
-                case PhaseTapChanger.RegulationMode.ACTIVE_POWER_CONTROL ->
-                    new RegulatingControlView(controlId, RegulatingControlType.TAP_CHANGER_CONTROL,
-                        true, ptc.isRegulating(), ptc.getTargetDeadband(), ptc.getRegulationValue(), "M");
-                case PhaseTapChanger.RegulationMode.CURRENT_LIMITER ->
-                    new RegulatingControlView(controlId, RegulatingControlType.TAP_CHANGER_CONTROL,
-                        true, false, 0.0, 0.0, "M");
-            };
-
+            RegulatingControlView rcv = phaseTapChangerControlView(controlId, ptc.getRegulationMode(), ptc.isRegulating(),
+                ptc.getTargetDeadband(), ptc.getRegulationValue());
             regulatingControlViews.computeIfAbsent(controlId, k -> new ArrayList<>()).add(rcv);
         }
+    }
+
+    /**
+     * The view of the control of a phase tap changer.
+     */
+    private static RegulatingControlView phaseTapChangerControlView(String controlId, PhaseTapChanger.RegulationMode mode, boolean regulating,
+                                                                    double targetDeadband, double regulationValue) {
+        return switch (mode) {
+            case PhaseTapChanger.RegulationMode.ACTIVE_POWER_CONTROL ->
+                new RegulatingControlView(controlId, RegulatingControlType.TAP_CHANGER_CONTROL,
+                    true, regulating, targetDeadband, regulationValue, "M");
+            case PhaseTapChanger.RegulationMode.CURRENT_LIMITER ->
+                new RegulatingControlView(controlId, RegulatingControlType.TAP_CHANGER_CONTROL,
+                    true, false, 0.0, 0.0, "M");
+        };
     }
 
     private static void exportHiddenTapChanger(CgmesTapChanger cgmesTc, String defaultType, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
@@ -872,50 +885,53 @@ public final class SteadyStateHypothesisExport {
                                                  Map<String, List<RegulatingControlView>> regulatingControlViews, CgmesExportContext context) {
         VoltageRegulation voltageRegulation = regulationHolder.getVoltageRegulation();
         if (voltageRegulation != null) {
-            boolean enabled = voltageRegulation.isRegulating();
-
             // Only discrete regulation holders can have a non-zero deadband
-            boolean discrete = false;
-            double targetDeadband = 0.0;
-            if (regulationHolder instanceof ShuntCompensator || regulationHolder instanceof RatioTapChanger) {
-                discrete = true;
-                targetDeadband = voltageRegulation.getTargetDeadband();
-            }
+            boolean discrete = regulationHolder instanceof ShuntCompensator || regulationHolder instanceof RatioTapChanger;
+            // RatioTapChanger VoltageRegulation is exported to a specialized class
+            RegulatingControlType regulatingControlType = regulationHolder instanceof RatioTapChanger
+                ? RegulatingControlType.TAP_CHANGER_CONTROL : RegulatingControlType.REGULATING_CONTROL;
+            boolean useLocalTargetV = regulationHolder instanceof Generator && context.isExportGeneratorsInLocalRegulationMode();
 
             // VoltageRegulation Terminal can be left null to force the use of local target instead of the remote one,
             // thus targets should be determined with VoltageRegulationHolder.getRegulatingTargetQ/V
-            double targetValue;
-            String targetValueUnitMultiplier;
-            String mode = getRegulatingControlMode(voltageRegulation);
-            if (CgmesNames.REGULATING_CONTROL_REACTIVE_POWER.equals(mode)) {
-                // The returned targetQ use the sign convention of the regulation holder
-                targetValue = regulationHolder.getRegulatingTargetQ();
-                // Generator, Battery and VscConverterStation are in generator sign convention in IIDM
-                // and load sign convention in CGMES
-                // We need to negate the target value to convert it to load sign convention for CGMES
-                int signToUseLoadConvention = getSignToUseLoadSignConvention(regulationHolder);
-                targetValue = signToUseLoadConvention * targetValue;
-                targetValueUnitMultiplier = "M";
-            } else if (CgmesNames.REGULATING_CONTROL_VOLTAGE.equals(mode)) {
-                targetValue = regulationHolder.getRegulatingTargetV();
-                if (regulationHolder instanceof Generator && context.isExportGeneratorsInLocalRegulationMode()) {
-                    targetValue = regulationHolder.getLocalTargetV();
-                }
-                targetValueUnitMultiplier = "k";
-            } else {
-                throw new IllegalStateException("Unexpected regulation mode: " + mode);
-            }
-
-            // RatioTapChanger VoltageRegulation is exported to a specialized class
-            RegulatingControlType regulatingControlType = RegulatingControlType.REGULATING_CONTROL;
-            if (regulationHolder instanceof RatioTapChanger) {
-                regulatingControlType = RegulatingControlType.TAP_CHANGER_CONTROL;
-            }
-
-            RegulatingControlView rcv = new RegulatingControlView(regulatingControlId, regulatingControlType,
-                discrete, enabled, targetDeadband, targetValue, targetValueUnitMultiplier);
+            // The returned targetQ use the sign convention of the regulation holder
+            VoltageRegulationValues values = new VoltageRegulationValues(voltageRegulation.isRegulating(), getRegulatingControlMode(voltageRegulation),
+                voltageRegulation.getTargetDeadband(), regulationHolder.getRegulatingTargetQ(), regulationHolder.getRegulatingTargetV(),
+                regulationHolder.getLocalTargetV());
+            RegulatingControlView rcv = voltageRegulationView(regulatingControlId, regulatingControlType, discrete,
+                getSignToUseLoadSignConvention(regulationHolder), useLocalTargetV, values);
             regulatingControlViews.computeIfAbsent(regulatingControlId, k -> new ArrayList<>()).add(rcv);
         }
+    }
+
+    /**
+     * The view of the regulating control of a voltage regulation holder.
+     */
+    private static RegulatingControlView voltageRegulationView(String regulatingControlId, RegulatingControlType regulatingControlType, boolean discrete,
+                                                               int signToUseLoadConvention, boolean useLocalTargetV, VoltageRegulationValues values) {
+        double targetValue;
+        String targetValueUnitMultiplier;
+        if (CgmesNames.REGULATING_CONTROL_REACTIVE_POWER.equals(values.mode())) {
+            // Generator, Battery and VscConverterStation are in generator sign convention in IIDM
+            // and load sign convention in CGMES
+            // We need to negate the target value to convert it to load sign convention for CGMES
+            targetValue = signToUseLoadConvention * values.regulatingTargetQ();
+            targetValueUnitMultiplier = "M";
+        } else if (CgmesNames.REGULATING_CONTROL_VOLTAGE.equals(values.mode())) {
+            targetValue = useLocalTargetV ? values.localTargetV() : values.regulatingTargetV();
+            targetValueUnitMultiplier = "k";
+        } else {
+            throw new IllegalStateException("Unexpected regulation mode: " + values.mode());
+        }
+        return new RegulatingControlView(regulatingControlId, regulatingControlType,
+            discrete, values.enabled(), discrete ? values.targetDeadband() : 0.0, targetValue, targetValueUnitMultiplier);
+    }
+
+    /**
+     * The values of a voltage regulation that its regulating control view uses.
+     */
+    private record VoltageRegulationValues(boolean enabled, String mode, double targetDeadband,
+                                           double regulatingTargetQ, double regulatingTargetV, double localTargetV) {
     }
 
     private static void exportRegulatingControls(Map<String, List<RegulatingControlView>> regulatingControlViews,
@@ -1110,54 +1126,86 @@ public final class SteadyStateHypothesisExport {
 
     private static void exportConverterStation(HvdcConverterStation<?> converterStation, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
         String converterId = context.getNamingStrategy().getCgmesId(converterStation);
-        double targetPpcc;
-        double targetUdc;
-        double p;
-        if (CgmesExportUtil.isConverterStationRectifier(converterStation)) {
-            targetPpcc = converterStation.getHvdcLine().getActivePowerSetpoint();
-            targetUdc = 0.0;
-            p = targetPpcc;
-        } else {
-            HvdcLine hvdcLine = converterStation.getHvdcLine();
-            double otherConverterStationLossFactor = converterStation.getOtherConverterStation().map(HvdcConverterStation::getLossFactor).orElse(0.0f);
-            double pDCRectifier = hvdcLine.getActivePowerSetpoint() * (1 - otherConverterStationLossFactor / 100);
-            double idc = pDCRectifier / hvdcLine.getNominalV();
-            double pDCInverter = -1 * (pDCRectifier - hvdcLine.getR() * idc * idc);
-            double poleLoss = converterStation.getLossFactor() / 100 * Math.abs(pDCInverter);
-            targetPpcc = 0.0;
-            targetUdc = hvdcLine.getNominalV() - hvdcLine.getR() * idc;
-            p = pDCInverter + poleLoss;
-        }
+        HvdcLine hvdcLine = converterStation.getHvdcLine();
+        boolean rectifier = CgmesExportUtil.isRectifierSide(hvdcLine.getConvertersMode(), hvdcLine.getConverterStation1().equals(converterStation));
+        float otherConverterStationLossFactor = converterStation.getOtherConverterStation().map(HvdcConverterStation::getLossFactor).orElse(0.0f);
+        HvdcConverterValues values = hvdcConverterValues(rectifier, hvdcLine.getActivePowerSetpoint(), converterStation.getLossFactor(),
+            otherConverterStationLossFactor, hvdcLine.getNominalV(), hvdcLine.getR());
 
         if (converterStation instanceof LccConverterStation lccConverterStation) {
-            exportLccConverterStation(lccConverterStation, converterId, targetPpcc, targetUdc, p, sink, context);
+            exportLccConverterStation(lccConverterStation, converterId, rectifier, values, sink, context);
         } else if (converterStation instanceof VscConverterStation vscConverterStation) {
-            exportVscConverterStation(vscConverterStation, converterId, targetPpcc, targetUdc, sink, context);
+            exportVscConverterStation(vscConverterStation, converterId, rectifier, values, sink, context);
         }
     }
 
-    private static void exportLccConverterStation(LccConverterStation lccConverterStation, String converterId, double targetPpcc, double targetUdc, double p,
+    /**
+     * The SSH values of a converter station of an HVDC line.
+     * The loss factor of the station is a float on purpose: its division by 100 is a float division, as in the SSH output.
+     */
+    private static HvdcConverterValues hvdcConverterValues(boolean rectifier, double activePowerSetpoint, float lossFactor,
+                                                           double otherConverterStationLossFactor, double nominalV, double r) {
+        if (rectifier) {
+            return new HvdcConverterValues(activePowerSetpoint, 0.0, activePowerSetpoint);
+        }
+        double pDCRectifier = activePowerSetpoint * (1 - otherConverterStationLossFactor / 100);
+        double idc = pDCRectifier / nominalV;
+        double pDCInverter = -1 * (pDCRectifier - r * idc * idc);
+        double poleLoss = lossFactor / 100 * Math.abs(pDCInverter);
+        return new HvdcConverterValues(0.0, nominalV - r * idc, pDCInverter + poleLoss);
+    }
+
+    /**
+     * The target active power at the point of common coupling, the target DC voltage and the active power of a converter station.
+     */
+    private record HvdcConverterValues(double targetPpcc, double targetUdc, double p) {
+    }
+
+    private static void exportLccConverterStation(LccConverterStation lccConverterStation, String converterId, boolean rectifier, HvdcConverterValues values,
                                                   CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
-        double q = Math.abs(getQfromPowerFactor(p, lccConverterStation.getPowerFactor()));
-        String operatingMode = CgmesExportUtil.isConverterStationRectifier(lccConverterStation) ? "rectifier" : "inverter";
-        String pPccControl = CgmesExportUtil.isConverterStationRectifier(lccConverterStation) ? "activePower" : "dcVoltage";
-        CgmesRecords.CsConverterSsh s = new CgmesRecords.CsConverterSsh(converterId, targetPpcc, targetUdc, p, q, 0.0, 0.0, 0.0, operatingMode, pPccControl);
+        double q = Math.abs(getQfromPowerFactor(values.p(), lccConverterStation.getPowerFactor()));
+        String operatingMode = rectifier ? "rectifier" : "inverter";
+        String pPccControl = rectifier ? "activePower" : "dcVoltage";
+        CgmesRecords.CsConverterSsh s = new CgmesRecords.CsConverterSsh(converterId, values.targetPpcc(), values.targetUdc(), values.p(), q,
+            0.0, 0.0, 0.0, operatingMode, pPccControl);
         CgmesObject c = s.normalize(cimNamespace(context));
         sink.accept(c);
     }
 
-    private static void exportVscConverterStation(VscConverterStation vscConverterStation, String converterId, double targetPpcc, double targetUdc,
+    private static void exportVscConverterStation(VscConverterStation vscConverterStation, String converterId, boolean rectifier, HvdcConverterValues values,
                                                   CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+        double targetPpcc = values.targetPpcc();
+        double targetUdc = values.targetUdc();
         // The active power of a VSC converter is the one of its regulating terminal
         double p = vscConverterStation.getRegulatingTerminal().getP();
         double q = -vscConverterStation.getLocalTargetQ();
-        double targetQpcc = vscConverterStation.isWithMode(RegulationMode.REACTIVE_POWER) ? -vscConverterStation.getRegulatingTargetQ() : 0; // To be consistent with the import
-        double targetUpcc = vscConverterStation.isWithMode(RegulationMode.VOLTAGE) ? vscConverterStation.getRegulatingTargetV() : 0;
-        String pPccControl = CgmesExportUtil.isConverterStationRectifier(vscConverterStation) ? "pPcc" : "udc";
-        String qPccControl = vscConverterStation.isRegulatingWithMode(RegulationMode.VOLTAGE) ? "voltagePcc" : "reactivePcc";
-        CgmesRecords.VsConverterSsh s = new CgmesRecords.VsConverterSsh(converterId, targetPpcc, targetUdc, p, q, 0.0, 0.0, 0.0, targetQpcc, targetUpcc, pPccControl, qPccControl);
+        // The target reactive power is negated to be consistent with the import
+        VsConverterControlValues control = vsConverterControlValues(vscConverterStation.isWithMode(RegulationMode.REACTIVE_POWER),
+            vscConverterStation.isWithMode(RegulationMode.VOLTAGE), vscConverterStation.isRegulatingWithMode(RegulationMode.VOLTAGE),
+            -vscConverterStation.getRegulatingTargetQ(), vscConverterStation.getRegulatingTargetV());
+        String pPccControl = rectifier ? "pPcc" : "udc";
+        CgmesRecords.VsConverterSsh s = new CgmesRecords.VsConverterSsh(converterId, targetPpcc, targetUdc, p, q, 0.0, 0.0, 0.0,
+            control.targetQpcc(), control.targetUpcc(), pPccControl, control.qPccControl());
         CgmesObject c = s.normalize(cimNamespace(context));
         sink.accept(c);
+    }
+
+    /**
+     * The reactive control values of a VSC converter.
+     * The caller gives the target reactive power in the sign convention of the export.
+     */
+    private static VsConverterControlValues vsConverterControlValues(boolean withReactivePowerMode, boolean withVoltageMode, boolean voltagePccControl,
+                                                                     double targetQpcc, double regulatingTargetV) {
+        return new VsConverterControlValues(
+            withReactivePowerMode ? targetQpcc : 0,
+            withVoltageMode ? regulatingTargetV : 0,
+            voltagePccControl ? "voltagePcc" : "reactivePcc");
+    }
+
+    /**
+     * The target reactive power and the target voltage at the point of common coupling, and the reactive control of a VSC converter.
+     */
+    private record VsConverterControlValues(double targetQpcc, double targetUpcc, String qPccControl) {
     }
 
     private static void exportDCTerminals(Network network, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
@@ -1260,20 +1308,39 @@ public final class SteadyStateHypothesisExport {
      */
     private static <I extends ReactiveLimitsHolder & Injection<I>> CgmesRecords.GeneratingUnitSsh collectGeneratingUnit(I i, CgmesExportContext context) {
         String kind = obtainSynchronousMachineKind(i);
-        if (!OPERATING_MODE_CONDENSER.equals(kind) && (i.getExtension(ActivePowerControl.class) != null || i.hasProperty(PROPERTY_NORMAL_PF))) {
-            double participationFactor;
-            if (i.getExtension(ActivePowerControl.class) != null) {
-                participationFactor = i.getExtension(ActivePowerControl.class).getParticipationFactor();
-            } else {
-                participationFactor = Double.parseDouble(i.getProperty(PROPERTY_NORMAL_PF));
-            }
-            return new CgmesRecords.GeneratingUnitSsh(
-                generatingUnitClassname(i),
-                context.getNamingStrategy().getCgmesIdFromProperty(i, PROPERTY_GENERATING_UNIT),
-                participationFactor
-            );
+        // The participation factor of a condenser is not read: the SSH does not contain its GeneratingUnit
+        Double participationFactor = OPERATING_MODE_CONDENSER.equals(kind) ? null : participationFactor(i);
+        if (!hasGeneratingUnitSsh(kind, participationFactor)) {
+            return null;
+        }
+        return new CgmesRecords.GeneratingUnitSsh(
+            generatingUnitClassname(i),
+            context.getNamingStrategy().getCgmesIdFromProperty(i, PROPERTY_GENERATING_UNIT),
+            participationFactor
+        );
+    }
+
+    /**
+     * The participation factor of a generator or a battery: the one of its ActivePowerControl extension,
+     * else the one of its normal participation factor property, else null.
+     */
+    private static <I extends ReactiveLimitsHolder & Injection<I>> Double participationFactor(I i) {
+        ActivePowerControl<I> activePowerControl = i.getExtension(ActivePowerControl.class);
+        if (activePowerControl != null) {
+            return activePowerControl.getParticipationFactor();
+        }
+        if (i.hasProperty(PROPERTY_NORMAL_PF)) {
+            return Double.parseDouble(i.getProperty(PROPERTY_NORMAL_PF));
         }
         return null;
+    }
+
+    /**
+     * True if the SSH contains the GeneratingUnit of a machine:
+     * the machine is not a condenser, and it has a participation factor.
+     */
+    private static boolean hasGeneratingUnitSsh(String synchronousMachineKind, Double participationFactor) {
+        return !OPERATING_MODE_CONDENSER.equals(synchronousMachineKind) && participationFactor != null;
     }
 
     private static String generatingUnitClassname(Injection<?> i) {
@@ -1329,45 +1396,61 @@ public final class SteadyStateHypothesisExport {
 
     private static void exportAcDcConverter(AcDcConverter<?> converter, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
         String converterId = context.getNamingStrategy().getCgmesId(converter);
-        double targetPpcc = converter.getControlMode() == AcDcConverter.ControlMode.P_PCC ? converter.getTargetP() : 0.0;
-        double targetUdc = converter.getControlMode() == AcDcConverter.ControlMode.V_DC ? converter.getTargetVdc() : 0.0;
-        double p = converter.getPccTerminal().getP();
+        AcDcConverter.ControlMode controlMode = converter.getControlMode();
+        AcDcConverterValues values = acDcConverterValues(controlMode, converter.getTargetP(), converter.getTargetVdc(), converter.getPccTerminal().getP());
         if (converter instanceof LineCommutatedConverter lcc) {
-            exportLineCommutatedConverter(lcc, converterId, targetPpcc, targetUdc, p, sink, context);
+            exportLineCommutatedConverter(lcc, converterId, controlMode, values, sink, context);
         } else if (converter instanceof VoltageSourceConverter vsc) {
-            exportVoltageSourceConverter(vsc, converterId, targetPpcc, targetUdc, p, sink, context);
+            exportVoltageSourceConverter(vsc, converterId, controlMode, values, sink, context);
         }
     }
 
-    private static void exportLineCommutatedConverter(LineCommutatedConverter lcc, String converterId, double targetPpcc, double targetUdc, double p,
-                                                      CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    /**
+     * The SSH values of an AC/DC converter of the detailed DC model.
+     */
+    private static AcDcConverterValues acDcConverterValues(AcDcConverter.ControlMode controlMode, double targetP, double targetVdc, double p) {
+        return new AcDcConverterValues(
+            controlMode == AcDcConverter.ControlMode.P_PCC ? targetP : 0.0,
+            controlMode == AcDcConverter.ControlMode.V_DC ? targetVdc : 0.0,
+            p);
+    }
+
+    /**
+     * The target active power at the point of common coupling, the target DC voltage and the active power of an AC/DC converter.
+     */
+    private record AcDcConverterValues(double targetPpcc, double targetUdc, double p) {
+    }
+
+    private static void exportLineCommutatedConverter(LineCommutatedConverter lcc, String converterId, AcDcConverter.ControlMode controlMode,
+                                                      AcDcConverterValues values, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
         double q = lcc.getPccTerminal().getQ();
-        String operatingMode = targetPpcc > 0.0 ? "rectifier" : "inverter";
-        String pPccControl = lcc.getControlMode() == AcDcConverter.ControlMode.P_PCC ? "activePower" : "dcVoltage";
-        CgmesRecords.CsConverterSsh s = new CgmesRecords.CsConverterSsh(converterId, targetPpcc, targetUdc, p, q, 0.0, 0.0, 0.0, operatingMode, pPccControl);
+        String operatingMode = values.targetPpcc() > 0.0 ? "rectifier" : "inverter";
+        String pPccControl = controlMode == AcDcConverter.ControlMode.P_PCC ? "activePower" : "dcVoltage";
+        CgmesRecords.CsConverterSsh s = new CgmesRecords.CsConverterSsh(converterId, values.targetPpcc(), values.targetUdc(), values.p(), q,
+            0.0, 0.0, 0.0, operatingMode, pPccControl);
         CgmesObject c = s.normalize(cimNamespace(context));
         sink.accept(c);
     }
 
-    private static void exportVoltageSourceConverter(VoltageSourceConverter vsc, String converterId, double targetPpcc, double targetUdc, double p,
-                                                      CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
-        double targetQpcc = vsc.isWithMode(RegulationMode.REACTIVE_POWER) ? vsc.getRegulatingTargetQ() : 0;
-        double targetUpcc = vsc.isWithMode(RegulationMode.VOLTAGE) ? vsc.getRegulatingTargetV() : 0;
-        String pPccControl = vsc.getControlMode() == AcDcConverter.ControlMode.P_PCC ? "pPcc" : "udc";
-        String qPccControl = vsc.isWithMode(RegulationMode.VOLTAGE) ? "voltagePcc" : "reactivePcc";
+    private static void exportVoltageSourceConverter(VoltageSourceConverter vsc, String converterId, AcDcConverter.ControlMode controlMode,
+                                                     AcDcConverterValues values, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+        VsConverterControlValues control = vsConverterControlValues(vsc.isWithMode(RegulationMode.REACTIVE_POWER),
+            vsc.isWithMode(RegulationMode.VOLTAGE), vsc.isWithMode(RegulationMode.VOLTAGE),
+            vsc.getRegulatingTargetQ(), vsc.getRegulatingTargetV());
+        String pPccControl = controlMode == AcDcConverter.ControlMode.P_PCC ? "pPcc" : "udc";
         CgmesRecords.VsConverterSsh s = new CgmesRecords.VsConverterSsh(
             converterId,
-            targetPpcc,
-            targetUdc,
-            p,
+            values.targetPpcc(),
+            values.targetUdc(),
+            values.p(),
             vsc.getLocalTargetQ(),
             0.0,
             0.0,
             0.0,
-            targetQpcc,
-            targetUpcc,
+            control.targetQpcc(),
+            control.targetUpcc(),
             pPccControl,
-            qPccControl
+            control.qPccControl()
         );
         CgmesObject c = s.normalize(cimNamespace(context));
         sink.accept(c);

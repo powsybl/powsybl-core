@@ -321,11 +321,15 @@ public final class CgmesExportUtil {
     }
 
     public static boolean isConverterStationRectifier(HvdcConverterStation<?> converterStation) {
-        if (HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER.equals(converterStation.getHvdcLine().getConvertersMode())) {
-            return converterStation.getHvdcLine().getConverterStation1().equals(converterStation);
-        } else {
-            return converterStation.getHvdcLine().getConverterStation2().equals(converterStation);
-        }
+        HvdcLine hvdcLine = converterStation.getHvdcLine();
+        return isRectifierSide(hvdcLine.getConvertersMode(), hvdcLine.getConverterStation1().equals(converterStation));
+    }
+
+    /**
+     * True if the converter station at the given side of an HVDC line is the rectifier.
+     */
+    static boolean isRectifierSide(HvdcLine.ConvertersMode convertersMode, boolean side1) {
+        return HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER.equals(convertersMode) == side1;
     }
 
     public static String converterClassName(Identifiable<?> converter) {
@@ -460,10 +464,17 @@ public final class CgmesExportUtil {
 
     public static boolean isEquivalentShuntWithZeroSectionCount(Connectable<?> c) {
         if (c instanceof ShuntCompensator shuntCompensator) {
-            return "true".equals(c.getProperty(PROPERTY_IS_EQUIVALENT_SHUNT))
-                    && shuntCompensator.getSectionCount() == 0;
+            return isEquivalentShuntOutOfService("true".equals(c.getProperty(PROPERTY_IS_EQUIVALENT_SHUNT)),
+                    shuntCompensator.getSectionCount());
         }
         return false;
+    }
+
+    /**
+     * True if the shunt compensator is an equivalent shunt with no section in service.
+     */
+    static boolean isEquivalentShuntOutOfService(boolean equivalentShunt, int sectionCount) {
+        return equivalentShunt && sectionCount == 0;
     }
 
     static <I extends ReactiveLimitsHolder & Injection<I>> ReactiveCapabilityCurve obtainCurve(I i) {
