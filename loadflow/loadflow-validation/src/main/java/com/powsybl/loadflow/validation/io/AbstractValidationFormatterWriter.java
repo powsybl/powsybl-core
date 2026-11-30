@@ -212,6 +212,7 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
                     LOGGER.error("Error writing data of {} {}: {}", name, id, e.getMessage());
                 }
             });
+            storedData.clear();
         }
     }
 

@@ -115,6 +115,9 @@ public final class ShuntCompensatorsValidation {
      */
     public static boolean checkShunt(ShuntData d, ValidationConfig config,
                                ValidationWriter shuntsWriter) {
+        Objects.requireNonNull(d);
+        Objects.requireNonNull(config);
+        Objects.requireNonNull(shuntsWriter);
         boolean validated = true;
         double threshold = config.getThreshold();
         String id = d.shuntId();

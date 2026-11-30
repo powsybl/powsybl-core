@@ -651,7 +651,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
         if (verbose) {
             formatter = writeValues ?
                         formatter.writeCell(d.connected())
-                                 .writeCell(d.regulationMode().name())
+                                 .writeCell(d.regulationMode() != null ? d.regulationMode().name() : "")
                                  .writeCell(d.regulating())
                                  .writeCell(d.bMin())
                                  .writeCell(d.bMax())
