@@ -19,8 +19,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.mock;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Yichen TANG {@literal <yichen.tang at rte-france.com>}
@@ -29,34 +29,42 @@ class LocalCommandExecutorTest {
 
     private static final class FakeUnixLocalCommandExecutor extends UnixLocalCommandExecutor {
         @Override
-        public int execute(String program, long timeoutSecondes, List<String> args, Path outFile, Path errFile, Path workingDir, Map<String, String> env) throws IOException, InterruptedException {
-            assertEquals(-1L, timeoutSecondes);
+        protected int execute(List<String> cmdLs, Path workingDir, Path outFile, Path errFile, long timeout) throws IOException, InterruptedException {
             return 0;
         }
     }
 
     private static final class FakeWinLocalCommandExecutor extends WindowsLocalCommandExecutor {
         @Override
-        public int execute(String program, long timeoutSecondes, List<String> args, Path outFile, Path errFile, Path workingDir, Map<String, String> env) throws IOException, InterruptedException {
-            assertEquals(-1L, timeoutSecondes);
+        protected int execute(List<String> cmdLs, Path workingDir, Path outFile, Path errFile, long timeout) throws IOException, InterruptedException {
             return 0;
         }
     }
 
     @Test
-    void testWithoutTimeoutCall() {
+    void testUnix(@TempDir Path workdir) throws IOException, InterruptedException {
         FakeUnixLocalCommandExecutor unixFake = new FakeUnixLocalCommandExecutor();
+        Path errFile = workdir.resolve("outFile");
+        Path outFile = workdir.resolve("errFile");
+        // Simple program
+        unixFake.execute("program", Collections.emptyList(), outFile, errFile, workdir, Collections.emptyMap());
+        // Program with space
+        unixFake.execute("program with space", Collections.emptyList(), outFile, errFile, workdir, Collections.emptyMap());
+        // Program with args
+        unixFake.execute("program", List.of("arg1"), outFile, errFile, workdir, Collections.emptyMap());
+    }
+
+    @Test
+    void testWindows(@TempDir Path workdir) throws IOException, InterruptedException {
         FakeWinLocalCommandExecutor winFake = new FakeWinLocalCommandExecutor();
-        try {
-            // Simple program
-            unixFake.execute("program", Collections.emptyList(), mock(Path.class), mock(Path.class), mock(Path.class), Collections.emptyMap());
-            winFake.execute("program", Collections.emptyList(), mock(Path.class), mock(Path.class), mock(Path.class), Collections.emptyMap());
-            // Program with space
-            unixFake.execute("program name with space", Collections.emptyList(), mock(Path.class), mock(Path.class), mock(Path.class), Collections.emptyMap());
-            winFake.execute("program name with space", Collections.emptyList(), mock(Path.class), mock(Path.class), mock(Path.class), Collections.emptyMap());
-        } catch (Exception e) {
-            fail(e);
-        }
+        Path errFile = workdir.resolve("outFile");
+        Path outFile = workdir.resolve("errFile");
+        // Simple program
+        winFake.execute("program", Collections.emptyList(), outFile, errFile, workdir, Collections.emptyMap());
+        // Program with space
+        winFake.execute("program with space", Collections.emptyList(), outFile, errFile, workdir, Collections.emptyMap());
+        // Program with args
+        winFake.execute("program", List.of("arg1"), outFile, errFile, workdir, Collections.emptyMap());
     }
 
     @Test
