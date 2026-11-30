@@ -22,7 +22,7 @@ import static com.powsybl.cgmes.conversion.Conversion.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The SSH calculations from values give the same results as the SSH export, for the cases that no other test covers.
+ * These tests cover the SSH calculations from values that no other test covers.
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
@@ -50,7 +50,7 @@ class SteadyStateHypothesisValuesTest {
         assertEquals("false", connected(exportObjects(network, context), terminalId));
     }
 
-    // A switch imported from an ACLineSegment has no SSH Switch object, and its terminals are connected only if it is closed
+    // The SSH contains no Switch object for a switch from an ACLineSegment. Its terminals are connected only when the switch is closed
     @Test
     void switchImportedFromAcLineSegmentWritesItsStateInItsTerminals() {
         Network network = FourSubstationsNodeBreakerFactory.create();

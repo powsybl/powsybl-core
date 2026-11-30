@@ -1179,7 +1179,7 @@ public final class SteadyStateHypothesisExport {
         // The active power of a VSC converter is the one of its regulating terminal
         double p = vscConverterStation.getRegulatingTerminal().getP();
         double q = -vscConverterStation.getLocalTargetQ();
-        // The target reactive power is negated to be consistent with the import
+        // The export negates the target reactive power, as the import does
         VsConverterControlValues control = vsConverterControlValues(vscConverterStation.isWithMode(RegulationMode.REACTIVE_POWER),
             vscConverterStation.isWithMode(RegulationMode.VOLTAGE), vscConverterStation.isRegulatingWithMode(RegulationMode.VOLTAGE),
             -vscConverterStation.getRegulatingTargetQ(), vscConverterStation.getRegulatingTargetV());
@@ -1308,9 +1308,9 @@ public final class SteadyStateHypothesisExport {
      */
     private static <I extends ReactiveLimitsHolder & Injection<I>> CgmesRecords.GeneratingUnitSsh collectGeneratingUnit(I i, CgmesExportContext context) {
         String kind = obtainSynchronousMachineKind(i);
-        // The participation factor of a condenser is not read: the SSH does not contain its GeneratingUnit
+        // The export does not read the participation factor of a condenser, because the SSH does not contain its GeneratingUnit
         Double participationFactor = OPERATING_MODE_CONDENSER.equals(kind) ? null : participationFactor(i);
-        if (!hasGeneratingUnitSsh(kind, participationFactor)) {
+        if (participationFactor == null) {
             return null;
         }
         return new CgmesRecords.GeneratingUnitSsh(
@@ -1333,14 +1333,6 @@ public final class SteadyStateHypothesisExport {
             return Double.parseDouble(i.getProperty(PROPERTY_NORMAL_PF));
         }
         return null;
-    }
-
-    /**
-     * True if the SSH contains the GeneratingUnit of a machine:
-     * the machine is not a condenser, and it has a participation factor.
-     */
-    private static boolean hasGeneratingUnitSsh(String synchronousMachineKind, Double participationFactor) {
-        return !OPERATING_MODE_CONDENSER.equals(synchronousMachineKind) && participationFactor != null;
     }
 
     private static String generatingUnitClassname(Injection<?> i) {
