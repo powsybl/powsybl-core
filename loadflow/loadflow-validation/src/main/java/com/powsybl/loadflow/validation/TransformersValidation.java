@@ -15,10 +15,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Objects;
 
 import static com.powsybl.loadflow.validation.ValidationUtils.TerminalState;
@@ -52,12 +50,7 @@ public final class TransformersValidation {
         Objects.requireNonNull(config);
         Objects.requireNonNull(twtsWriter);
         LOGGER.info("Checking transformers of network {}", network.getId());
-        return network.getTwoWindingsTransformerStream()
-                      .filter(TransformersValidation::filterTwt)
-                      .sorted(Comparator.comparing(TwoWindingsTransformer::getId))
-                      .map(twt -> checkTransformer(twt, config, twtsWriter))
-                      .reduce(Boolean::logicalAnd)
-                      .orElse(true);
+        return ValidationUtils.checkAll(network.getTwoWindingsTransformerStream().filter(TransformersValidation::filterTwt), twt -> checkTransformer(twt, config, twtsWriter));
     }
 
     private static boolean filterTwt(TwoWindingsTransformer twt) {
@@ -65,15 +58,7 @@ public final class TransformersValidation {
     }
 
     public static boolean checkTransformer(TwoWindingsTransformer twt, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(twt);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter twtsWriter = ValidationUtils.createValidationWriter(twt.getId(), config, writer, ValidationType.TWTS)) {
-            return checkTransformer(twt, config, twtsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(twt, TwoWindingsTransformer::getId, config, writer, ValidationType.TWTS, TransformersValidation::checkTransformer);
     }
 
     /**
@@ -106,12 +91,8 @@ public final class TransformersValidation {
         } else {
             LOGGER.warn("{} {}: {}: Unexpected regulation terminal (side 1 or 2 of transformer is expected), skipping validation",
                         ValidationType.TWTS, ValidationUtils.VALIDATION_WARNING, twt.getId());
-            try {
-                twtsWriter.writeT2wt(new Validated<>(new TransformerData(twt.getId(), rho, rhoPreviousStep, rhoNextStep, tapPosition, lowTapPosition,
+            ValidationUtils.write(twtsWriter::writeT2wt, new Validated<>(new TransformerData(twt.getId(), rho, rhoPreviousStep, rhoNextStep, tapPosition, lowTapPosition,
                                  highTapPosition, targetV, null, Float.NaN, false, false), true));
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
             return true;
         }
         TerminalState terminalState = getTerminalState(ratioTapChanger.getRegulatingTerminal());
@@ -121,15 +102,7 @@ public final class TransformersValidation {
     }
 
     public static boolean checkTransformer(TransformerData transformerData, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(transformerData);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter twtsWriter = ValidationUtils.createValidationWriter(transformerData.twtId(), config, writer, ValidationType.TWTS)) {
-            return checkTransformer(transformerData, config, twtsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(transformerData, TransformerData::twtId, config, writer, ValidationType.TWTS, TransformersValidation::checkTransformer);
     }
 
     public static boolean checkTransformer(TransformerData transformerData, ValidationConfig config, ValidationWriter twtsWriter) {
@@ -142,11 +115,7 @@ public final class TransformersValidation {
         if (transformerData.connected() && ValidationUtils.isMainComponent(config, transformerData.mainComponent())) {
             validated = checkTransformerSide(transformerData, config);
         }
-        try {
-            twtsWriter.writeT2wt(new Validated<>(transformerData, validated));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ValidationUtils.write(twtsWriter::writeT2wt, new Validated<>(transformerData, validated));
         return validated;
     }
 

@@ -16,10 +16,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Objects;
 
 import static com.powsybl.loadflow.validation.ValidationUtils.*;
@@ -48,23 +46,11 @@ public final class ShuntCompensatorsValidation {
         Objects.requireNonNull(config);
         Objects.requireNonNull(shuntsWriter);
         LOGGER.info("Checking shunt compensators of network {}", network.getId());
-        return network.getShuntCompensatorStream()
-                .sorted(Comparator.comparing(ShuntCompensator::getId))
-                .map(shunt -> checkShunt(shunt, config, shuntsWriter))
-                .reduce(Boolean::logicalAnd)
-                .orElse(true);
+        return ValidationUtils.checkAll(network.getShuntCompensatorStream(), shunt -> checkShunt(shunt, config, shuntsWriter));
     }
 
     public static boolean checkShunt(ShuntCompensator shunt, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(shunt);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter shuntsWriter = ValidationUtils.createValidationWriter(shunt.getId(), config, writer, ValidationType.SHUNTS)) {
-            return checkShunt(shunt, config, shuntsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(shunt, ShuntCompensator::getId, config, writer, ValidationType.SHUNTS, ShuntCompensatorsValidation::checkShunt);
     }
 
     public static boolean checkShunt(ShuntCompensator shunt, ValidationConfig config, ValidationWriter shuntsWriter) {
@@ -96,15 +82,7 @@ public final class ShuntCompensatorsValidation {
     }
 
     public static boolean checkShunt(ShuntData d, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(d);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter shuntsWriter = ValidationUtils.createValidationWriter(d.shuntId(), config, writer, ValidationType.SHUNTS)) {
-            return checkShunt(d, config, shuntsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(d, ShuntData::shuntId, config, writer, ValidationType.SHUNTS, ShuntCompensatorsValidation::checkShunt);
     }
 
     /**
@@ -139,11 +117,7 @@ public final class ShuntCompensatorsValidation {
                 validated = false;
             }
         }
-        try {
-            shuntsWriter.writeShunt(new Validated<>(d, validated));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ValidationUtils.write(shuntsWriter::writeShunt, new Validated<>(d, validated));
         return validated;
     }
 }

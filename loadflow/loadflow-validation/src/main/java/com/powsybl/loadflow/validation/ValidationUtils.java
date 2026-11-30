@@ -9,8 +9,10 @@ package com.powsybl.loadflow.validation;
 
 import com.powsybl.commons.config.ConfigurationException;
 import com.powsybl.iidm.network.Bus;
+import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Terminal;
+import com.powsybl.loadflow.validation.data.Validated;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import com.powsybl.loadflow.validation.io.ValidationWriterFactory;
 
@@ -21,7 +23,11 @@ import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  *
@@ -128,12 +134,20 @@ public final class ValidationUtils {
         return connected && isMainComponent(config, mainComponent);
     }
 
+    /**
+     * Checks an element (or a whole network), writing the results with the given validation writer.
+     */
     @FunctionalInterface
-    interface NetworkCheck {
-        boolean check(Network network, ValidationConfig config, ValidationWriter writer);
+    interface Check<E> {
+        boolean check(E element, ValidationConfig config, ValidationWriter writer);
     }
 
-    static boolean check(Network network, ValidationConfig config, Path file, ValidationType type, NetworkCheck check) throws IOException {
+    @FunctionalInterface
+    interface ValidatedWriter<T> {
+        void write(Validated<T> validated) throws IOException;
+    }
+
+    static boolean check(Network network, ValidationConfig config, Path file, ValidationType type, Check<Network> check) throws IOException {
         Objects.requireNonNull(network);
         Objects.requireNonNull(config);
         Objects.requireNonNull(file);
@@ -142,12 +156,40 @@ public final class ValidationUtils {
         }
     }
 
-    static boolean check(Network network, ValidationConfig config, Writer writer, ValidationType type, NetworkCheck check) {
-        Objects.requireNonNull(network);
+    static boolean check(Network network, ValidationConfig config, Writer writer, ValidationType type, Check<Network> check) {
+        return check(network, Network::getId, config, writer, type, check);
+    }
+
+    /**
+     * Checks an element, writing the results to {@code writer} in a table identified by the element id.
+     */
+    static <E> boolean check(E element, Function<E, String> idGetter, ValidationConfig config, Writer writer, ValidationType type, Check<E> check) {
+        Objects.requireNonNull(element);
         Objects.requireNonNull(config);
         Objects.requireNonNull(writer);
-        try (ValidationWriter vw = createValidationWriter(network.getId(), config, writer, type)) {
-            return check.check(network, config, vw);
+        try (ValidationWriter validationWriter = createValidationWriter(idGetter.apply(element), config, writer, type)) {
+            return check.check(element, config, validationWriter);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Checks all the elements, sorted by id. All the elements are checked, even after a failure.
+     */
+    static <E extends Identifiable<?>> boolean checkAll(Stream<E> elements, Predicate<E> check) {
+        return elements.sorted(Comparator.comparing(Identifiable::getId))
+                .map(check::test)
+                .reduce(Boolean::logicalAnd)
+                .orElse(true);
+    }
+
+    /**
+     * Writes a validation result, rethrowing an {@link IOException} as an {@link UncheckedIOException}.
+     */
+    static <T> void write(ValidatedWriter<T> writer, Validated<T> validated) {
+        try {
+            writer.write(validated);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

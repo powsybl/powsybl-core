@@ -15,10 +15,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Objects;
 
 import static com.powsybl.loadflow.validation.ValidationUtils.*;
@@ -48,24 +46,11 @@ public final class BusesValidation {
         Objects.requireNonNull(config);
         Objects.requireNonNull(busesWriter);
         LOGGER.info("Checking buses of network {}", network.getId());
-        return network.getBusView()
-                      .getBusStream()
-                      .sorted(Comparator.comparing(Bus::getId))
-                      .map(bus -> checkBus(bus, config, busesWriter))
-                      .reduce(Boolean::logicalAnd)
-                      .orElse(true);
+        return ValidationUtils.checkAll(network.getBusView().getBusStream(), bus -> checkBus(bus, config, busesWriter));
     }
 
     public static boolean checkBus(Bus bus, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(bus);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter bussWriter = ValidationUtils.createValidationWriter(bus.getId(), config, writer, ValidationType.BUSES)) {
-            return checkBus(bus, config, bussWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(bus, Bus::getId, config, writer, ValidationType.BUSES, BusesValidation::checkBus);
     }
 
     /**
@@ -128,15 +113,7 @@ public final class BusesValidation {
     }
 
     public static boolean checkBus(BusData d, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(d);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter busesWriter = ValidationUtils.createValidationWriter(d.busId(), config, writer, ValidationType.BUSES)) {
-            return checkBus(d, config, busesWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(d, BusData::busId, config, writer, ValidationType.BUSES, BusesValidation::checkBus);
     }
 
     public static boolean checkBus(BusData d, ValidationConfig config, ValidationWriter busesWriter) {
@@ -149,11 +126,7 @@ public final class BusesValidation {
             // |incomingQ + loadQ| <= threshold
             validated &= validatePowerBalance(d.busId(), "Q", d.incomingQ(), d.loadQ(), config);
         }
-        try {
-            busesWriter.writeBus(new Validated<>(d, validated));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ValidationUtils.write(busesWriter::writeBus, new Validated<>(d, validated));
         return validated;
     }
 

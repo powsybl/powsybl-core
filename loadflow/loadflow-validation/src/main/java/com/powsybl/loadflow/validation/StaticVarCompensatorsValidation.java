@@ -17,10 +17,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Objects;
 
 import static com.powsybl.loadflow.validation.ValidationUtils.*;
@@ -50,23 +48,11 @@ public final class StaticVarCompensatorsValidation {
         Objects.requireNonNull(config);
         Objects.requireNonNull(svcsWriter);
         LOGGER.info("Checking static var compensators of network {}", network.getId());
-        return network.getStaticVarCompensatorStream()
-                .sorted(Comparator.comparing(StaticVarCompensator::getId))
-                .map(svc -> checkSVC(svc, config, svcsWriter))
-                .reduce(Boolean::logicalAnd)
-                .orElse(true);
+        return ValidationUtils.checkAll(network.getStaticVarCompensatorStream(), svc -> checkSVC(svc, config, svcsWriter));
     }
 
     public static boolean checkSVC(StaticVarCompensator svc, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(svc);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter svcsWriter = ValidationUtils.createValidationWriter(svc.getId(), config, writer, ValidationType.SVCS)) {
-            return checkSVC(svc, config, svcsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(svc, StaticVarCompensator::getId, config, writer, ValidationType.SVCS, StaticVarCompensatorsValidation::checkSVC);
     }
 
     public static boolean checkSVC(StaticVarCompensator svc, ValidationConfig config, ValidationWriter svcsWriter) {
@@ -103,15 +89,7 @@ public final class StaticVarCompensatorsValidation {
     }
 
     public static boolean checkSVC(SvcData d, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(d);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter svcsWriter = ValidationUtils.createValidationWriter(d.svcId(), config, writer, ValidationType.SVCS)) {
-            return checkSVC(d, config, svcsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(d, SvcData::svcId, config, writer, ValidationType.SVCS, StaticVarCompensatorsValidation::checkSVC);
     }
 
     /**
@@ -143,11 +121,7 @@ public final class StaticVarCompensatorsValidation {
                 validated = checkSVCValues(d, config);
             }
         }
-        try {
-            svcsWriter.writeSvc(new Validated<>(d, validated));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ValidationUtils.write(svcsWriter::writeSvc, new Validated<>(d, validated));
         return validated;
     }
 

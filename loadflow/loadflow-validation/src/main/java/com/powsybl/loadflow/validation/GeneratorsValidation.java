@@ -17,10 +17,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Objects;
 
 import static com.powsybl.loadflow.validation.ValidationUtils.*;
@@ -51,23 +49,11 @@ public final class GeneratorsValidation {
         LOGGER.info("Checking generators of network {}", network.getId());
         BalanceTypeGuesser guesser = new BalanceTypeGuesser(network, config.getThreshold());
         LOGGER.info("Using {} balance type", guesser.getBalanceType());
-        return network.getGeneratorStream()
-                .sorted(Comparator.comparing(Generator::getId))
-                .map(gen -> checkGenerator(gen, config, generatorsWriter, guesser))
-                .reduce(Boolean::logicalAnd)
-                .orElse(true);
+        return ValidationUtils.checkAll(network.getGeneratorStream(), gen -> checkGenerator(gen, config, generatorsWriter, guesser));
     }
 
     public static boolean checkGenerator(Generator gen, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(gen);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter generatorsWriter = ValidationUtils.createValidationWriter(gen.getId(), config, writer, ValidationType.GENERATORS)) {
-            return checkGenerator(gen, config, generatorsWriter, BalanceTypeGuesser.NO_BALANCING_GUESSER);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(gen, Generator::getId, config, writer, ValidationType.GENERATORS, (e, c, w) -> checkGenerator(e, c, w, BalanceTypeGuesser.NO_BALANCING_GUESSER));
     }
 
     public static boolean checkGenerator(Generator gen, ValidationConfig config, ValidationWriter generatorsWriter, BalanceTypeGuesser guesser) {
@@ -98,15 +84,7 @@ public final class GeneratorsValidation {
     }
 
     public static boolean checkGenerator(GeneratorData d, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(d);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter generatorsWriter = ValidationUtils.createValidationWriter(d.generatorId(), config, writer, ValidationType.GENERATORS)) {
-            return checkGenerator(d, config, generatorsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(d, GeneratorData::generatorId, config, writer, ValidationType.GENERATORS, GeneratorsValidation::checkGenerator);
     }
 
     /**
@@ -138,11 +116,7 @@ public final class GeneratorsValidation {
                 validated = checkGeneratorValues(d, config);
             }
         }
-        try {
-            generatorsWriter.writeGenerator(new Validated<>(d, validated));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ValidationUtils.write(generatorsWriter::writeGenerator, new Validated<>(d, validated));
         return validated;
     }
 

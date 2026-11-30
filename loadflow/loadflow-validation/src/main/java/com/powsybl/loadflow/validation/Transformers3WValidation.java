@@ -18,10 +18,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Objects;
 
 /**
@@ -50,23 +48,11 @@ public final class Transformers3WValidation {
         Objects.requireNonNull(twtsWriter);
 
         LOGGER.info("Checking 3W transformers of network {}", network.getId());
-        return network.getThreeWindingsTransformerStream()
-                .sorted(Comparator.comparing(ThreeWindingsTransformer::getId))
-                .map(twt -> checkTransformer(twt, config, twtsWriter))
-                .reduce(Boolean::logicalAnd)
-                .orElse(true);
+        return ValidationUtils.checkAll(network.getThreeWindingsTransformerStream(), twt -> checkTransformer(twt, config, twtsWriter));
     }
 
     public static boolean checkTransformer(ThreeWindingsTransformer twt, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(twt);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter twtsWriter = ValidationUtils.createValidationWriter(twt.getId(), config, writer, ValidationType.TWTS3W)) {
-            return checkTransformer(twt, config, twtsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(twt, ThreeWindingsTransformer::getId, config, writer, ValidationType.TWTS3W, Transformers3WValidation::checkTransformer);
     }
 
     public static boolean checkTransformer(ThreeWindingsTransformer twt, ValidationConfig config, ValidationWriter twtsWriter) {
@@ -89,11 +75,7 @@ public final class Transformers3WValidation {
         validated &= checkLeg(twtData, ThreeSides.TWO, config);
         validated &= checkLeg(twtData, ThreeSides.THREE, config);
 
-        try {
-            twtsWriter.writeT3wt(new Validated<>(twtData, validated));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ValidationUtils.write(twtsWriter::writeT3wt, new Validated<>(twtData, validated));
 
         return validated;
     }
