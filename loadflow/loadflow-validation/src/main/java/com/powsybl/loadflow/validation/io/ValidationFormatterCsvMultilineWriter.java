@@ -60,7 +60,7 @@ public class ValidationFormatterCsvMultilineWriter extends AbstractValidationFor
     @Override
     protected <T> void writeRow(ValidationColumns<T> columns, Validated<T> v, Validated<T> stored, boolean found, boolean writeValues) throws IOException {
         String id = columns.id(v.data());
-        for (ValidationColumn<T> column : columns.multilineColumns(verbose)) {
+        for (ValidationColumn<T> column : columns.columns(verbose)) {
             formatter.writeCell(id).writeCell(column.name());
             if (compareResults) {
                 formatter = found ? column.write(formatter, stored) : formatter.writeEmptyCell();

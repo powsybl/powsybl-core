@@ -97,9 +97,8 @@ final class ValidationTableColumns {
                 .verbose()
                 .doubleColumn("genP", BusData::genP)
                 .doubleColumn("genQ", BusData::genQ)
-                // battery contributions are not written in the single-line table
-                .multilineOnlyDoubleColumn("batP", BusData::batP)
-                .multilineOnlyDoubleColumn("batQ", BusData::batQ)
+                .doubleColumn("batP", BusData::batP)
+                .doubleColumn("batQ", BusData::batQ)
                 .doubleColumn("shuntP", BusData::shuntP)
                 .doubleColumn("shuntQ", BusData::shuntQ)
                 .doubleColumn("svcP", BusData::svcP)

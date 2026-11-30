@@ -187,6 +187,19 @@ class BusesValidationTest extends AbstractValidationTest {
     }
 
     @Test
+    void checkBusShouldIgnoreBatteryWithoutFlow() {
+        // battery flows not computed: they are counted as 0, like generators
+        Terminal batTerminal = bus.getBatteryStream().findFirst().orElseThrow().getTerminal();
+        when(batTerminal.getP()).thenReturn(Double.NaN);
+        when(batTerminal.getQ()).thenReturn(Double.NaN);
+        // keep the bus balanced by moving the battery flows to the generator
+        Terminal genTerminal = bus.getGeneratorStream().findFirst().orElseThrow().getTerminal();
+        when(genTerminal.getP()).thenReturn(genP + batP);
+        when(genTerminal.getQ()).thenReturn(genQ + batQ);
+        assertTrue(BusesValidation.checkBus(bus, looseConfig, NullWriter.INSTANCE));
+    }
+
+    @Test
     void checkNetworkBus() throws IOException {
         Network.BusView networkBusView = mock(Network.BusView.class);
         when(networkBusView.getBusStream()).thenAnswer(dummy -> Stream.of(bus));

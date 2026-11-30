@@ -17,13 +17,12 @@ import java.util.Objects;
  * A column of a validation table: its name and how to write the cell of a validated element.
  *
  * @param name               the column name (the "characteristic" in the multiline table)
- * @param inSingleLineTable  whether the column is written in the single-line table
  * @param cellWriter         writes the cell of a validated element
  * @param <T>                the type of the element data
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-public record ValidationColumn<T>(String name, boolean inSingleLineTable, CellWriter<T> cellWriter) {
+public record ValidationColumn<T>(String name, CellWriter<T> cellWriter) {
 
     /**
      * Writes the cell of a column for a validated element.

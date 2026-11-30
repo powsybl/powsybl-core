@@ -85,7 +85,8 @@ public final class BusesValidation {
         double t3wtQ = bus.getThreeWindingsTransformerStream().map(tlt -> getThreeWindingsTransformerTerminal(tlt, bus)).mapToDouble(Terminal::getQ).sum();
 
         boolean mainComponent = bus.isInMainConnectedComponent();
-        BusData d = new BusData(bus.getId(), loadP, loadQ, getValue(genP), getValue(genQ), batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ, lineP, lineQ, boundaryLineP, boundaryLineQ,
+        BusData d = new BusData(bus.getId(), loadP, loadQ, getValue(genP), getValue(genQ), getValue(batP), getValue(batQ), shuntP, shuntQ, svcP, svcQ,
+                vscCSP, vscCSQ, lineP, lineQ, boundaryLineP, boundaryLineQ,
                 t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent);
         return checkBus(d, config, busesWriter);
     }

@@ -47,7 +47,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
 
     @Override
     protected Column[] getColumns() {
-        List<? extends ValidationColumn<?>> columns = getValidationColumns().singleLineColumns(verbose);
+        List<? extends ValidationColumn<?>> columns = getValidationColumns().columns(verbose);
         List<Column> tableColumns = new ArrayList<>();
         tableColumns.add(new Column("id"));
         columns.forEach(column -> tableColumns.add(new Column(column.name())));
@@ -59,7 +59,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
 
     @Override
     protected <T> void writeRow(ValidationColumns<T> columns, Validated<T> v, Validated<T> stored, boolean found, boolean writeValues) throws IOException {
-        List<ValidationColumn<T>> rowColumns = columns.singleLineColumns(verbose);
+        List<ValidationColumn<T>> rowColumns = columns.columns(verbose);
         formatter.writeCell(columns.id(v.data()));
         if (compareResults) {
             writeCells(rowColumns, stored, found);

@@ -31,15 +31,11 @@ public final class ValidationColumns<T> {
     private final Function<T, String> idGetter;
     private final List<ValidationColumn<T>> columns;
     private final List<ValidationColumn<T>> verboseColumns;
-    private final List<ValidationColumn<T>> singleLineColumns;
-    private final List<ValidationColumn<T>> singleLineVerboseColumns;
 
     private ValidationColumns(Function<T, String> idGetter, List<ValidationColumn<T>> columns, List<ValidationColumn<T>> verboseOnlyColumns) {
         this.idGetter = Objects.requireNonNull(idGetter);
         this.columns = List.copyOf(columns);
         this.verboseColumns = Stream.concat(columns.stream(), verboseOnlyColumns.stream()).toList();
-        this.singleLineColumns = this.columns.stream().filter(ValidationColumn::inSingleLineTable).toList();
-        this.singleLineVerboseColumns = verboseColumns.stream().filter(ValidationColumn::inSingleLineTable).toList();
     }
 
     public String id(T data) {
@@ -47,17 +43,10 @@ public final class ValidationColumns<T> {
     }
 
     /**
-     * Columns of the multiline table, in order.
+     * Columns of the table, in order (without the id column).
      */
-    public List<ValidationColumn<T>> multilineColumns(boolean verbose) {
+    public List<ValidationColumn<T>> columns(boolean verbose) {
         return verbose ? verboseColumns : columns;
-    }
-
-    /**
-     * Columns of the single-line table, in order (without the id column).
-     */
-    public List<ValidationColumn<T>> singleLineColumns(boolean verbose) {
-        return verbose ? singleLineVerboseColumns : singleLineColumns;
     }
 
     static <T> Builder<T> builder(Function<T, String> idGetter) {
@@ -84,33 +73,26 @@ public final class ValidationColumns<T> {
         }
 
         Builder<T> doubleColumn(String name, ToDoubleFunction<T> getter) {
-            return add(new ValidationColumn<>(name, true, (formatter, v) -> formatter.writeCell(getter.applyAsDouble(v.data()))));
-        }
-
-        /**
-         * A column only written in the multiline table.
-         */
-        Builder<T> multilineOnlyDoubleColumn(String name, ToDoubleFunction<T> getter) {
-            return add(new ValidationColumn<>(name, false, (formatter, v) -> formatter.writeCell(getter.applyAsDouble(v.data()))));
+            return add(new ValidationColumn<>(name, (formatter, v) -> formatter.writeCell(getter.applyAsDouble(v.data()))));
         }
 
         Builder<T> intColumn(String name, ToIntFunction<T> getter) {
-            return add(new ValidationColumn<>(name, true, (formatter, v) -> formatter.writeCell(getter.applyAsInt(v.data()))));
+            return add(new ValidationColumn<>(name, (formatter, v) -> formatter.writeCell(getter.applyAsInt(v.data()))));
         }
 
         Builder<T> booleanColumn(String name, Predicate<T> getter) {
-            return add(new ValidationColumn<>(name, true, (formatter, v) -> formatter.writeCell(getter.test(v.data()))));
+            return add(new ValidationColumn<>(name, (formatter, v) -> formatter.writeCell(getter.test(v.data()))));
         }
 
         Builder<T> stringColumn(String name, Function<T, String> getter) {
-            return add(new ValidationColumn<>(name, true, (formatter, v) -> formatter.writeCell(getter.apply(v.data()))));
+            return add(new ValidationColumn<>(name, (formatter, v) -> formatter.writeCell(getter.apply(v.data()))));
         }
 
         /**
          * The validation result column, "success" or "fail".
          */
         Builder<T> validationColumn() {
-            return add(new ValidationColumn<>(AbstractValidationFormatterWriter.VALIDATION, true, (formatter, v) -> formatter.writeCell(getValidated(v))));
+            return add(new ValidationColumn<>(AbstractValidationFormatterWriter.VALIDATION, (formatter, v) -> formatter.writeCell(getValidated(v))));
         }
 
         ValidationColumns<T> build() {
