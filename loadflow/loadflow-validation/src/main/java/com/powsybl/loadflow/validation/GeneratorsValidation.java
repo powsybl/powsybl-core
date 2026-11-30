@@ -19,8 +19,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.Objects;
@@ -39,23 +37,11 @@ public final class GeneratorsValidation {
     }
 
     public static boolean checkGenerators(Network network, ValidationConfig config, Path file) throws IOException {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(file);
-        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            return checkGenerators(network, config, writer);
-        }
+        return ValidationUtils.check(network, config, file, ValidationType.GENERATORS, GeneratorsValidation::checkGenerators);
     }
 
     public static boolean checkGenerators(Network network, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-        try (ValidationWriter generatorsWriter = ValidationUtils.createValidationWriter(network.getId(), config, writer, ValidationType.GENERATORS)) {
-            return checkGenerators(network, config, generatorsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(network, config, writer, ValidationType.GENERATORS, GeneratorsValidation::checkGenerators);
     }
 
     public static boolean checkGenerators(Network network, ValidationConfig config, ValidationWriter generatorsWriter) {

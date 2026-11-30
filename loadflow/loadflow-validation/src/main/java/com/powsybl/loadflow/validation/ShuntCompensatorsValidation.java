@@ -18,8 +18,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.Objects;
@@ -38,23 +36,11 @@ public final class ShuntCompensatorsValidation {
     }
 
     public static boolean checkShunts(Network network, ValidationConfig config, Path file) throws IOException {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(file);
-        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            return checkShunts(network, config, writer);
-        }
+        return ValidationUtils.check(network, config, file, ValidationType.SHUNTS, ShuntCompensatorsValidation::checkShunts);
     }
 
     public static boolean checkShunts(Network network, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-        try (ValidationWriter shuntsWriter = ValidationUtils.createValidationWriter(network.getId(), config, writer, ValidationType.SHUNTS)) {
-            return checkShunts(network, config, shuntsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(network, config, writer, ValidationType.SHUNTS, ShuntCompensatorsValidation::checkShunts);
     }
 
     public static boolean checkShunts(Network network, ValidationConfig config, ValidationWriter shuntsWriter) {
