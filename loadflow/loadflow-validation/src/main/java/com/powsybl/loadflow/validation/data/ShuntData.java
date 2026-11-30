@@ -40,8 +40,4 @@ public record ShuntData(String shuntId,
                 false
                 );
     }
-
-    public static Validated<ShuntData> createEmptyValidated(String shuntId) {
-        return new Validated<>(ShuntData.createEmpty(shuntId), false);
-    }
 }

@@ -37,8 +37,4 @@ public record SvcData(String svcId,
                 false, false
         );
     }
-
-    public static Validated<SvcData> createEmptyValidated(String svcId) {
-        return new Validated<>(SvcData.createEmpty(svcId), false);
-    }
 }

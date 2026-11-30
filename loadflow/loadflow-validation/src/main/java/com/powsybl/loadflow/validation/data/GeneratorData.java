@@ -53,8 +53,4 @@ public record GeneratorData(String generatorId,
                 BalanceTypeGuesser.NO_BALANCING_GUESSER
         );
     }
-
-    public static Validated<GeneratorData> createEmptyValidated(String generatorId) {
-        return new Validated<>(GeneratorData.createEmpty(generatorId), false);
-    }
 }

@@ -34,10 +34,6 @@ public record TransformerData(String twtId,
         );
     }
 
-    public static Validated<TransformerData> createEmptyValidated(String twtId) {
-        return new Validated<>(TransformerData.createEmpty(twtId), false);
-    }
-
     public double error() {
         return v - targetV;
     }

@@ -500,9 +500,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
     protected void writeBranch(Validated<BranchData> v, Validated<BranchData> validatedFlow, boolean found, boolean writeValues) throws IOException {
         formatter.writeCell(v.data().getId());
         if (compareResults) {
-            formatter = found ?
-                    writeBranch(found, validatedFlow) :
-                    writeBranch(found, new Validated<>(BranchData.createEmpty(v.data().getId()), false));
+            formatter = writeBranch(found, validatedFlow);
         }
         formatter = writeBranch(writeValues, v);
     }
@@ -553,9 +551,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
     protected void writeGenerator(Validated<GeneratorData> v, Validated<GeneratorData> validatedGenerator, boolean found, boolean writeValues) throws IOException {
         formatter.writeCell(v.data().generatorId());
         if (compareResults) {
-            formatter = found ?
-                    writeGenerator(found, validatedGenerator) :
-                    writeGenerator(found, GeneratorData.createEmptyValidated(v.data().generatorId()));
+            formatter = writeGenerator(found, validatedGenerator);
         }
         formatter = writeGenerator(writeValues, v);
     }
@@ -626,9 +622,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
         String busId = v.data().busId();
         formatter.writeCell(busId);
         if (compareResults) {
-            formatter = found ?
-                    write(found, validatedBus) :
-                    write(found, BusData.createEmptyValidated(busId));
+            formatter = write(found, validatedBus);
         }
         formatter = write(writeValues, v);
     }
@@ -638,9 +632,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
         String svcId = v.data().svcId();
         formatter.writeCell(svcId);
         if (compareResults) {
-            formatter = found ?
-                    writeSvc(found, validatedSvc) :
-                    writeSvc(found, SvcData.createEmptyValidated(svcId));
+            formatter = writeSvc(found, validatedSvc);
         }
         formatter = writeSvc(writeValues, v);
     }
@@ -674,9 +666,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
                               Validated<ShuntData> validatedShunt, boolean found, boolean writeValues) throws IOException {
         formatter.writeCell(v.data().shuntId());
         if (compareResults) {
-            formatter = found ?
-                        writeShunt(found, validatedShunt) :
-                        writeShunt(found, ShuntData.createEmptyValidated(v.data().shuntId()));
+            formatter = writeShunt(found, validatedShunt);
         }
         writeShunt(writeValues, v);
     }
@@ -708,9 +698,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
     protected void writeT2wt(Validated<TransformerData> v, Validated<TransformerData> twtData, boolean found, boolean writeValues) throws IOException {
         formatter.writeCell(v.data().twtId());
         if (compareResults) {
-            formatter = found ?
-                    writeT2wt(found, twtData) :
-                    writeT2wt(found, TransformerData.createEmptyValidated(v.data().twtId()));
+            formatter = writeT2wt(found, twtData);
         }
         writeT2wt(writeValues, v);
     }

@@ -41,8 +41,4 @@ public record BusData(String busId,
                 Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN,
                 Double.NaN, Double.NaN, Double.NaN, false);
     }
-
-    public static Validated<BusData> createEmptyValidated(String busId) {
-        return new Validated<>(BusData.createEmpty(busId), false);
-    }
 }
