@@ -33,12 +33,12 @@ public final class BusesValidation {
     }
 
     public static boolean checkBuses(Network network, ValidationConfig config, Path file) throws IOException {
-        return ValidationUtils.check(network, config, file, ValidationType.BUSES, BusesValidation::checkBuses);
+        return ValidationUtils.check(network, config, file, ValidationType.BUSES);
 
     }
 
     public static boolean checkBuses(Network network, ValidationConfig config, Writer writer) {
-        return ValidationUtils.check(network, config, writer, ValidationType.BUSES, BusesValidation::checkBuses);
+        return ValidationUtils.check(network, config, writer, ValidationType.BUSES);
     }
 
     public static boolean checkBuses(Network network, ValidationConfig config, ValidationWriter busesWriter) {

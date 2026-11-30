@@ -35,11 +35,11 @@ public final class StaticVarCompensatorsValidation {
     }
 
     public static boolean checkSVCs(Network network, ValidationConfig config, Path file) throws IOException {
-        return ValidationUtils.check(network, config, file, ValidationType.SVCS, StaticVarCompensatorsValidation::checkSVCs);
+        return ValidationUtils.check(network, config, file, ValidationType.SVCS);
     }
 
     public static boolean checkSVCs(Network network, ValidationConfig config, Writer writer) {
-        return ValidationUtils.check(network, config, writer, ValidationType.SVCS, StaticVarCompensatorsValidation::checkSVCs);
+        return ValidationUtils.check(network, config, writer, ValidationType.SVCS);
 
     }
 

@@ -35,11 +35,11 @@ public final class GeneratorsValidation {
     }
 
     public static boolean checkGenerators(Network network, ValidationConfig config, Path file) throws IOException {
-        return ValidationUtils.check(network, config, file, ValidationType.GENERATORS, GeneratorsValidation::checkGenerators);
+        return ValidationUtils.check(network, config, file, ValidationType.GENERATORS);
     }
 
     public static boolean checkGenerators(Network network, ValidationConfig config, Writer writer) {
-        return ValidationUtils.check(network, config, writer, ValidationType.GENERATORS, GeneratorsValidation::checkGenerators);
+        return ValidationUtils.check(network, config, writer, ValidationType.GENERATORS);
     }
 
     public static boolean checkGenerators(Network network, ValidationConfig config, ValidationWriter generatorsWriter) {

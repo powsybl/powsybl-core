@@ -147,17 +147,17 @@ public final class ValidationUtils {
         void write(Validated<T> validated) throws IOException;
     }
 
-    static boolean check(Network network, ValidationConfig config, Path file, ValidationType type, Check<Network> check) throws IOException {
+    static boolean check(Network network, ValidationConfig config, Path file, ValidationType type) throws IOException {
         Objects.requireNonNull(network);
         Objects.requireNonNull(config);
         Objects.requireNonNull(file);
         try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            return check(network, config, writer, type, check);
+            return check(network, config, writer, type);
         }
     }
 
-    static boolean check(Network network, ValidationConfig config, Writer writer, ValidationType type, Check<Network> check) {
-        return check(network, Network::getId, config, writer, type, check);
+    static boolean check(Network network, ValidationConfig config, Writer writer, ValidationType type) {
+        return check(network, Network::getId, config, writer, type, type::check);
     }
 
     /**

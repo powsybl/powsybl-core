@@ -34,12 +34,12 @@ public final class Transformers3WValidation {
     }
 
     public static boolean checkTransformers(Network network, ValidationConfig config, Path file) throws IOException {
-        return ValidationUtils.check(network, config, file, ValidationType.TWTS3W, Transformers3WValidation::checkTransformers);
+        return ValidationUtils.check(network, config, file, ValidationType.TWTS3W);
 
     }
 
     public static boolean checkTransformers(Network network, ValidationConfig config, Writer writer) {
-        return ValidationUtils.check(network, config, writer, ValidationType.TWTS3W, Transformers3WValidation::checkTransformers);
+        return ValidationUtils.check(network, config, writer, ValidationType.TWTS3W);
     }
 
     public static boolean checkTransformers(Network network, ValidationConfig config, ValidationWriter twtsWriter) {

@@ -37,11 +37,11 @@ public final class FlowsValidation {
     }
 
     public static boolean checkFlows(Network network, ValidationConfig config, Path file) throws IOException {
-        return ValidationUtils.check(network, config, file, ValidationType.FLOWS, FlowsValidation::checkFlows);
+        return ValidationUtils.check(network, config, file, ValidationType.FLOWS);
     }
 
     public static boolean checkFlows(Network network, ValidationConfig config, Writer writer) {
-        return ValidationUtils.check(network, config, writer, ValidationType.FLOWS, FlowsValidation::checkFlows);
+        return ValidationUtils.check(network, config, writer, ValidationType.FLOWS);
     }
 
     public static boolean checkFlows(BranchData branch, ValidationConfig config, Writer writer) {

@@ -34,11 +34,11 @@ public final class ShuntCompensatorsValidation {
     }
 
     public static boolean checkShunts(Network network, ValidationConfig config, Path file) throws IOException {
-        return ValidationUtils.check(network, config, file, ValidationType.SHUNTS, ShuntCompensatorsValidation::checkShunts);
+        return ValidationUtils.check(network, config, file, ValidationType.SHUNTS);
     }
 
     public static boolean checkShunts(Network network, ValidationConfig config, Writer writer) {
-        return ValidationUtils.check(network, config, writer, ValidationType.SHUNTS, ShuntCompensatorsValidation::checkShunts);
+        return ValidationUtils.check(network, config, writer, ValidationType.SHUNTS);
     }
 
     public static boolean checkShunts(Network network, ValidationConfig config, ValidationWriter shuntsWriter) {

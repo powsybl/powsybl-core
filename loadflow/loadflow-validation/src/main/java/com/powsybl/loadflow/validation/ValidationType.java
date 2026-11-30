@@ -19,48 +19,34 @@ import java.util.Objects;
  * @author Massimo Ferraro {@literal <massimo.ferraro@techrain.eu>}
  */
 public enum ValidationType {
-    FLOWS("branches_flows.csv"),
-    GENERATORS("generators.csv"),
-    BUSES("buses.csv"),
-    SVCS("svcs.csv"),
-    SHUNTS("shunts.csv"),
-    TWTS("twt.csv"),
-    TWTS3W("twt3w.csv");
+    FLOWS("branches_flows.csv", FlowsValidation::checkFlows),
+    GENERATORS("generators.csv", GeneratorsValidation::checkGenerators),
+    BUSES("buses.csv", BusesValidation::checkBuses),
+    SVCS("svcs.csv", StaticVarCompensatorsValidation::checkSVCs),
+    SHUNTS("shunts.csv", ShuntCompensatorsValidation::checkShunts),
+    TWTS("twt.csv", TransformersValidation::checkTransformers),
+    TWTS3W("twt3w.csv", Transformers3WValidation::checkTransformers);
 
     private final String file;
+    private final ValidationUtils.Check<Network> check;
 
-    ValidationType(String file) {
+    ValidationType(String file, ValidationUtils.Check<Network> check) {
         this.file = Objects.requireNonNull(file);
+        this.check = Objects.requireNonNull(check);
     }
 
     public boolean check(Network network, ValidationConfig config, Path folder) throws IOException {
         Objects.requireNonNull(network);
         Objects.requireNonNull(config);
         Objects.requireNonNull(folder);
-        return switch (this) {
-            case FLOWS -> FlowsValidation.checkFlows(network, config, folder.resolve(file));
-            case GENERATORS -> GeneratorsValidation.checkGenerators(network, config, folder.resolve(file));
-            case BUSES -> BusesValidation.checkBuses(network, config, folder.resolve(file));
-            case SVCS -> StaticVarCompensatorsValidation.checkSVCs(network, config, folder.resolve(file));
-            case SHUNTS -> ShuntCompensatorsValidation.checkShunts(network, config, folder.resolve(file));
-            case TWTS -> TransformersValidation.checkTransformers(network, config, folder.resolve(file));
-            case TWTS3W -> Transformers3WValidation.checkTransformers(network, config, folder.resolve(file));
-        };
+        return ValidationUtils.check(network, config, getOutputFile(folder), this);
     }
 
     public boolean check(Network network, ValidationConfig config, ValidationWriter validationWriter) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(config);
         Objects.requireNonNull(validationWriter);
-        return switch (this) {
-            case FLOWS -> FlowsValidation.checkFlows(network, config, validationWriter);
-            case GENERATORS -> GeneratorsValidation.checkGenerators(network, config, validationWriter);
-            case BUSES -> BusesValidation.checkBuses(network, config, validationWriter);
-            case SVCS -> StaticVarCompensatorsValidation.checkSVCs(network, config, validationWriter);
-            case SHUNTS -> ShuntCompensatorsValidation.checkShunts(network, config, validationWriter);
-            case TWTS -> TransformersValidation.checkTransformers(network, config, validationWriter);
-            case TWTS3W -> Transformers3WValidation.checkTransformers(network, config, validationWriter);
-        };
+        return check.check(network, config, validationWriter);
     }
 
     public Path getOutputFile(Path folder) {
