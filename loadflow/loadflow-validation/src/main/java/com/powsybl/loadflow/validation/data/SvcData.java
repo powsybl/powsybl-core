@@ -12,6 +12,23 @@ import com.powsybl.iidm.network.regulation.RegulationMode;
 import java.util.Objects;
 
 /**
+ * Data used to validate a static VAR compensator.
+ *
+ * @param svcId                 the static VAR compensator id
+ * @param p                     active power at the compensator terminal, in load sign convention
+ * @param q                     reactive power at the compensator terminal, in load sign convention
+ * @param vControlled           voltage of the regulated bus (the compensator bus if there is no remote regulation)
+ * @param vController           voltage of the bus the compensator is connected to, NaN if disconnected
+ * @param nominalVcontroller    nominal voltage of the voltage level of the compensator
+ * @param reactivePowerSetpoint reactive power target
+ * @param voltageSetpoint       voltage target
+ * @param regulationMode        voltage regulation mode ({@code REACTIVE_POWER} if the compensator has no voltage regulation)
+ * @param regulating            whether the regulation is on
+ * @param bMin                  minimum susceptance
+ * @param bMax                  maximum susceptance
+ * @param connected             whether the compensator is connected
+ * @param mainComponent         whether the compensator is in the main connected component
+ *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public record SvcData(String svcId,

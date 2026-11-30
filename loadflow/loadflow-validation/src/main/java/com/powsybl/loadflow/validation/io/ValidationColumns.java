@@ -22,6 +22,8 @@ import java.util.stream.Stream;
  * The columns of a validation table for one element type: the columns always written, then the columns only written in
  * verbose mode. Both the single-line and the multiline writers are generated from it.
  *
+ * @param <T> the type of the element data
+ *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public final class ValidationColumns<T> {

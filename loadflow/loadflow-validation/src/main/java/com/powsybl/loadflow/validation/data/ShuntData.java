@@ -10,6 +10,20 @@ package com.powsybl.loadflow.validation.data;
 import java.util.Objects;
 
 /**
+ * Data used to validate a linear shunt compensator.
+ *
+ * @param shuntId             the shunt compensator id
+ * @param p                   active power at the shunt terminal
+ * @param q                   reactive power at the shunt terminal
+ * @param currentSectionCount number of sections in service
+ * @param maximumSectionCount maximum number of sections
+ * @param bPerSection         susceptance per section
+ * @param qMax                reactive power with all sections in service, at nominal voltage
+ * @param v                   voltage of the bus the shunt is connected to, NaN if disconnected
+ * @param connected           whether the shunt is connected
+ * @param nominalV            nominal voltage of the voltage level of the shunt
+ * @param mainComponent       whether the shunt is in the main connected component
+ *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public record ShuntData(String shuntId,
@@ -24,8 +38,10 @@ public record ShuntData(String shuntId,
         Objects.requireNonNull(shuntId);
     }
 
+    /**
+     * Reactive power expected from the sections in service: {@code -bPerSection * currentSectionCount * v²}.
+     */
     public double expectedQ() {
-        // “q” = - bPerSection * currentSectionCount * v^2
         return -bPerSection * currentSectionCount * v * v;
     }
 

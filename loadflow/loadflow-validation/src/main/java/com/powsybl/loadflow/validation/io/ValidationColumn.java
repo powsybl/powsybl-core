@@ -19,11 +19,15 @@ import java.util.Objects;
  * @param name               the column name (the "characteristic" in the multiline table)
  * @param inSingleLineTable  whether the column is written in the single-line table
  * @param cellWriter         writes the cell of a validated element
+ * @param <T>                the type of the element data
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public record ValidationColumn<T>(String name, boolean inSingleLineTable, CellWriter<T> cellWriter) {
 
+    /**
+     * Writes the cell of a column for a validated element.
+     */
     @FunctionalInterface
     public interface CellWriter<T> {
         TableFormatter write(TableFormatter formatter, Validated<T> validated) throws IOException;

@@ -12,6 +12,21 @@ import com.powsybl.iidm.network.TwoSides;
 import java.util.Objects;
 
 /**
+ * Data used to validate the voltage regulation of a two-winding transformer with a ratio tap changer.
+ *
+ * @param twtId           the transformer id
+ * @param rho             ratio of the current tap
+ * @param rhoPreviousStep ratio of the previous tap, NaN at the lowest tap
+ * @param rhoNextStep     ratio of the next tap, NaN at the highest tap
+ * @param tapPosition     current tap position
+ * @param lowTapPosition  lowest tap position
+ * @param highTapPosition highest tap position
+ * @param targetV         voltage target of the tap changer
+ * @param regulatedSide   side of the regulated terminal, {@code null} if it is not a terminal of the transformer
+ * @param v               voltage of the regulated bus, NaN if disconnected
+ * @param connected       whether the regulated terminal is connected
+ * @param mainComponent   whether the regulated terminal is in the main connected component
+ *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public record TransformerData(String twtId,
@@ -38,14 +53,23 @@ public record TransformerData(String twtId,
         );
     }
 
+    /**
+     * Deviation of the voltage from its target.
+     */
     public double error() {
         return v - targetV;
     }
 
+    /**
+     * Voltage change if the tap moved to the next position, NaN at the highest tap or if the regulated side is unknown.
+     */
     public double upIncrement() {
         return Double.isNaN(rhoNextStep) ? Double.NaN : evaluateVoltage(regulatedSide, v, rho, rhoNextStep) - v;
     }
 
+    /**
+     * Voltage change if the tap moved to the previous position, NaN at the lowest tap or if the regulated side is unknown.
+     */
     public double downIncrement() {
         return Double.isNaN(rhoPreviousStep) ? Double.NaN : evaluateVoltage(regulatedSide, v, rho, rhoPreviousStep) - v;
     }
