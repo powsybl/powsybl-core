@@ -108,7 +108,7 @@ public final class GeneratorsValidation {
                 minP, maxP, minQ, maxQ,
                 terminalState.connected(), terminalState.mainComponent(),
                 guesser);
-        return checkGenerator(d, config, generatorsWriter, guesser);
+        return checkGenerator(d, config, generatorsWriter);
     }
 
     public static boolean checkGenerator(GeneratorData d, ValidationConfig config, Writer writer) {
@@ -117,7 +117,7 @@ public final class GeneratorsValidation {
         Objects.requireNonNull(writer);
 
         try (ValidationWriter generatorsWriter = ValidationUtils.createValidationWriter(d.generatorId(), config, writer, ValidationType.GENERATORS)) {
-            return checkGenerator(d, config, generatorsWriter, BalanceTypeGuesser.NO_BALANCING_GUESSER);
+            return checkGenerator(d, config, generatorsWriter);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -135,11 +135,10 @@ public final class GeneratorsValidation {
      *   - qGen ~ maxQ if V < targetV - threshold <br/>
      *   - else qGen within [minQ, maxQ])
      */
-    public static boolean checkGenerator(GeneratorData d, ValidationConfig config, ValidationWriter generatorsWriter, BalanceTypeGuesser guesser) {
+    public static boolean checkGenerator(GeneratorData d, ValidationConfig config, ValidationWriter generatorsWriter) {
         Objects.requireNonNull(d);
         Objects.requireNonNull(config);
         Objects.requireNonNull(generatorsWriter);
-        Objects.requireNonNull(guesser);
         boolean validated = true;
 
         if (isConnectedAndMainComponent(d.connected(), d.mainComponent(), config)) {
