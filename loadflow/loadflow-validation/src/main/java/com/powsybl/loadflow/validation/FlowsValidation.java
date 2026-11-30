@@ -13,7 +13,7 @@ import com.powsybl.iidm.network.TieLine;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.extensions.TwoWindingsTransformerPhaseAngleClock;
 import com.powsybl.iidm.network.util.BranchData;
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,7 +74,7 @@ public final class FlowsValidation {
         if (isConnectedAndMainComponent(branch.isConnected2(), branch.isMainComponent2(), config)) {
             validated &= checkConnectedTerminal(branch.getId(), "2", branch.getP2(), branch.getComputedP2(), branch.getQ2(), branch.getComputedQ2(), config);
         }
-        ValidationUtils.write(flowsWriter::writeBranch, new Validated<>(branch, validated));
+        ValidationUtils.write(flowsWriter::writeBranch, new ValidationResult<>(branch, validated));
         return validated;
     }
 

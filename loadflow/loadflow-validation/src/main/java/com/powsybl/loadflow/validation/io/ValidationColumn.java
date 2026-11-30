@@ -8,7 +8,7 @@
 package com.powsybl.loadflow.validation.io;
 
 import com.powsybl.commons.io.table.TableFormatter;
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -29,7 +29,7 @@ public record ValidationColumn<T>(String name, CellWriter<T> cellWriter) {
      */
     @FunctionalInterface
     public interface CellWriter<T> {
-        TableFormatter write(TableFormatter formatter, Validated<T> validated) throws IOException;
+        TableFormatter write(TableFormatter formatter, ValidationResult<T> result) throws IOException;
     }
 
     public ValidationColumn {
@@ -37,7 +37,7 @@ public record ValidationColumn<T>(String name, CellWriter<T> cellWriter) {
         Objects.requireNonNull(cellWriter);
     }
 
-    public TableFormatter write(TableFormatter formatter, Validated<T> validated) throws IOException {
-        return cellWriter.write(formatter, validated);
+    public TableFormatter write(TableFormatter formatter, ValidationResult<T> result) throws IOException {
+        return cellWriter.write(formatter, result);
     }
 }

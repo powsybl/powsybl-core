@@ -11,7 +11,7 @@ import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.loadflow.validation.data.GeneratorData;
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -116,7 +116,7 @@ public final class GeneratorsValidation {
                 validated = checkGeneratorValues(d, config);
             }
         }
-        ValidationUtils.write(generatorsWriter::writeGenerator, new Validated<>(d, validated));
+        ValidationUtils.write(generatorsWriter::writeGenerator, new ValidationResult<>(d, validated));
         return validated;
     }
 

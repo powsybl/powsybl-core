@@ -19,19 +19,19 @@ import java.io.IOException;
  */
 public interface ValidationWriter extends AutoCloseable {
 
-    void writeBranch(Validated<BranchData> validatedBranchData) throws IOException;
+    void writeBranch(ValidationResult<BranchData> validatedBranchData) throws IOException;
 
-    void writeGenerator(Validated<GeneratorData> validatedGeneratorData) throws IOException;
+    void writeGenerator(ValidationResult<GeneratorData> validatedGeneratorData) throws IOException;
 
-    void writeBus(Validated<BusData> validatedBusData) throws IOException;
+    void writeBus(ValidationResult<BusData> validatedBusData) throws IOException;
 
-    void writeSvc(Validated<SvcData> validatedSvcData) throws IOException;
+    void writeSvc(ValidationResult<SvcData> validatedSvcData) throws IOException;
 
-    void writeShunt(Validated<ShuntData> validatedShuntData) throws IOException;
+    void writeShunt(ValidationResult<ShuntData> validatedShuntData) throws IOException;
 
-    void writeT2wt(Validated<TransformerData> validatedT2wtData) throws IOException;
+    void writeT2wt(ValidationResult<TransformerData> validatedT2wtData) throws IOException;
 
-    void writeT3wt(Validated<TwtData> validatedTwtData) throws IOException;
+    void writeT3wt(ValidationResult<TwtData> validatedTwtData) throws IOException;
 
     void setValidationCompleted();
 

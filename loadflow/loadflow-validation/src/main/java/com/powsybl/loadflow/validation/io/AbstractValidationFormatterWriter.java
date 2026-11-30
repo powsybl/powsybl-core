@@ -91,37 +91,37 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
     }
 
     @Override
-    public void writeBranch(Validated<BranchData> validatedBranchData) throws IOException {
+    public void writeBranch(ValidationResult<BranchData> validatedBranchData) throws IOException {
         flowsWriter.write(validatedBranchData);
     }
 
     @Override
-    public void writeGenerator(Validated<GeneratorData> validatedGeneratorData) throws IOException {
+    public void writeGenerator(ValidationResult<GeneratorData> validatedGeneratorData) throws IOException {
         generatorsWriter.write(validatedGeneratorData);
     }
 
     @Override
-    public void writeBus(Validated<BusData> validatedBusData) throws IOException {
+    public void writeBus(ValidationResult<BusData> validatedBusData) throws IOException {
         busesWriter.write(validatedBusData);
     }
 
     @Override
-    public void writeSvc(Validated<SvcData> validatedSvcData) throws IOException {
+    public void writeSvc(ValidationResult<SvcData> validatedSvcData) throws IOException {
         svcsWriter.write(validatedSvcData);
     }
 
     @Override
-    public void writeShunt(Validated<ShuntData> validatedShuntData) throws IOException {
+    public void writeShunt(ValidationResult<ShuntData> validatedShuntData) throws IOException {
         shuntsWriter.write(validatedShuntData);
     }
 
     @Override
-    public void writeT2wt(Validated<TransformerData> validatedT2wtData) throws IOException {
+    public void writeT2wt(ValidationResult<TransformerData> validatedT2wtData) throws IOException {
         twtsWriter.write(validatedT2wtData);
     }
 
     @Override
-    public void writeT3wt(Validated<TwtData> validatedTwtData) throws IOException {
+    public void writeT3wt(ValidationResult<TwtData> validatedTwtData) throws IOException {
         twts3wWriter.write(validatedTwtData);
     }
 
@@ -131,7 +131,7 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
      * @param found       whether stored values were found for this element (otherwise {@code stored} is an empty placeholder)
      * @param writeValues whether current values are available (otherwise {@code v} is an empty placeholder)
      */
-    protected abstract <T> void writeRow(ValidationColumns<T> columns, Validated<T> v, Validated<T> stored, boolean found, boolean writeValues) throws IOException;
+    protected abstract <T> void writeRow(ValidationColumns<T> columns, ValidationResult<T> v, ValidationResult<T> stored, boolean found, boolean writeValues) throws IOException;
 
     @Override
     public void setValidationCompleted() {
@@ -164,7 +164,7 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
         private final String name;
         private final ValidationColumns<T> columns;
         private final Function<String, T> emptyFactory;
-        private final Map<String, Validated<T>> storedData = new HashMap<>();
+        private final Map<String, ValidationResult<T>> storedData = new HashMap<>();
 
         private ElementWriter(String name, ValidationColumns<T> columns, Function<String, T> emptyFactory) {
             this.name = name;
@@ -172,17 +172,17 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
             this.emptyFactory = emptyFactory;
         }
 
-        private Validated<T> createEmpty(String id) {
-            return new Validated<>(emptyFactory.apply(id), false);
+        private ValidationResult<T> createEmpty(String id) {
+            return new ValidationResult<>(emptyFactory.apply(id), false);
         }
 
-        private void write(Validated<T> v) throws IOException {
+        private void write(ValidationResult<T> v) throws IOException {
             Objects.requireNonNull(v);
             String id = columns.id(v.data());
             if (compareResults) {
                 if (preLoadflowValidationCompleted) {
                     boolean found = storedData.containsKey(id);
-                    Validated<T> stored = found ? storedData.get(id) : createEmpty(id);
+                    ValidationResult<T> stored = found ? storedData.get(id) : createEmpty(id);
                     writeRow(columns, v, stored, found, true);
                     storedData.remove(id);
                 } else {

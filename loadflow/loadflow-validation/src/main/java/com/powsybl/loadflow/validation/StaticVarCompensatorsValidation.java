@@ -11,7 +11,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.StaticVarCompensator;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.loadflow.validation.data.SvcData;
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -121,7 +121,7 @@ public final class StaticVarCompensatorsValidation {
                 validated = checkSVCValues(d, config);
             }
         }
-        ValidationUtils.write(svcsWriter::writeSvc, new Validated<>(d, validated));
+        ValidationUtils.write(svcsWriter::writeSvc, new ValidationResult<>(d, validated));
         return validated;
     }
 

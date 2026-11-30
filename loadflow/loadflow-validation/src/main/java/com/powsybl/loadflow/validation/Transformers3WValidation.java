@@ -12,7 +12,7 @@ import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.extensions.ThreeWindingsTransformerPhaseAngleClock;
 import com.powsybl.iidm.network.util.TwtData;
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -75,7 +75,7 @@ public final class Transformers3WValidation {
         validated &= checkLeg(twtData, ThreeSides.TWO, config);
         validated &= checkLeg(twtData, ThreeSides.THREE, config);
 
-        ValidationUtils.write(twtsWriter::writeT3wt, new Validated<>(twtData, validated));
+        ValidationUtils.write(twtsWriter::writeT3wt, new ValidationResult<>(twtData, validated));
 
         return validated;
     }

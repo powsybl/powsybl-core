@@ -9,7 +9,7 @@ package com.powsybl.loadflow.validation;
 
 import com.powsybl.iidm.network.*;
 import com.powsybl.loadflow.validation.data.TransformerData;
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -91,7 +91,7 @@ public final class TransformersValidation {
         } else {
             LOGGER.warn("{} {}: {}: Unexpected regulation terminal (side 1 or 2 of transformer is expected), skipping validation",
                         ValidationType.TWTS, ValidationUtils.VALIDATION_WARNING, twt.getId());
-            ValidationUtils.write(twtsWriter::writeT2wt, new Validated<>(new TransformerData(twt.getId(), rho, rhoPreviousStep, rhoNextStep, tapPosition, lowTapPosition,
+            ValidationUtils.write(twtsWriter::writeT2wt, new ValidationResult<>(new TransformerData(twt.getId(), rho, rhoPreviousStep, rhoNextStep, tapPosition, lowTapPosition,
                                  highTapPosition, targetV, null, Float.NaN, false, false), true));
             return true;
         }
@@ -115,7 +115,7 @@ public final class TransformersValidation {
         if (ValidationUtils.isConnectedAndMainComponent(transformerData.connected(), transformerData.mainComponent(), config)) {
             validated = checkTransformerSide(transformerData, config);
         }
-        ValidationUtils.write(twtsWriter::writeT2wt, new Validated<>(transformerData, validated));
+        ValidationUtils.write(twtsWriter::writeT2wt, new ValidationResult<>(transformerData, validated));
         return validated;
     }
 

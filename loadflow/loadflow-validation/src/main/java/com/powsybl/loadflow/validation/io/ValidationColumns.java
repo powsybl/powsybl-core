@@ -7,7 +7,7 @@
  */
 package com.powsybl.loadflow.validation.io;
 
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -104,8 +104,8 @@ public final class ValidationColumns<T> {
             return this;
         }
 
-        private static String getValidated(Validated<?> v) {
-            return v.validated() ? AbstractValidationFormatterWriter.SUCCESS : AbstractValidationFormatterWriter.FAIL;
+        private static String getValidated(ValidationResult<?> v) {
+            return v.valid() ? AbstractValidationFormatterWriter.SUCCESS : AbstractValidationFormatterWriter.FAIL;
         }
     }
 }

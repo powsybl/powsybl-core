@@ -9,7 +9,7 @@ package com.powsybl.loadflow.validation;
 
 import com.powsybl.iidm.network.*;
 import com.powsybl.loadflow.validation.data.BusData;
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -127,7 +127,7 @@ public final class BusesValidation {
             // |incomingQ + loadQ| <= threshold
             validated &= validatePowerBalance(d.busId(), "Q", d.incomingQ(), d.loadQ(), config);
         }
-        ValidationUtils.write(busesWriter::writeBus, new Validated<>(d, validated));
+        ValidationUtils.write(busesWriter::writeBus, new ValidationResult<>(d, validated));
         return validated;
     }
 

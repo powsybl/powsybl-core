@@ -11,7 +11,7 @@ import com.powsybl.commons.io.table.Column;
 import com.powsybl.commons.io.table.TableFormatterConfig;
 import com.powsybl.commons.io.table.TableFormatterFactory;
 import com.powsybl.loadflow.validation.ValidationType;
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import org.apache.commons.lang3.ArrayUtils;
 
 import java.io.IOException;
@@ -58,7 +58,7 @@ public class ValidationFormatterCsvMultilineWriter extends AbstractValidationFor
     }
 
     @Override
-    protected <T> void writeRow(ValidationColumns<T> columns, Validated<T> v, Validated<T> stored, boolean found, boolean writeValues) throws IOException {
+    protected <T> void writeRow(ValidationColumns<T> columns, ValidationResult<T> v, ValidationResult<T> stored, boolean found, boolean writeValues) throws IOException {
         String id = columns.id(v.data());
         for (ValidationColumn<T> column : columns.columns(verbose)) {
             formatter.writeCell(id).writeCell(column.name());

@@ -12,7 +12,7 @@ import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Terminal;
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import com.powsybl.loadflow.validation.io.ValidationWriterFactory;
 
@@ -143,8 +143,8 @@ public final class ValidationUtils {
     }
 
     @FunctionalInterface
-    interface ValidatedWriter<T> {
-        void write(Validated<T> validated) throws IOException;
+    interface ResultWriter<T> {
+        void write(ValidationResult<T> result) throws IOException;
     }
 
     static boolean check(Network network, ValidationConfig config, Path file, ValidationType type) throws IOException {
@@ -187,9 +187,9 @@ public final class ValidationUtils {
     /**
      * Writes a validation result, rethrowing an {@link IOException} as an {@link UncheckedIOException}.
      */
-    static <T> void write(ValidatedWriter<T> writer, Validated<T> validated) {
+    static <T> void write(ResultWriter<T> writer, ValidationResult<T> result) {
         try {
-            writer.write(validated);
+            writer.write(result);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

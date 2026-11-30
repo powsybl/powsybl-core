@@ -11,7 +11,7 @@ import com.powsybl.commons.io.table.Column;
 import com.powsybl.commons.io.table.TableFormatterConfig;
 import com.powsybl.commons.io.table.TableFormatterFactory;
 import com.powsybl.loadflow.validation.ValidationType;
-import com.powsybl.loadflow.validation.data.Validated;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -58,7 +58,7 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
     }
 
     @Override
-    protected <T> void writeRow(ValidationColumns<T> columns, Validated<T> v, Validated<T> stored, boolean found, boolean writeValues) throws IOException {
+    protected <T> void writeRow(ValidationColumns<T> columns, ValidationResult<T> v, ValidationResult<T> stored, boolean found, boolean writeValues) throws IOException {
         List<ValidationColumn<T>> rowColumns = columns.columns(verbose);
         formatter.writeCell(columns.id(v.data()));
         if (compareResults) {
@@ -67,10 +67,10 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
         writeCells(rowColumns, v, writeValues);
     }
 
-    private <T> void writeCells(List<ValidationColumn<T>> columns, Validated<T> validated, boolean writeValues) throws IOException {
+    private <T> void writeCells(List<ValidationColumn<T>> columns, ValidationResult<T> result, boolean writeValues) throws IOException {
         if (writeValues) {
             for (ValidationColumn<T> column : columns) {
-                formatter = column.write(formatter, validated);
+                formatter = column.write(formatter, result);
             }
         } else {
             formatter = formatter.writeEmptyCells(columns.size());
