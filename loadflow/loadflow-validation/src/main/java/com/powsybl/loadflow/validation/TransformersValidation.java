@@ -58,7 +58,7 @@ public final class TransformersValidation {
         Objects.requireNonNull(config);
         Objects.requireNonNull(writer);
 
-        try (ValidationWriter twtsWriter = ValidationUtils.createValidationWriter(network.getId(), config, writer, ValidationType.TWTS3W)) {
+        try (ValidationWriter twtsWriter = ValidationUtils.createValidationWriter(network.getId(), config, writer, ValidationType.TWTS)) {
             return checkTransformers(network, config, twtsWriter);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
