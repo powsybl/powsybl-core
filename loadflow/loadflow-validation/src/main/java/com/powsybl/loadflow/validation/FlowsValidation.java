@@ -21,8 +21,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.Objects;
@@ -38,6 +36,14 @@ public final class FlowsValidation {
     private static final Logger LOGGER = LoggerFactory.getLogger(FlowsValidation.class);
 
     private FlowsValidation() {
+    }
+
+    public static boolean checkFlows(Network network, ValidationConfig config, Path file) throws IOException {
+        return ValidationUtils.check(network, config, file, ValidationType.FLOWS, FlowsValidation::checkFlows);
+    }
+
+    public static boolean checkFlows(Network network, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(network, config, writer, ValidationType.FLOWS, FlowsValidation::checkFlows);
     }
 
     public static boolean checkFlows(BranchData branch, ValidationConfig config, Writer writer) {
@@ -177,27 +183,6 @@ public final class FlowsValidation {
 
         BranchData branch = new BranchData(tl, config.getEpsilonX(), config.applyReactanceCorrection());
         return checkFlows(branch, config, flowsWriter);
-    }
-
-    public static boolean checkFlows(Network network, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter flowsWriter = createValidationWriter(network.getId(), config, writer, ValidationType.FLOWS)) {
-            return checkFlows(network, config, flowsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    public static boolean checkFlows(Network network, ValidationConfig config, Path file) throws IOException {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(file);
-        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            return checkFlows(network, config, writer);
-        }
     }
 
     public static boolean checkFlows(Network network, ValidationConfig config, ValidationWriter flowsWriter) {

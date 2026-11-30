@@ -19,8 +19,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.Objects;
@@ -37,25 +35,12 @@ public final class Transformers3WValidation {
     }
 
     public static boolean checkTransformers(Network network, ValidationConfig config, Path file) throws IOException {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(file);
+        return ValidationUtils.check(network, config, file, ValidationType.TWTS3W, Transformers3WValidation::checkTransformers);
 
-        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            return checkTransformers(network, config, writer);
-        }
     }
 
     public static boolean checkTransformers(Network network, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter twtsWriter = ValidationUtils.createValidationWriter(network.getId(), config, writer, ValidationType.TWTS3W)) {
-            return checkTransformers(network, config, twtsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(network, config, writer, ValidationType.TWTS3W, Transformers3WValidation::checkTransformers);
     }
 
     public static boolean checkTransformers(Network network, ValidationConfig config, ValidationWriter twtsWriter) {

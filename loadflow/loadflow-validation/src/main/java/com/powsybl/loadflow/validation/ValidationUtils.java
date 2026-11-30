@@ -9,12 +9,18 @@ package com.powsybl.loadflow.validation;
 
 import com.powsybl.commons.config.ConfigurationException;
 import com.powsybl.iidm.network.Bus;
+import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Terminal;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import com.powsybl.loadflow.validation.io.ValidationWriterFactory;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Objects;
 
 /**
@@ -120,6 +126,31 @@ public final class ValidationUtils {
     public static boolean isConnectedAndMainComponent(boolean connected, boolean mainComponent, ValidationConfig config) {
         Objects.requireNonNull(config);
         return connected && isMainComponent(config, mainComponent);
+    }
+
+    @FunctionalInterface
+    interface NetworkCheck {
+        boolean check(Network network, ValidationConfig config, ValidationWriter writer);
+    }
+
+    static boolean check(Network network, ValidationConfig config, Path file, ValidationType type, NetworkCheck check) throws IOException {
+        Objects.requireNonNull(network);
+        Objects.requireNonNull(config);
+        Objects.requireNonNull(file);
+        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            return check(network, config, writer, type, check);
+        }
+    }
+
+    static boolean check(Network network, ValidationConfig config, Writer writer, ValidationType type, NetworkCheck check) {
+        Objects.requireNonNull(network);
+        Objects.requireNonNull(config);
+        Objects.requireNonNull(writer);
+        try (ValidationWriter vw = createValidationWriter(network.getId(), config, writer, type)) {
+            return check.check(network, config, vw);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
 }
