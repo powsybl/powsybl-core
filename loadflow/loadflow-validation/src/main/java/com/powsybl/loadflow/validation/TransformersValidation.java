@@ -29,8 +29,6 @@ import static com.powsybl.loadflow.validation.ValidationUtils.getTerminalState;
 /**
  * Tries to validate that transformers regulating voltage have been correctly simulated.
  * <hr/>
- * Tries to validate that transformers regulating voltage have been correctly simulated.
- * <br>
  * We check that the voltage deviation from the target voltage stays inside a deadband around the target voltage,
  * taken equal to the maximum possible voltage increase/decrease for a one-tap change.
  *
