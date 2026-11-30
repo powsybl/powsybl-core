@@ -22,6 +22,8 @@ import com.powsybl.triplestore.api.PropertyBag;
 import com.powsybl.triplestore.api.TripleStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
@@ -149,6 +151,76 @@ class CgmesGLExporterTest {
                            propertiesCaptor.getAllValues().get(9), network.getId().toLowerCase(), LINE_2, 3);
         checkPositionPoint(contextCaptor.getAllValues().get(10), nsCaptor.getAllValues().get(10), typeCaptor.getAllValues().get(10),
                            propertiesCaptor.getAllValues().get(10), network.getId().toLowerCase(), SUBSTATION_2, 4);
+    }
+
+    @ParameterizedTest(name = "Export boundary line positions with paired={0}")
+    @ValueSource(booleans = {false, true})
+    void testBoundaryLinesPosition(boolean paired) {
+        BoundaryLine boundaryLine1 = createBoundaryLine("BoundaryLine1", "VoltageLevel1", "Bus1");
+        BoundaryLine boundaryLine2 = createBoundaryLine("BoundaryLine2", "VoltageLevel2", "Bus2");
+        if (paired) {
+            network.newTieLine()
+                    .setId("TieLine")
+                    .setBoundaryLine1(boundaryLine1.getId())
+                    .setBoundaryLine2(boundaryLine2.getId())
+                    .add();
+        }
+        assertEquals(paired, boundaryLine1.isPaired());
+        assertEquals(paired, boundaryLine2.isPaired());
+        boundaryLine1.addExtension(LinePosition.class,
+                new LinePositionImpl<>(boundaryLine1, List.of(SUBSTATION_1, LINE_1)));
+        boundaryLine2.addExtension(LinePosition.class,
+                new LinePositionImpl<>(boundaryLine2, List.of(LINE_2, SUBSTATION_2)));
+
+        TripleStore tripleStore = Mockito.mock(TripleStore.class);
+        Mockito.when(tripleStore.add(ArgumentMatchers.anyString(), ArgumentMatchers.eq(CgmesNamespace.CIM_16_NAMESPACE),
+                ArgumentMatchers.eq("CoordinateSystem"), ArgumentMatchers.any(PropertyBag.class)))
+                .thenReturn("CoordinateSystemId");
+        Mockito.when(tripleStore.add(ArgumentMatchers.anyString(), ArgumentMatchers.eq(CgmesNamespace.CIM_16_NAMESPACE),
+                ArgumentMatchers.eq("Location"), ArgumentMatchers.any(PropertyBag.class)))
+                .thenAnswer(invocation -> invocation.getArgument(3, PropertyBag.class).get("IdentifiedObject.name") + "Location");
+        DataSource dataSource = Mockito.mock(DataSource.class);
+        Mockito.when(dataSource.getBaseName()).thenReturn(network.getId().toLowerCase());
+
+        new CgmesGLExporter(network, CgmesNamespace.CIM_16, tripleStore).exportData(dataSource);
+
+        ArgumentCaptor<String> contextCaptor = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> nsCaptor = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> typeCaptor = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<PropertyBag> propertiesCaptor = ArgumentCaptor.forClass(PropertyBag.class);
+        Mockito.verify(tripleStore, Mockito.times(8)).add(contextCaptor.capture(), nsCaptor.capture(),
+                typeCaptor.capture(), propertiesCaptor.capture());
+        String basename = network.getId().toLowerCase();
+        checkLocation(contextCaptor.getAllValues().get(2), nsCaptor.getAllValues().get(2), typeCaptor.getAllValues().get(2),
+                propertiesCaptor.getAllValues().get(2), basename, "BoundaryLine1", "_BoundaryLine1");
+        checkPositionPoint(contextCaptor.getAllValues().get(3), nsCaptor.getAllValues().get(3), typeCaptor.getAllValues().get(3),
+                propertiesCaptor.getAllValues().get(3), basename, SUBSTATION_1, 1);
+        checkPositionPoint(contextCaptor.getAllValues().get(4), nsCaptor.getAllValues().get(4), typeCaptor.getAllValues().get(4),
+                propertiesCaptor.getAllValues().get(4), basename, LINE_1, 2);
+        assertEquals("BoundaryLine1Location", propertiesCaptor.getAllValues().get(3).get("Location"));
+        assertEquals("BoundaryLine1Location", propertiesCaptor.getAllValues().get(4).get("Location"));
+        checkLocation(contextCaptor.getAllValues().get(5), nsCaptor.getAllValues().get(5), typeCaptor.getAllValues().get(5),
+                propertiesCaptor.getAllValues().get(5), basename, "BoundaryLine2", "_BoundaryLine2");
+        checkPositionPoint(contextCaptor.getAllValues().get(6), nsCaptor.getAllValues().get(6), typeCaptor.getAllValues().get(6),
+                propertiesCaptor.getAllValues().get(6), basename, LINE_2, 1);
+        checkPositionPoint(contextCaptor.getAllValues().get(7), nsCaptor.getAllValues().get(7), typeCaptor.getAllValues().get(7),
+                propertiesCaptor.getAllValues().get(7), basename, SUBSTATION_2, 2);
+        assertEquals("BoundaryLine2Location", propertiesCaptor.getAllValues().get(6).get("Location"));
+        assertEquals("BoundaryLine2Location", propertiesCaptor.getAllValues().get(7).get("Location"));
+    }
+
+    private BoundaryLine createBoundaryLine(String id, String voltageLevelId, String busId) {
+        return network.getVoltageLevel(voltageLevelId).newBoundaryLine()
+                .setId(id)
+                .setBus(busId)
+                .setConnectableBus(busId)
+                .setR(3.0)
+                .setX(33.0)
+                .setG(0.0)
+                .setB(386E-6 / 2)
+                .setP0(0.0)
+                .setQ0(0.0)
+                .add();
     }
 
     private void checkNamespace(String prefix, String ns, String expetedPrefix, String expectedNs) {
