@@ -571,12 +571,12 @@ public final class NetworkSerDe {
         String workingVariant = variantManager.getWorkingVariantId();
 
         // Snapshot the working variant
-        Stream<TrackedAttribute.Snapshot<?>> snapshots = attributes.<TrackedAttribute.Snapshot<?>>map(TrackedAttribute::snapshot);
+        List<TrackedAttribute.Snapshot<?>> snapshots = attributes.<TrackedAttribute.Snapshot<?>>map(TrackedAttribute::snapshot).toList();
 
         // Compute changes with the variant
         List<Consumer<TreeDataWriter>> changes;
         variantManager.setWorkingVariant(variantId);
-        changes = snapshots.map(TrackedAttribute.Snapshot::diff)
+        changes = snapshots.stream().map(TrackedAttribute.Snapshot::diff)
                 .flatMap(Optional::stream)
                 .toList();
         variantManager.setWorkingVariant(workingVariant);
