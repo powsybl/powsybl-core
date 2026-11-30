@@ -23,6 +23,8 @@ import static com.powsybl.cgmes.model.CgmesNamespace.RDF_NAMESPACE;
  */
 public final class CgmesObjectXmlWriter {
 
+    private static final String RDF_DESCRIPTION = "Description";
+
     private final XMLStreamWriter writer;
     private final String cimNamespace;
     private final UnaryOperator<String> toRdfAbout;
@@ -43,6 +45,18 @@ public final class CgmesObjectXmlWriter {
      */
     public void write(CgmesObject cgmesObject) throws XMLStreamException {
         writer.writeStartElement(cimNamespace, cgmesObject.type());
+        writeAboutAndProperties(cgmesObject);
+    }
+
+    /**
+     * Write the given object as an rdf:Description, without its class, as in the containers of a difference model.
+     */
+    public void writeDescription(CgmesObject cgmesObject) throws XMLStreamException {
+        writer.writeStartElement(RDF_NAMESPACE, RDF_DESCRIPTION);
+        writeAboutAndProperties(cgmesObject);
+    }
+
+    private void writeAboutAndProperties(CgmesObject cgmesObject) throws XMLStreamException {
         writer.writeAttribute(RDF_NAMESPACE, CgmesNames.ABOUT, toRdfAbout.apply(cgmesObject.subject()));
         for (CgmesProperty property : cgmesObject.properties()) {
             if (property.resource()) {
