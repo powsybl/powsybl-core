@@ -29,6 +29,10 @@ public record ShuntData(String shuntId,
         return -bPerSection * currentSectionCount * v * v;
     }
 
+    /**
+     * Create a placeholder for a missing element, e.g. when comparing results: doubles are NaN, booleans false,
+     * objects null and section counts -1.
+     */
     public static ShuntData createEmpty(String shuntId) {
         return new ShuntData(shuntId,
                 Double.NaN, Double.NaN,

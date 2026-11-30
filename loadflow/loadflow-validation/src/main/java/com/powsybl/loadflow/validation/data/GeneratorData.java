@@ -7,7 +7,6 @@
  */
 package com.powsybl.loadflow.validation.data;
 
-import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.loadflow.validation.BalanceTypeGuesser;
 
 import java.util.Objects;
@@ -43,11 +42,15 @@ public record GeneratorData(String generatorId,
         };
     }
 
+    /**
+     * Create a placeholder for a missing element, e.g. when comparing results: doubles are NaN, booleans false,
+     * objects null (no balancing for the expected active power).
+     */
     public static GeneratorData createEmpty(String generatorId) {
         return new GeneratorData(generatorId,
                 Double.NaN, Double.NaN, Double.NaN,
                 Double.NaN, Double.NaN, Double.NaN,
-                RegulationMode.VOLTAGE.name(), false,
+                null, false,
                 Double.NaN, Double.NaN, Double.NaN, Double.NaN,
                 false, false,
                 BalanceTypeGuesser.NO_BALANCING_GUESSER

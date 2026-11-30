@@ -24,11 +24,15 @@ public record TransformerData(String twtId,
         Objects.requireNonNull(twtId);
     }
 
+    /**
+     * Create a placeholder for a missing element, e.g. when comparing results: doubles are NaN, booleans false,
+     * objects null and tap positions -1.
+     */
     public static TransformerData createEmpty(String twtId) {
         return new TransformerData(twtId,
                 Double.NaN, Double.NaN, Double.NaN,
                 -1, -1, -1,
-                Double.NaN, TwoSides.ONE,
+                Double.NaN, null,
                 Double.NaN,
                 false, false
         );

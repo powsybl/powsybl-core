@@ -26,6 +26,10 @@ public record SvcData(String svcId,
         Objects.requireNonNull(svcId);
     }
 
+    /**
+     * Create a placeholder for a missing element, e.g. when comparing results: doubles are NaN, booleans false,
+     * objects null.
+     */
     public static SvcData createEmpty(String svcId) {
         return new SvcData(svcId,
                 Double.NaN, Double.NaN,

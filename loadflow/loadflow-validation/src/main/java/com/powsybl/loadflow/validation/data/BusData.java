@@ -36,6 +36,10 @@ public record BusData(String busId,
         return genQ + batQ + shuntQ + svcQ + vscCSQ + lineQ + boundaryLineQ + twtQ + tltQ;
     }
 
+    /**
+     * Create a placeholder for a missing element, e.g. when comparing results: doubles are NaN, booleans false,
+     * objects null.
+     */
     public static BusData createEmpty(String busId) {
         return new BusData(busId, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN,
                 Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN,
