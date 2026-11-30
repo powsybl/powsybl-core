@@ -9,10 +9,13 @@ package com.powsybl.computation.local;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,8 +24,8 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * OS-independent tests of the command line built by {@link WindowsLocalCommandExecutor}.
- * The launch of the process is intercepted, so that no {@code cmd} is required.
+ * Most OS-independent tests of the command line built by {@link WindowsLocalCommandExecutor}.
+ * Most tests intercept the launch of the process, so that no {@code cmd} is required and these tests are OS-independent
  */
 class WindowsLocalCommandExecutorTest {
 
@@ -183,5 +186,32 @@ class WindowsLocalCommandExecutorTest {
         String expected = "set \"A=1\" & set \"_B2=2\" & set \"LD_LIBRARY_PATH=/lib" + File.pathSeparator
                           + "%LD_LIBRARY_PATH%\" & " + defaultEnvPrefix() + "echo \"x\"";
         assertEquals(expected, internalCmd());
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void testRealExecution() throws IOException, InterruptedException {
+        Path script = tempDir.resolve("script.bat");
+        Files.writeString(script, "@echo off\r\necho %MY_VAR%;%~1;%TEMP%;%TMP%\r\n");
+
+        WindowsLocalCommandExecutor executor = new WindowsLocalCommandExecutor();
+        int exitCode = executor.execute(script.toString(), List.of("it's c"),
+            outFile, errFile, tempDir, Map.of("MY_VAR", "a'b"));
+
+        assertEquals(0, exitCode);
+        assertEquals("a'b;it's c;" + wd + ";" + wd, Files.readString(outFile).trim());
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void testRealExecutionNonZeroExitCode() throws IOException, InterruptedException {
+        Path script = tempDir.resolve("script.bat");
+        Files.writeString(script, "@echo off\r\necho oops 1>&2\r\nexit /b 3\r\n");
+
+        WindowsLocalCommandExecutor executor = new WindowsLocalCommandExecutor();
+        int exitCode = executor.execute(script.toString(), 10, List.of(), outFile, errFile, tempDir, Map.of());
+
+        assertEquals(3, exitCode);
+        assertEquals("oops", Files.readString(errFile).trim());
     }
 }

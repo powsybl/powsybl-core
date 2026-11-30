@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests of the command line built by {@link UnixLocalCommandExecutor}.
- * Most tests intercept the launch of the process, so that no {@code bash} is required.
+ * Most tests intercept the launch of the process, so that no {@code bash} is required and these tests are OS-independent
  */
 class UnixLocalCommandExecutorTest {
 
