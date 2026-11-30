@@ -112,8 +112,8 @@ public class ValidationFormatterCsvMultilineWriter extends AbstractValidationFor
         write(generatorId, "expectedP", found, validatedGenerator.data().expectedP(), writeValues, v.data().expectedP());
         if (verbose) {
             write(generatorId, CONNECTED, found, validatedGenerator.data().connected(), writeValues, v.data().connected());
-            write(generatorId, "regulationMode", found, validatedGenerator.data().regulationMode(), writeValues, validatedGenerator.data().regulationMode());
-            write(generatorId, "regulating", found, validatedGenerator.data().regulating(), writeValues, validatedGenerator.data().regulating());
+            write(generatorId, "regulationMode", found, validatedGenerator.data().regulationMode(), writeValues, v.data().regulationMode());
+            write(generatorId, "regulating", found, validatedGenerator.data().regulating(), writeValues, v.data().regulating());
             write(generatorId, "minP", found, validatedGenerator.data().minP(), writeValues, v.data().minP());
             write(generatorId, "maxP", found, validatedGenerator.data().maxP(), writeValues, v.data().maxP());
             write(generatorId, "minQ", found, validatedGenerator.data().minQ(), writeValues, v.data().minQ());

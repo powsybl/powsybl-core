@@ -75,7 +75,7 @@ abstract class AbstractValidationFormatterWriterTest {
     protected final double targetV = 380;
     protected final boolean connected = true;
     protected final String generatorRegulationMode = RegulationMode.VOLTAGE.name();
-    protected final boolean generatorRegulating = false;
+    protected final boolean generatorRegulating = true;
     protected final double minP = 25;
     protected final double maxP = 45;
     protected final double minQ = -10;
