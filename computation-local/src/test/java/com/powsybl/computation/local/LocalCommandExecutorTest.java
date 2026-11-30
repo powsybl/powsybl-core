@@ -48,10 +48,14 @@ class LocalCommandExecutorTest {
         FakeUnixLocalCommandExecutor unixFake = new FakeUnixLocalCommandExecutor();
         FakeWinLocalCommandExecutor winFake = new FakeWinLocalCommandExecutor();
         try {
+            // Simple program
             unixFake.execute("program", Collections.emptyList(), mock(Path.class), mock(Path.class), mock(Path.class), Collections.emptyMap());
             winFake.execute("program", Collections.emptyList(), mock(Path.class), mock(Path.class), mock(Path.class), Collections.emptyMap());
+            // Program with space
+            unixFake.execute("program name with space", Collections.emptyList(), mock(Path.class), mock(Path.class), mock(Path.class), Collections.emptyMap());
+            winFake.execute("program name with space", Collections.emptyList(), mock(Path.class), mock(Path.class), mock(Path.class), Collections.emptyMap());
         } catch (Exception e) {
-            fail();
+            fail(e);
         }
     }
 
