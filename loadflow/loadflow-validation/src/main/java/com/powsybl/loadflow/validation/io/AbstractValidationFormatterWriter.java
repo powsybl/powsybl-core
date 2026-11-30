@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.Writer;
 import java.lang.reflect.InvocationTargetException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
@@ -84,10 +85,10 @@ public abstract class AbstractValidationFormatterWriter implements ValidationWri
     protected abstract Column[] getColumns();
 
     /**
-     * Columns of the table, depending on the validation type.
+     * Names of the columns of the table (without the id column), depending on the validation type.
      */
-    protected ValidationColumns<?> getValidationColumns() {
-        return getElementWriter().columns;
+    protected List<String> getColumnNames(boolean verbose) {
+        return getElementWriter().columns.columns(verbose).stream().map(ValidationColumn::name).toList();
     }
 
     @Override

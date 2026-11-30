@@ -47,12 +47,12 @@ public class ValidationFormatterCsvWriter extends AbstractValidationFormatterWri
 
     @Override
     protected Column[] getColumns() {
-        List<? extends ValidationColumn<?>> columns = getValidationColumns().columns(verbose);
+        List<String> columnNames = getColumnNames(verbose);
         List<Column> tableColumns = new ArrayList<>();
         tableColumns.add(new Column("id"));
-        columns.forEach(column -> tableColumns.add(new Column(column.name())));
+        columnNames.forEach(name -> tableColumns.add(new Column(name)));
         if (compareResults) {
-            columns.forEach(column -> tableColumns.add(new Column(column.name() + POST_COMPUTATION_SUFFIX)));
+            columnNames.forEach(name -> tableColumns.add(new Column(name + POST_COMPUTATION_SUFFIX)));
         }
         return tableColumns.toArray(new Column[0]);
     }
