@@ -40,7 +40,7 @@ public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWrit
     public record Snapshot<T>(TrackedAttribute<T> trackedAttribute, T attribueValue) {
         public Optional<Consumer<TreeDataWriter>> diff() {
             T attribueValueAfter = trackedAttribute.getter().get();
-            return attribueValue.equals(attribueValueAfter)
+            return !attribueValue.equals(attribueValueAfter)
                     ? Optional.of(writer -> trackedAttribute.writer().write(writer, trackedAttribute.name(), attribueValueAfter))
                     : Optional.empty();
         }
