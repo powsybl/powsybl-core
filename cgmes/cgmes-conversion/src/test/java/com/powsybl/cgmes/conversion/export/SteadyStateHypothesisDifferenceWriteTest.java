@@ -10,11 +10,11 @@ package com.powsybl.cgmes.conversion.export;
 import com.powsybl.cgmes.conversion.CgmesExport;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesSubset;
-import com.powsybl.cgmes.model.statement.CgmesDifference;
-import com.powsybl.cgmes.model.statement.CgmesObject;
-import com.powsybl.cgmes.model.statement.CgmesObjectChange;
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.NetworkEventRecorder;
+import com.powsybl.iidm.network.extensions.ActivePowerControlAdder;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import org.junit.jupiter.api.Test;
 
@@ -26,32 +26,31 @@ import java.time.ZonedDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
 class SteadyStateHypothesisDifferenceWriteTest {
 
-    private static CgmesObject terminal(boolean connected) {
-        return CgmesObject.builder("Terminal", "GEN_T")
-            .literal("ACDCTerminal.connected", String.valueOf(connected))
-            .build();
-    }
-
-    private static String writeDifference(Network network, CgmesDifference difference, CgmesExportContext context, CgmesMetadataModel model)
-            throws XMLStreamException {
+    private static String write(Network network, CgmesExportContext context, CgmesMetadataModel model) throws XMLStreamException {
         ByteArrayOutputStream os = new ByteArrayOutputStream();
         XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
-        SteadyStateHypothesisExport.writeDifference(network, difference, writer, context, model);
+        SteadyStateHypothesisExport.write(network, writer, context, model);
         writer.close();
         return os.toString(StandardCharsets.UTF_8);
     }
 
-    // A difference model has the header of the given model in a dm:DifferenceModel element, then the reverse and the forward differences
+    // With the events of a difference, write writes a difference model: the header of the given model in a dm:DifferenceModel element,
+    // then the reverse and the forward differences of the changed objects
     @Test
     void writeDifferenceModel() throws XMLStreamException {
         Network network = EurostagTutorialExample1Factory.create();
+        NetworkEventRecorder recorder = new NetworkEventRecorder();
+        network.addListener(recorder);
+        network.getLoad("LOAD").setP0(610);
         CgmesExportContext context = new CgmesExportContext(network)
+            .setSshDifferenceEvents(recorder.getEvents(), SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL)
             .setScenarioTime(ZonedDateTime.parse("2026-11-30T10:00:00Z"))
             .setModelCreated(ZonedDateTime.parse("2026-11-30T11:00:00Z"))
             .setModelDescription("Difference")
@@ -61,7 +60,6 @@ class SteadyStateHypothesisDifferenceWriteTest {
         model.clearSupersedes();
         model.addSupersedes("urn:uuid:base-ssh");
         model.addDependentOn(List.of("urn:uuid:eq"));
-        CgmesDifference difference = new CgmesDifference(List.of(new CgmesObjectChange(terminal(true), terminal(false))));
 
         assertEquals("""
             <?xml version="1.0" encoding="UTF-8"?>
@@ -76,16 +74,37 @@ class SteadyStateHypothesisDifferenceWriteTest {
                     <md:Model.profile>http://entsoe.eu/CIM/SteadyStateHypothesis/1/1</md:Model.profile>
                     <md:Model.modelingAuthoritySet>powsybl.org</md:Model.modelingAuthoritySet>
                     <dm:reverseDifferences rdf:parseType="Statements">
-                        <rdf:Description rdf:about="#_GEN_T">
-                            <cim:ACDCTerminal.connected>true</cim:ACDCTerminal.connected>
+                        <rdf:Description rdf:about="#_LOAD">
+                            <cim:EnergyConsumer.p>600</cim:EnergyConsumer.p>
+                            <cim:EnergyConsumer.q>200</cim:EnergyConsumer.q>
                         </rdf:Description>
                     </dm:reverseDifferences>
                     <dm:forwardDifferences rdf:parseType="Statements">
-                        <rdf:Description rdf:about="#_GEN_T">
-                            <cim:ACDCTerminal.connected>false</cim:ACDCTerminal.connected>
+                        <rdf:Description rdf:about="#_LOAD">
+                            <cim:EnergyConsumer.p>610</cim:EnergyConsumer.p>
+                            <cim:EnergyConsumer.q>200</cim:EnergyConsumer.q>
                         </rdf:Description>
                     </dm:forwardDifferences>
                 </dm:DifferenceModel>
-            </rdf:RDF>""", writeDifference(network, difference, context, model).replace("\r\n", "\n").strip());
+            </rdf:RDF>""", write(network, context, model).replace("\r\n", "\n").strip());
+    }
+
+    // The difference is calculated before the header is written, so a failure writes nothing
+    @Test
+    void failedDifferenceWritesNothing() throws XMLStreamException {
+        Network network = EurostagTutorialExample1Factory.create();
+        NetworkEventRecorder recorder = new NetworkEventRecorder();
+        network.addListener(recorder);
+        network.getGenerator("GEN").newExtension(ActivePowerControlAdder.class)
+            .withParticipate(true).withDroop(4.0).withParticipationFactor(0.8).add();
+        CgmesExportContext context = new CgmesExportContext(network)
+            .setSshDifferenceEvents(recorder.getEvents(), SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL);
+        CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, true);
+        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
+
+        assertThrows(PowsyblException.class, () -> SteadyStateHypothesisExport.write(network, writer, context, model));
+        writer.flush();
+        assertEquals("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", os.toString(StandardCharsets.UTF_8).strip());
     }
 }

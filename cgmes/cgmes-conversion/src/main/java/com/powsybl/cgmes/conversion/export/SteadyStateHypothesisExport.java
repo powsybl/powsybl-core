@@ -14,12 +14,14 @@ import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.cgmes.model.statement.CgmesDifference;
 import com.powsybl.cgmes.model.statement.CgmesObject;
+import com.powsybl.cgmes.model.statement.CgmesObjectChange;
 import com.powsybl.cgmes.model.statement.CgmesObjectSink;
 import com.powsybl.cgmes.model.statement.DeferredCgmesObjectSink;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.Identifiable;
+import com.powsybl.iidm.network.events.NetworkEvent;
 import com.powsybl.iidm.network.extensions.ActivePowerControl;
 import com.powsybl.iidm.network.extensions.ReferencePriorities;
 import com.powsybl.iidm.network.extensions.ReferencePriority;
@@ -66,7 +68,26 @@ public final class SteadyStateHypothesisExport {
         write(network, writer, context, model);
     }
 
+    /**
+     * Write the SSH file of the network. The header contains the metadata of the given model.
+     * If the context has the events of a difference, the file is a difference model of the recorded changes,
+     * and the given model is its header: set its id, its superseded model and its dependencies before the call.
+     * Else the file is a full model, complete or partial.
+     */
     public static void write(Network network, XMLStreamWriter writer, CgmesExportContext context, CgmesMetadataModel model) {
+        if (context.isSshDifferenceExport()) {
+            // The difference is calculated before the header is written, so a failure writes nothing
+            writeDifference(network, exportDifference(network, context), writer, context, model);
+        } else {
+            writeFullModel(network, writer, context, model);
+        }
+    }
+
+    /**
+     * Write the SSH data of the network as a full model, complete or partial.
+     * The header contains the metadata of the given model.
+     */
+    private static void writeFullModel(Network network, XMLStreamWriter writer, CgmesExportContext context, CgmesMetadataModel model) {
         SteadyStateHypothesisWriter sshWriter = new SteadyStateHypothesisWriter(writer, context);
         try {
             DeferredCgmesObjectSink partialObjects = null;
@@ -93,15 +114,136 @@ public final class SteadyStateHypothesisExport {
 
     /**
      * Write the given difference as a difference model of the SSH profile.
-     * The header contains the metadata of the given model. Set the id, the superseded model and the dependencies of the model before the call.
+     * The header contains the metadata of the given model.
      */
-    public static void writeDifference(Network network, CgmesDifference difference, XMLStreamWriter writer, CgmesExportContext context,
+    private static void writeDifference(Network network, CgmesDifference difference, XMLStreamWriter writer, CgmesExportContext context,
                                        CgmesMetadataModel model) {
         try {
             new SteadyStateHypothesisWriter(writer, context).writeDifference(network, model, difference);
         } catch (XMLStreamException e) {
             throw new UncheckedXmlStreamException(e);
         }
+    }
+
+    /**
+     * Get the difference of the SSH data of the recorded changes of the context, without the XML of the file.
+     * {@link #write} writes this difference.
+     * <ul>
+     *     <li>The changed identifiables are the ones of {@link SshExportedIdentifiables#fromEvents}.</li>
+     *     <li>For each CGMES object of these identifiables, the reverse is the object before the changes,
+     *     calculated from the old values of the events, and the forward is the object of the network now.</li>
+     *     <li>An object equal before and after the changes is not in the difference.</li>
+     *     <li>An identifiable is not supported if an old value that it needs is unknown,
+     *     or if its objects before and after the changes are not the same objects. The behavior of the context
+     *     tells what to do with it: fail, or leave it out of the difference.</li>
+     * </ul>
+     *
+     * @throws PowsyblException if the context has no events of a difference, or with
+     * {@link SshExportedIdentifiables.UnsupportedChangeBehavior#FAIL}, at the first unsupported change
+     */
+    public static CgmesDifference exportDifference(Network network, CgmesExportContext context) {
+        if (!context.isSshDifferenceExport()) {
+            throw new PowsyblException("The context has no events of an SSH difference");
+        }
+        List<NetworkEvent> events = context.getSshDifferenceEvents();
+        SshExportedIdentifiables.UnsupportedChangeBehavior behavior = context.getSshDifferenceUnsupportedChangeBehavior();
+        Set<Identifiable<?>> identifiables = SshExportedIdentifiables.fromEvents(network, events, behavior);
+        SshOldValues oldValues = SshOldValues.of(network, events);
+        DifferenceObjects objects = differenceObjects(network, identifiables, context, oldValues);
+        if (objects == null) {
+            // Check each identifiable alone to find the unsupported ones
+            List<Identifiable<?>> supported = identifiables.stream()
+                .filter(identifiable -> isSupportedInDifference(network, identifiable, context, oldValues, behavior))
+                .toList();
+            objects = differenceObjects(network, supported, context, oldValues);
+            if (objects == null) {
+                throw new PowsyblException("The objects of the SSH difference before and after the changes are not the same objects");
+            }
+        }
+        List<CgmesObjectChange> changes = new ArrayList<>();
+        for (CgmesObject forward : objects.forward().values()) {
+            CgmesObject reverse = objects.reverse().get(forward.subject());
+            if (!reverse.equals(forward)) {
+                changes.add(new CgmesObjectChange(reverse, forward));
+            }
+        }
+        return new CgmesDifference(changes);
+    }
+
+    /**
+     * The CGMES objects of a set of identifiables before and after the changes, by subject.
+     */
+    private record DifferenceObjects(Map<String, CgmesObject> reverse, Map<String, CgmesObject> forward) {
+    }
+
+    /**
+     * Get the CGMES objects of the given identifiables before and after the changes,
+     * or null if an old value is unknown, or if the objects before and after the changes are not the same objects.
+     */
+    private static DifferenceObjects differenceObjects(Network network, Collection<? extends Identifiable<?>> identifiables,
+                                                       CgmesExportContext context, SshOldValues oldValues) {
+        Map<String, CgmesObject> reverse;
+        try {
+            reverse = objectsBySubject(network, identifiables, context, oldValues);
+        } catch (SshOldValues.UnknownOldValueException e) {
+            return null;
+        }
+        Map<String, CgmesObject> forward = objectsBySubject(network, identifiables, context, SshOldValues.NONE);
+        return objectsDifferReason(reverse, forward) == null ? new DifferenceObjects(reverse, forward) : null;
+    }
+
+    /**
+     * Why the objects before and after the changes are not the same objects, or null if they are the same objects.
+     */
+    private static String objectsDifferReason(Map<String, CgmesObject> reverse, Map<String, CgmesObject> forward) {
+        Map<String, String> reverseTypes = new LinkedHashMap<>();
+        reverse.forEach((subject, cgmesObject) -> reverseTypes.put(subject, cgmesObject.type()));
+        Map<String, String> forwardTypes = new LinkedHashMap<>();
+        forward.forEach((subject, cgmesObject) -> forwardTypes.put(subject, cgmesObject.type()));
+        if (reverseTypes.equals(forwardTypes)) {
+            return null;
+        }
+        return "the changes add or remove a CGMES object: before the changes " + reverseTypes + ", after the changes " + forwardTypes;
+    }
+
+    /**
+     * True if the difference can contain the given identifiable. Else, fail or log a warning, as the given behavior tells.
+     */
+    private static boolean isSupportedInDifference(Network network, Identifiable<?> identifiable, CgmesExportContext context,
+                                                   SshOldValues oldValues, SshExportedIdentifiables.UnsupportedChangeBehavior behavior) {
+        List<Identifiable<?>> identifiables = List.of(identifiable);
+        String reason;
+        try {
+            reason = objectsDifferReason(objectsBySubject(network, identifiables, context, oldValues),
+                objectsBySubject(network, identifiables, context, SshOldValues.NONE));
+        } catch (SshOldValues.UnknownOldValueException e) {
+            reason = e.getMessage();
+        }
+        if (reason == null) {
+            return true;
+        }
+        String message = "Change can not be exported to an SSH difference: " + reason + ". Identifiable: " + identifiable.getId();
+        if (behavior == SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL) {
+            throw new PowsyblException(message);
+        }
+        LOG.warn("{}", message);
+        return false;
+    }
+
+    /**
+     * The CGMES objects of the SSH data of the given identifiables, by subject, in the order of the export.
+     */
+    private static Map<String, CgmesObject> objectsBySubject(Network network, Collection<? extends Identifiable<?>> identifiables,
+                                                             CgmesExportContext context, SshOldValues oldValues) {
+        DeferredCgmesObjectSink sink = new DeferredCgmesObjectSink();
+        try {
+            exportIdentifiables(network, identifiables, sink, context, oldValues);
+        } catch (XMLStreamException e) {
+            throw new UncheckedXmlStreamException(e);
+        }
+        Map<String, CgmesObject> objects = new LinkedHashMap<>();
+        sink.getObjects().forEach(cgmesObject -> objects.put(cgmesObject.subject(), cgmesObject));
+        return objects;
     }
 
     /**
