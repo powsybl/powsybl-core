@@ -65,7 +65,7 @@ class SshExportedIdentifiablesTest {
      * A change of the network: the changed identifiable, and the action to record.
      * The network is prepared when the change is built, before the recording.
      */
-    private record Change(Identifiable<?> identifiable, Runnable action) {
+    record Change(Identifiable<?> identifiable, Runnable action) {
     }
 
     @BeforeEach

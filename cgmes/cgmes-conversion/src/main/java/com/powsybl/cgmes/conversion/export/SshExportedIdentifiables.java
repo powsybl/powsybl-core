@@ -30,6 +30,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 
+import static com.powsybl.cgmes.conversion.export.SshEventAttributes.*;
 import static java.util.Map.entry;
 
 /**
@@ -61,20 +62,7 @@ public final class SshExportedIdentifiables {
     private static final String SUPPORTED_CHANGES_DOC = "See the section \"Supported changes\" "
         + "of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
 
-    private static final String OPEN = "open";
-    private static final String P0 = "p0";
-    private static final String Q0 = "q0";
-    private static final String TARGET_P = "targetP";
-    private static final String LOCAL_TARGET_Q = "localTargetQ";
-    private static final String LOCAL_TARGET_V = "localTargetV";
-    private static final String VOLTAGE_REGULATION = "VoltageRegulation.";
-    private static final String REGULATING = VOLTAGE_REGULATION + "isRegulating";
-    private static final String TARGET_VALUE = VOLTAGE_REGULATION + "TargetValue";
-    private static final String TARGET_DEADBAND = VOLTAGE_REGULATION + "TargetDeadband";
-    private static final String REGULATION_MODE = VOLTAGE_REGULATION + "RegulationMode";
-
-    /** The capability of all the connection attributes of the terminals. */
-    private static final String CONNECTED = "connected";
+    // The capability of all the connection attributes of the terminals is SshEventAttributes.CONNECTED
 
     /** The connection attributes of the terminals: connected, connected1, connected_dc1, ... */
     private static final Pattern CONNECTION = Pattern.compile("beginConnect|endConnect|beginDisconnect|endDisconnect|connected\\w*");
@@ -85,11 +73,12 @@ public final class SshExportedIdentifiables {
     /** The capability of the creation of an extension. */
     private static final String CREATION = "";
 
-    private static final String RATIO_TAP_CHANGER = "ratioTapChanger.";
-    private static final String PHASE_TAP_CHANGER = "phaseTapChanger.";
+    private static final String RATIO_TAP_CHANGER = RATIO_TAP_CHANGER_ATTRIBUTE + ".";
+    private static final String PHASE_TAP_CHANGER = PHASE_TAP_CHANGER_ATTRIBUTE + ".";
     private static final Set<String> TRANSFORMER = Set.of(CONNECTED,
-        RATIO_TAP_CHANGER + "tapPosition", RATIO_TAP_CHANGER + REGULATING, RATIO_TAP_CHANGER + TARGET_VALUE, RATIO_TAP_CHANGER + TARGET_DEADBAND,
-        PHASE_TAP_CHANGER + "tapPosition", PHASE_TAP_CHANGER + "regulating", PHASE_TAP_CHANGER + "regulationValue", PHASE_TAP_CHANGER + "targetDeadband");
+        RATIO_TAP_CHANGER + TAP_POSITION, RATIO_TAP_CHANGER + REGULATING, RATIO_TAP_CHANGER + TARGET_VALUE, RATIO_TAP_CHANGER + TARGET_DEADBAND,
+        PHASE_TAP_CHANGER + TAP_POSITION, PHASE_TAP_CHANGER + PHASE_TAP_CHANGER_REGULATING, PHASE_TAP_CHANGER + PHASE_TAP_CHANGER_REGULATION_VALUE,
+        PHASE_TAP_CHANGER + PHASE_TAP_CHANGER_TARGET_DEADBAND);
 
     /** The attributes that the SSH data of each type of identifiable contains. */
     private static final Map<Class<? extends Identifiable>, Set<String>> SUPPORTED_ATTRIBUTES = Map.ofEntries(
@@ -105,27 +94,27 @@ public final class SshExportedIdentifiables {
         entry(Generator.class, Set.of(CONNECTED, TARGET_P, LOCAL_TARGET_Q, LOCAL_TARGET_V, REGULATING, TARGET_VALUE)),
         // A battery has no regulating control in the SSH
         entry(Battery.class, Set.of(CONNECTED, TARGET_P, LOCAL_TARGET_Q, REGULATING)),
-        entry(ShuntCompensator.class, Set.of(CONNECTED, "sectionCount", LOCAL_TARGET_V, REGULATING, TARGET_VALUE, TARGET_DEADBAND)),
+        entry(ShuntCompensator.class, Set.of(CONNECTED, SECTION_COUNT, LOCAL_TARGET_V, REGULATING, TARGET_VALUE, TARGET_DEADBAND)),
         entry(StaticVarCompensator.class, Set.of(CONNECTED, LOCAL_TARGET_Q, LOCAL_TARGET_V, REGULATING, TARGET_VALUE)),
         // The regulation mode of a VSC converter is its qPccControl, and the SSH has no regulation status for it
         entry(VscConverterStation.class, Set.of(CONNECTED, LOCAL_TARGET_Q, LOCAL_TARGET_V, TARGET_VALUE, REGULATION_MODE)),
-        entry(LccConverterStation.class, Set.of(CONNECTED, "powerFactor")),
-        entry(HvdcLine.class, Set.of("activePowerSetpoint", "convertersMode")),
+        entry(LccConverterStation.class, Set.of(CONNECTED, POWER_FACTOR)),
+        entry(HvdcLine.class, Set.of(ACTIVE_POWER_SETPOINT, CONVERTERS_MODE)),
         // A VsConverter of the detailed DC model has no control flag
-        entry(VoltageSourceConverter.class, Set.of(CONNECTED, TARGET_P, "targetVdc", "controlMode", LOCAL_TARGET_Q, LOCAL_TARGET_V, TARGET_VALUE, REGULATION_MODE)),
-        entry(LineCommutatedConverter.class, Set.of(CONNECTED, TARGET_P, "targetVdc", "controlMode")),
+        entry(VoltageSourceConverter.class, Set.of(CONNECTED, TARGET_P, TARGET_VDC, CONTROL_MODE, LOCAL_TARGET_Q, LOCAL_TARGET_V, TARGET_VALUE, REGULATION_MODE)),
+        entry(LineCommutatedConverter.class, Set.of(CONNECTED, TARGET_P, TARGET_VDC, CONTROL_MODE)),
         entry(TwoWindingsTransformer.class, TRANSFORMER),
         entry(ThreeWindingsTransformer.class, TRANSFORMER),
         // The target active and reactive power of the generation of a boundary line are not written
-        entry(BoundaryLine.class, Set.of(CONNECTED, P0, Q0, "targetV", "voltageRegulationOn")),
-        entry(Area.class, Set.of("interchangeTarget")));
+        entry(BoundaryLine.class, Set.of(CONNECTED, P0, Q0, TARGET_V, VOLTAGE_REGULATION_ON)),
+        entry(Area.class, Set.of(INTERCHANGE_TARGET)));
 
     /**
      * The supported changes of each extension. Of the active power control, only the participation factor is written, as GeneratingUnit.normalPF.
      */
     private static final Map<String, Set<String>> SUPPORTED_EXTENSION_ATTRIBUTES = Map.of(
-        ActivePowerControl.NAME, Set.of(CREATION, "participationFactor"),
-        ReferencePriorities.NAME, Set.of(CREATION, "referencePriority"));
+        ActivePowerControl.NAME, Set.of(CREATION, PARTICIPATION_FACTOR),
+        ReferencePriorities.NAME, Set.of(CREATION, REFERENCE_PRIORITY));
 
     private SshExportedIdentifiables() {
     }

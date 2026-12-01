@@ -493,7 +493,14 @@ public final class CgmesExportUtil {
     }
 
     static <I extends ReactiveLimitsHolder & Injection<I>> ReactiveCapabilityCurve obtainCurve(I i) {
-        return i.getReactiveLimits().getKind().equals(ReactiveLimitsKind.CURVE) ? i.getReactiveLimits(ReactiveCapabilityCurve.class) : null;
+        return curveOf(i.getReactiveLimits());
+    }
+
+    /**
+     * The reactive capability curve of the given reactive limits, or null if they are not a curve.
+     */
+    static ReactiveCapabilityCurve curveOf(ReactiveLimits reactiveLimits) {
+        return reactiveLimits != null && reactiveLimits.getKind() == ReactiveLimitsKind.CURVE ? (ReactiveCapabilityCurve) reactiveLimits : null;
     }
 
     public static <I extends ReactiveLimitsHolder & Injection<I>> String obtainSynchronousMachineKind(I i) {
@@ -508,8 +515,15 @@ public final class CgmesExportUtil {
     // Original synchronous machine kind it is only preserved if it is compatible with the calculated synchronous machine kind
     // calculated synchronous machine kind is based on the present limits
     static <I extends ReactiveLimitsHolder & Injection<I>> String obtainSynchronousMachineKind(I i, double minP, double maxP, ReactiveCapabilityCurve curve, boolean isCondenser) {
+        return synchronousMachineKind(i, CgmesExportUtil.obtainCalculatedSynchronousMachineKind(minP, maxP, curve, isCondenser));
+    }
+
+    /**
+     * The synchronous machine kind of the given machine, from its calculated kind.
+     * The original kind of the machine is kept only if the calculated kind contains it.
+     */
+    static String synchronousMachineKind(Injection<?> i, String calculatedKind) {
         String kind = i.getProperty(PROPERTY_SYNCHRONOUS_MACHINE_TYPE);
-        String calculatedKind = CgmesExportUtil.obtainCalculatedSynchronousMachineKind(minP, maxP, curve, isCondenser);
         if (kind == null) {
             return calculatedKind;
         } else if (calculatedKind.contains(kind)) {
@@ -600,7 +614,13 @@ public final class CgmesExportUtil {
     }
 
     public static String getRegulatingControlMode(VoltageRegulation voltageRegulation) {
-        RegulationMode regulationMode = voltageRegulation.getMode();
+        return regulatingControlMode(voltageRegulation.getMode());
+    }
+
+    /**
+     * The CGMES regulating control mode of the given IIDM regulation mode.
+     */
+    static String regulatingControlMode(RegulationMode regulationMode) {
         return switch (regulationMode) {
             case VOLTAGE, VOLTAGE_PER_REACTIVE_POWER -> REGULATING_CONTROL_VOLTAGE;
             case REACTIVE_POWER -> REGULATING_CONTROL_REACTIVE_POWER;

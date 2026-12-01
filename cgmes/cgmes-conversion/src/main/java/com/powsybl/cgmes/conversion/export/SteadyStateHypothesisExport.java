@@ -21,10 +21,12 @@ import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.extensions.ActivePowerControl;
+import com.powsybl.iidm.network.extensions.ReferencePriorities;
 import com.powsybl.iidm.network.extensions.ReferencePriority;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.regulation.VoltageRegulation;
 import com.powsybl.iidm.network.regulation.VoltageRegulationHolder;
+import com.powsybl.iidm.network.util.VoltageRegulationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,6 +36,7 @@ import java.util.*;
 
 import static com.powsybl.cgmes.conversion.Conversion.*;
 import static com.powsybl.cgmes.conversion.export.CgmesExportUtil.*;
+import static com.powsybl.cgmes.conversion.export.SshEventAttributes.*;
 import static com.powsybl.cgmes.conversion.naming.CgmesObjectReference.Part.*;
 import static com.powsybl.cgmes.conversion.naming.CgmesObjectReference.ref;
 import static com.powsybl.cgmes.conversion.naming.CgmesObjectReference.refTyped;
@@ -49,6 +52,8 @@ public final class SteadyStateHypothesisExport {
     private static final String OPERATING_MODE_GENERATOR = "generator";
     private static final String OPERATING_MODE_MOTOR = "motor";
     private static final String OPERATING_MODE_CONDENSER = "condenser";
+    /** The attributes of the voltage regulation of an injection have no prefix. */
+    private static final String NO_PREFIX = "";
     private static final String SHARED_REGULATING_CONTROLS_DOC = "See the section \"Shared regulating controls\" "
         + "of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
 
@@ -106,38 +111,49 @@ public final class SteadyStateHypothesisExport {
      * and the sink receives each object only once.
      */
     public static void export(Network network, CgmesObjectSink sink, CgmesExportContext context) {
+        export(network, sink, context, SshOldValues.NONE);
+    }
+
+    /**
+     * Send the CGMES objects of the SSH export to the given sink, with the values of the network before a set of recorded changes.
+     * Each value is the old value of its first event, or the live value if it did not change.
+     * With {@link SshOldValues#NONE}, the objects are the objects of {@link #export(Network, CgmesObjectSink, CgmesExportContext)}.
+     *
+     * @throws SshOldValues.UnknownOldValueException if an old value is unknown
+     */
+    static void export(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) {
         try {
             if (context.isPartialSshExport()) {
                 // A partial export collects the CGMES objects to send each one only once
                 DeferredCgmesObjectSink deferredSink = new DeferredCgmesObjectSink();
-                exportIdentifiables(network, context.getSshExportedIdentifiables(), deferredSink, context);
+                exportIdentifiables(network, context.getSshExportedIdentifiables(), deferredSink, context, oldValues);
                 deferredSink.sendAll(sink);
             } else {
-                exportAll(network, sink, context);
+                exportAll(network, sink, context, oldValues);
             }
         } catch (XMLStreamException e) {
             throw new UncheckedXmlStreamException(e);
         }
     }
 
-    private static void exportAll(Network network, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportAll(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         final Map<String, List<RegulatingControlView>> regulatingControlViews = new HashMap<>();
-        exportLoads(network, sink, context);
+        exportLoads(network, sink, context, oldValues);
         exportFictitiousInjections(network, sink, context);
-        exportEquivalentInjections(network, sink, context);
-        exportTapChangers(network, regulatingControlViews, sink, context);
-        exportGenerators(network, regulatingControlViews, sink, context);
-        exportBatteries(network, sink, context);
-        exportShuntCompensators(network, regulatingControlViews, sink, context);
-        exportStaticVarCompensators(network, regulatingControlViews, sink, context);
+        exportEquivalentInjections(network, sink, context, oldValues);
+        exportTapChangers(network, regulatingControlViews, sink, context, oldValues);
+        exportGenerators(network, regulatingControlViews, sink, context, oldValues);
+        exportBatteries(network, sink, context, oldValues);
+        exportShuntCompensators(network, regulatingControlViews, sink, context, oldValues);
+        exportStaticVarCompensators(network, regulatingControlViews, sink, context, oldValues);
         exportRegulatingControls(regulatingControlViews, sink, context);
-        exportGeneratingUnitsParticitationFactors(network, sink, context);
-        exportConverters(network, sink, context);
-        exportDCTerminals(network, sink, context);
+        exportGeneratingUnitsParticitationFactors(network, sink, context, oldValues);
+        exportConverters(network, sink, context, oldValues);
+        exportDCTerminals(network, sink, context, oldValues);
         // FIXME open status of retained switches in bus-branch models
-        exportSwitches(network, sink, context);
-        exportTerminals(network, sink, context);
-        exportControlAreas(network, sink, context);
+        exportSwitches(network, sink, context, oldValues);
+        exportTerminals(network, sink, context, oldValues);
+        exportControlAreas(network, sink, context, oldValues);
     }
 
     /**
@@ -148,15 +164,16 @@ public final class SteadyStateHypothesisExport {
      * The regulating control only combines the views of the identifiables of the subset.
      */
     private static void exportIdentifiables(Network network, Collection<? extends Identifiable<?>> identifiables,
-                                            CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                            CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         final Map<String, List<RegulatingControlView>> regulatingControlViews = new LinkedHashMap<>();
         for (Identifiable<?> identifiable : identifiables) {
-            exportIdentifiable(identifiable, regulatingControlViews, sink, context);
+            exportIdentifiable(identifiable, regulatingControlViews, sink, context, oldValues);
         }
         if (!regulatingControlViews.isEmpty()) {
             // A regulating control is shared by all its holders, not only by the identifiables of the subset:
             // it is written with the views of all its holders, and only if it can express all of them
-            Map<String, List<RegulatingControlView>> allHoldersViews = regulatingControlViewsOfAllHolders(network, regulatingControlViews.keySet(), context);
+            Map<String, List<RegulatingControlView>> allHoldersViews = regulatingControlViewsOfAllHolders(network, regulatingControlViews.keySet(),
+                context, oldValues);
             for (String regulatingControlId : regulatingControlViews.keySet()) {
                 List<RegulatingControlView> views = allHoldersViews.get(regulatingControlId);
                 checkRegulatingControlViews(regulatingControlId, views);
@@ -173,26 +190,26 @@ public final class SteadyStateHypothesisExport {
      * The SSH objects of the holders are not built.
      */
     private static Map<String, List<RegulatingControlView>> regulatingControlViewsOfAllHolders(Network network, Set<String> regulatingControlIds,
-                                                                                            CgmesExportContext context) {
+                                                                                            CgmesExportContext context, SshOldValues oldValues) {
         final Map<String, List<RegulatingControlView>> regulatingControlViews = new HashMap<>();
         for (TwoWindingsTransformer twt : network.getTwoWindingsTransformers()) {
-            addTapChangerViews(twt, regulatingControlIds, regulatingControlViews, context);
+            addTapChangerViews(twt, regulatingControlIds, regulatingControlViews, context, oldValues);
         }
         for (ThreeWindingsTransformer twt : network.getThreeWindingsTransformers()) {
-            addTapChangerViews(twt, regulatingControlIds, regulatingControlViews, context);
+            addTapChangerViews(twt, regulatingControlIds, regulatingControlViews, context, oldValues);
         }
         for (Generator g : network.getGenerators()) {
             if (hasRegulatingControl(g)) {
-                addRegulatingControlView(g, regulatingControlIds, regulatingControlViews, context);
+                addRegulatingControlView(g, regulatingControlIds, regulatingControlViews, context, oldValues);
             }
         }
         for (ShuntCompensator shuntCompensator : network.getShuntCompensators()) {
             if (!isEquivalentShunt(shuntCompensator)) {
-                addRegulatingControlView(shuntCompensator, regulatingControlIds, regulatingControlViews, context);
+                addRegulatingControlView(shuntCompensator, regulatingControlIds, regulatingControlViews, context, oldValues);
             }
         }
         for (StaticVarCompensator svc : network.getStaticVarCompensators()) {
-            addRegulatingControlView(svc, regulatingControlIds, regulatingControlViews, context);
+            addRegulatingControlView(svc, regulatingControlIds, regulatingControlViews, context, oldValues);
         }
         return regulatingControlViews;
     }
@@ -202,10 +219,10 @@ public final class SteadyStateHypothesisExport {
      */
     private static <H extends Identifiable<H> & VoltageRegulationHolder<H>> void addRegulatingControlView(H holder, Set<String> regulatingControlIds,
                                                                                                          Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                                                                                         CgmesExportContext context) {
+                                                                                                         CgmesExportContext context, SshOldValues oldValues) {
         String regulatingControlId = getRegulatingControlId(holder, context);
         if (regulatingControlIds.contains(regulatingControlId)) {
-            addRegulatingControlView(holder, regulatingControlId, regulatingControlViews, context);
+            addRegulatingControlView(holder, holder, NO_PREFIX, regulatingControlId, regulatingControlViews, context, oldValues);
         }
     }
 
@@ -237,53 +254,53 @@ public final class SteadyStateHypothesisExport {
     }
 
     private static void exportIdentifiable(Identifiable<?> identifiable, Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                           CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                           CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         switch (identifiable) {
-            case Load load -> exportLoad(load, sink, context);
+            case Load load -> exportLoad(load, sink, context, oldValues);
             case Generator generator -> {
-                exportGenerator(generator, regulatingControlViews, sink, context);
-                exportGeneratingUnit(generator, sink, context);
+                exportGenerator(generator, regulatingControlViews, sink, context, oldValues);
+                exportGeneratingUnit(generator, sink, context, oldValues);
             }
             case Battery battery -> {
-                exportBattery(battery, sink, context);
-                exportGeneratingUnit(battery, sink, context);
+                exportBattery(battery, sink, context, oldValues);
+                exportGeneratingUnit(battery, sink, context, oldValues);
             }
-            case ShuntCompensator shuntCompensator -> exportShuntCompensator(shuntCompensator, regulatingControlViews, sink, context);
-            case StaticVarCompensator staticVarCompensator -> exportStaticVarCompensator(staticVarCompensator, regulatingControlViews, sink, context);
-            case TwoWindingsTransformer twt -> exportTapChangers(twt, regulatingControlViews, sink, context);
-            case ThreeWindingsTransformer twt -> exportTapChangers(twt, regulatingControlViews, sink, context);
+            case ShuntCompensator shuntCompensator -> exportShuntCompensator(shuntCompensator, regulatingControlViews, sink, context, oldValues);
+            case StaticVarCompensator staticVarCompensator -> exportStaticVarCompensator(staticVarCompensator, regulatingControlViews, sink, context, oldValues);
+            case TwoWindingsTransformer twt -> exportTapChangers(twt, regulatingControlViews, sink, context, oldValues);
+            case ThreeWindingsTransformer twt -> exportTapChangers(twt, regulatingControlViews, sink, context, oldValues);
             case BoundaryLine boundaryLine -> {
-                exportEquivalentInjection(boundaryLine, sink, context);
+                exportEquivalentInjection(boundaryLine, sink, context, oldValues);
                 exportTerminalForBoundaryLine(boundaryLine, sink, context);
             }
             case TieLine tieLine -> {
-                exportIdentifiable(tieLine.getBoundaryLine1(), regulatingControlViews, sink, context);
-                exportIdentifiable(tieLine.getBoundaryLine2(), regulatingControlViews, sink, context);
+                exportIdentifiable(tieLine.getBoundaryLine1(), regulatingControlViews, sink, context, oldValues);
+                exportIdentifiable(tieLine.getBoundaryLine2(), regulatingControlViews, sink, context, oldValues);
             }
             case HvdcConverterStation<?> converterStation -> {
                 // The CGMES import computes the HVDC line from both converters, so a converter station exports both
-                exportConverterStation(converterStation, sink, context);
+                exportConverterStation(converterStation, sink, context, oldValues);
                 Optional<? extends HvdcConverterStation<?>> otherConverterStation = converterStation.getOtherConverterStation();
                 if (otherConverterStation.isPresent()) {
-                    exportConverterStation(otherConverterStation.get(), sink, context);
+                    exportConverterStation(otherConverterStation.get(), sink, context, oldValues);
                 }
             }
             case HvdcLine hvdcLine -> {
-                exportConverterStation(hvdcLine.getConverterStation1(), sink, context);
-                exportConverterStation(hvdcLine.getConverterStation2(), sink, context);
+                exportConverterStation(hvdcLine.getConverterStation1(), sink, context, oldValues);
+                exportConverterStation(hvdcLine.getConverterStation2(), sink, context, oldValues);
                 exportHvdcLineDCTerminals(hvdcLine, sink, context);
             }
             case AcDcConverter<?> converter -> {
-                exportAcDcConverter(converter, sink, context);
-                exportDCTerminals(converter, sink, context);
+                exportAcDcConverter(converter, sink, context, oldValues);
+                exportDCTerminals(converter, sink, context, oldValues);
             }
-            case DcConnectable<?> dcConnectable -> exportDCTerminals(dcConnectable, sink, context);
-            case DcSwitch dcSwitch -> exportDCTerminals(dcSwitch, sink, context);
+            case DcConnectable<?> dcConnectable -> exportDCTerminals(dcConnectable, sink, context, oldValues);
+            case DcSwitch dcSwitch -> exportDCTerminals(dcSwitch, sink, context, oldValues);
             case Switch sw -> {
-                exportSwitch(sw, sink, context);
-                exportTerminalForSwitch(sw, sink, context);
+                exportSwitch(sw, sink, context, oldValues);
+                exportTerminalForSwitch(sw, sink, context, oldValues);
             }
-            case Area area -> exportControlArea(area, sink, context);
+            case Area area -> exportControlArea(area, sink, context, oldValues);
             case Bus bus -> {
                 VoltageLevel vl = bus.getVoltageLevel();
                 if (vl.getTopologyKind() != TopologyKind.NODE_BREAKER || context.isBusBranchExport()) {
@@ -299,35 +316,35 @@ public final class SteadyStateHypothesisExport {
             }
         }
         if (identifiable instanceof Connectable<?> connectable) {
-            exportTerminals(connectable, sink, context);
+            exportTerminals(connectable, sink, context, oldValues);
         }
     }
 
-    private static void exportSwitches(Network network, CgmesObjectSink sink, CgmesExportContext context) {
+    private static void exportSwitches(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) {
         for (Switch sw : network.getSwitches()) {
-            exportSwitch(sw, sink, context);
+            exportSwitch(sw, sink, context, oldValues);
         }
     }
 
-    private static void exportSwitch(Switch sw, CgmesObjectSink sink, CgmesExportContext context) {
+    private static void exportSwitch(Switch sw, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) {
         if (context.isExportedEquipment(sw)) {
             String switchType = sw.getProperty(PROPERTY_CGMES_ORIGINAL_CLASS); // may be null
             if (!isSwitchImportedFromAcLineSegmentEquivalentBranchOrSeriesCompensator(switchType)) {
-                exportSwitchSsh(sw, sink, context);
+                exportSwitchSsh(sw, sink, context, oldValues);
             }
         }
     }
 
-    private static void exportTerminalForSwitches(Network network, CgmesObjectSink sink, CgmesExportContext context) {
+    private static void exportTerminalForSwitches(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) {
         for (Switch sw : network.getSwitches()) {
-            exportTerminalForSwitch(sw, sink, context);
+            exportTerminalForSwitch(sw, sink, context, oldValues);
         }
     }
 
-    private static void exportTerminalForSwitch(Switch sw, CgmesObjectSink sink, CgmesExportContext context) {
+    private static void exportTerminalForSwitch(Switch sw, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) {
         if (context.isExportedEquipment(sw)) {
             String switchType = sw.getProperty(PROPERTY_CGMES_ORIGINAL_CLASS); // may be null
-            boolean connected = isConnected(sw.isOpen(), switchType);
+            boolean connected = isConnected(oldValues.getBoolean(sw, OPEN, sw.isOpen()), switchType);
 
             exportTerminal(context.getNamingStrategy().getCgmesIdFromAlias(sw, ALIAS_TERMINAL1), connected, sink, context);
             exportTerminal(context.getNamingStrategy().getCgmesIdFromAlias(sw, ALIAS_TERMINAL2), connected, sink, context);
@@ -378,11 +395,11 @@ public final class SteadyStateHypothesisExport {
         }
     }
 
-    private static void exportTerminals(Network network, CgmesObjectSink sink, CgmesExportContext context) {
+    private static void exportTerminals(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) {
         for (Connectable<?> c : network.getConnectables()) { // TODO write boundary terminals for tie lines from CGMES
-            exportTerminals(c, sink, context);
+            exportTerminals(c, sink, context, oldValues);
         }
-        exportTerminalForSwitches(network, sink, context);
+        exportTerminalForSwitches(network, sink, context, oldValues);
         exportTerminalForBoundaryLines(network, sink, context);
         // If we are performing an updated export, write recorded busbar section terminals as connected
         if (!context.isExportEquipment()) {
@@ -390,16 +407,17 @@ public final class SteadyStateHypothesisExport {
         }
     }
 
-    private static void exportTerminals(Connectable<?> c, CgmesObjectSink sink, CgmesExportContext context) {
+    private static void exportTerminals(Connectable<?> c, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) {
         if (context.isExportedEquipment(c)) {
             if (c instanceof ShuntCompensator shuntCompensator
-                && CgmesExportUtil.isEquivalentShuntOutOfService(isEquivalentShunt(shuntCompensator), shuntCompensator.getSectionCount())) {
+                && CgmesExportUtil.isEquivalentShuntOutOfService(isEquivalentShunt(shuntCompensator),
+                    oldValues.getInt(shuntCompensator, SECTION_COUNT, shuntCompensator.getSectionCount()))) {
                 // Equivalent shunts do not have a section count in SSH, SV profiles,
                 // the only way to make output consistent with IIDM section count == 0 is to disconnect its terminal
                 exportTerminal(CgmesExportUtil.getTerminalId(c.getTerminals().get(0), context), false, sink, context);
             } else {
                 for (Terminal t : c.getTerminals()) {
-                    exportTerminal(t, sink, context);
+                    exportTerminal(t, sink, context, oldValues);
                 }
             }
         }
@@ -464,64 +482,65 @@ public final class SteadyStateHypothesisExport {
         exportTerminal(terminalId, true, sink, context);
     }
 
-    private static void exportEquivalentInjections(Network network, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportEquivalentInjections(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         // One equivalent injection for every boundary line
         List<String> exported = new ArrayList<>();
 
         for (BoundaryLine bl : network.getBoundaryLines(BoundaryLineFilter.ALL)) {
             String equivalentInjectionId = context.getNamingStrategy().getCgmesIdFromProperty(bl, PROPERTY_EQUIVALENT_INJECTION);
             if (!exported.contains(equivalentInjectionId)) {
-                exportEquivalentInjection(bl, sink, context);
+                exportEquivalentInjection(bl, sink, context, oldValues);
                 exported.add(equivalentInjectionId);
             }
         }
     }
 
-    private static void exportEquivalentInjection(BoundaryLine bl, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportEquivalentInjection(BoundaryLine bl, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         String equivalentInjectionId = context.getNamingStrategy().getCgmesIdFromProperty(bl, PROPERTY_EQUIVALENT_INJECTION);
-        CgmesRecords.EquivalentInjectionSsh s = collectEquivalentInjection(bl, equivalentInjectionId);
+        CgmesRecords.EquivalentInjectionSsh s = collectEquivalentInjection(bl, equivalentInjectionId, oldValues);
         CgmesObject c = s.normalize(cimNamespace(context));
         sink.accept(c);
     }
 
     /**
      * Collect the SSH data of the EquivalentInjection of the given boundary line.
+     * The events of the generation of the boundary line have the id of the boundary line.
      */
-    private static CgmesRecords.EquivalentInjectionSsh collectEquivalentInjection(BoundaryLine bl, String equivalentInjectionId) {
+    private static CgmesRecords.EquivalentInjectionSsh collectEquivalentInjection(BoundaryLine bl, String equivalentInjectionId, SshOldValues oldValues) {
         // regulationStatus and regulationTarget are optional,
         // but test cases contain the attributes with disabled and 0
         boolean regulationStatus = false;
         double regulationTarget = 0;
         if (bl.getGeneration() != null) {
-            regulationStatus = bl.getGeneration().isVoltageRegulationOn();
-            regulationTarget = bl.getGeneration().getTargetV();
+            regulationStatus = oldValues.getBoolean(bl, VOLTAGE_REGULATION_ON, bl.getGeneration().isVoltageRegulationOn());
+            regulationTarget = oldValues.getDouble(bl, TARGET_V, bl.getGeneration().getTargetV());
         }
         return new CgmesRecords.EquivalentInjectionSsh(
             equivalentInjectionId,
-            bl.getP0(),
-            bl.getQ0(),
+            oldValues.getDouble(bl, P0, bl.getP0()),
+            oldValues.getDouble(bl, Q0, bl.getQ0()),
             regulationStatus,
             regulationTarget
         );
     }
 
     private static void exportTapChangers(Network network, Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                          CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                          CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         for (TwoWindingsTransformer twt : network.getTwoWindingsTransformers()) {
-            exportTapChangers(twt, regulatingControlViews, sink, context);
+            exportTapChangers(twt, regulatingControlViews, sink, context, oldValues);
         }
         for (ThreeWindingsTransformer twt : network.getThreeWindingsTransformers()) {
-            exportTapChangers(twt, regulatingControlViews, sink, context);
+            exportTapChangers(twt, regulatingControlViews, sink, context, oldValues);
         }
     }
 
     private static void exportTapChangers(TwoWindingsTransformer twt, Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                          CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                          CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         if (twt.hasPhaseTapChanger()) {
-            exportTapChanger(twt, phaseTapChangerAliasType(twt), PHASE_TAP_CHANGER, 1, regulatingControlViews, sink, context);
+            exportTapChanger(twt, PHASE_TAP_CHANGER, 1, regulatingControlViews, sink, context, oldValues);
         }
         if (twt.hasRatioTapChanger()) {
-            exportTapChanger(twt, ratioTapChangerAliasType(twt), RATIO_TAP_CHANGER, 1, regulatingControlViews, sink, context);
+            exportTapChanger(twt, RATIO_TAP_CHANGER, 1, regulatingControlViews, sink, context, oldValues);
         }
     }
 
@@ -535,27 +554,40 @@ public final class SteadyStateHypothesisExport {
             ALIAS_RATIO_TAP_CHANGER2 : ALIAS_RATIO_TAP_CHANGER1;
     }
 
+    /**
+     * The alias type of the phase or ratio tap changer of a two windings transformer, or of the leg endNumber of a three windings transformer.
+     */
+    private static String tapChangerAliasType(Connectable<?> twt, Part part, int endNumber) {
+        if (twt instanceof TwoWindingsTransformer twoWindingsTransformer) {
+            return part == PHASE_TAP_CHANGER ? phaseTapChangerAliasType(twoWindingsTransformer) : ratioTapChangerAliasType(twoWindingsTransformer);
+        }
+        String end = Integer.toString(endNumber);
+        return part == PHASE_TAP_CHANGER ? getPhaseTapChangerAliasType(end) : getRatioTapChangerAliasType(end);
+    }
+
     private static void addTapChangerViews(TwoWindingsTransformer twt, Set<String> regulatingControlIds,
-                                           Map<String, List<RegulatingControlView>> regulatingControlViews, CgmesExportContext context) {
+                                           Map<String, List<RegulatingControlView>> regulatingControlViews, CgmesExportContext context,
+                                           SshOldValues oldValues) {
         if (twt.hasPhaseTapChanger()) {
-            addTapChangerView(twt, phaseTapChangerAliasType(twt), PHASE_TAP_CHANGER, 1, regulatingControlIds, regulatingControlViews, context);
+            addTapChangerView(twt, PHASE_TAP_CHANGER, 1, regulatingControlIds, regulatingControlViews, context, oldValues);
         }
         if (twt.hasRatioTapChanger()) {
-            addTapChangerView(twt, ratioTapChangerAliasType(twt), RATIO_TAP_CHANGER, 1, regulatingControlIds, regulatingControlViews, context);
+            addTapChangerView(twt, RATIO_TAP_CHANGER, 1, regulatingControlIds, regulatingControlViews, context, oldValues);
         }
     }
 
     private static void addTapChangerViews(ThreeWindingsTransformer twt, Set<String> regulatingControlIds,
-                                           Map<String, List<RegulatingControlView>> regulatingControlViews, CgmesExportContext context) {
+                                           Map<String, List<RegulatingControlView>> regulatingControlViews, CgmesExportContext context,
+                                           SshOldValues oldValues) {
         for (ThreeWindingsTransformer.Leg leg : Arrays.asList(twt.getLeg1(), twt.getLeg2(), twt.getLeg3())) {
             int endNumber = leg.getSide().getNum();
             if (leg.hasPhaseTapChanger()) {
-                addTapChangerView(twt, getPhaseTapChangerAliasType(Integer.toString(endNumber)), PHASE_TAP_CHANGER, endNumber,
-                    regulatingControlIds, regulatingControlViews, context);
+                addTapChangerView(twt, PHASE_TAP_CHANGER, endNumber,
+                    regulatingControlIds, regulatingControlViews, context, oldValues);
             }
             if (leg.hasRatioTapChanger()) {
-                addTapChangerView(twt, getRatioTapChangerAliasType(Integer.toString(endNumber)), RATIO_TAP_CHANGER, endNumber,
-                    regulatingControlIds, regulatingControlViews, context);
+                addTapChangerView(twt, RATIO_TAP_CHANGER, endNumber,
+                    regulatingControlIds, regulatingControlViews, context, oldValues);
             }
         }
     }
@@ -563,49 +595,70 @@ public final class SteadyStateHypothesisExport {
     /**
      * Add the view of the regulating control of a tap changer, only if it is one of the given regulating controls.
      */
-    private static <C extends Connectable<C>> void addTapChangerView(C twt, String aliasType, Part part, int endNumber, Set<String> regulatingControlIds,
+    private static <C extends Connectable<C>> void addTapChangerView(C twt, Part part, int endNumber, Set<String> regulatingControlIds,
                                                                      Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                                                     CgmesExportContext context) {
-        String cgmesTapChangerId = twt.getAliasFromType(aliasType).orElse(null);
+                                                                     CgmesExportContext context, SshOldValues oldValues) {
+        String cgmesTapChangerId = twt.getAliasFromType(tapChangerAliasType(twt, part, endNumber)).orElse(null);
         String tapChangerControlId = getTapChangerControlId(twt, part, endNumber, cgmesTapChangerId, context);
         if (regulatingControlIds.contains(tapChangerControlId)) {
-            addTapChangerView(getTapChanger(twt, part, endNumber), tapChangerControlId, regulatingControlViews, context);
+            addTapChangerView(getTapChanger(twt, part, endNumber), twt, tapChangerAttributePrefix(twt, part, endNumber),
+                tapChangerControlId, regulatingControlViews, context, oldValues);
         }
     }
 
     /**
      * Add the view of the regulating control of a tap changer, if it has one.
+     * The events of the tap changer have the id of the transformer, and their attributes start with the given prefix.
      */
-    private static void addTapChangerView(TapChanger<?, ?, ?, ?> tc, String tapChangerControlId,
-                                          Map<String, List<RegulatingControlView>> regulatingControlViews, CgmesExportContext context) {
+    private static void addTapChangerView(TapChanger<?, ?, ?, ?> tc, Connectable<?> twt, String attributePrefix, String tapChangerControlId,
+                                          Map<String, List<RegulatingControlView>> regulatingControlViews, CgmesExportContext context,
+                                          SshOldValues oldValues) {
         if (tc instanceof RatioTapChanger rtc) {
-            addRegulatingControlView(rtc, tapChangerControlId, regulatingControlViews, context);
+            addRegulatingControlView(rtc, twt, attributePrefix, tapChangerControlId, regulatingControlViews, context, oldValues);
         } else if (tc instanceof PhaseTapChanger ptc) {
-            addRegulatingControlView(ptc, tapChangerControlId, regulatingControlViews);
+            addRegulatingControlView(ptc, twt, attributePrefix, tapChangerControlId, regulatingControlViews, oldValues);
         }
+    }
+
+    /**
+     * The prefix of the attributes of the events of a tap changer, for example {@code ratioTapChanger.} or {@code phaseTapChanger2.}.
+     * The prefix of a tap changer of a three windings transformer contains the number of its leg.
+     */
+    private static String tapChangerAttributePrefix(Connectable<?> twt, Part part, int endNumber) {
+        String leg = twt instanceof ThreeWindingsTransformer ? Integer.toString(endNumber) : "";
+        return (part == PHASE_TAP_CHANGER ? PHASE_TAP_CHANGER_ATTRIBUTE : RATIO_TAP_CHANGER_ATTRIBUTE) + leg + ".";
+    }
+
+    /**
+     * The regulating status of a tap changer. The status of a ratio tap changer is the one of its voltage regulation.
+     */
+    private static boolean tapChangerRegulating(TapChanger<?, ?, ?, ?> tc, Connectable<?> twt, String attributePrefix, SshOldValues oldValues) {
+        if (tc instanceof RatioTapChanger rtc) {
+            return OldVoltageRegulation.of(rtc, twt, attributePrefix, oldValues).regulating();
+        }
+        return oldValues.getBoolean(twt, attributePrefix + PHASE_TAP_CHANGER_REGULATING, tc.isRegulating());
     }
 
     private static void exportTapChangers(ThreeWindingsTransformer twt, Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                          CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                          CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         for (ThreeWindingsTransformer.Leg leg : Arrays.asList(twt.getLeg1(), twt.getLeg2(), twt.getLeg3())) {
             int endNumber = leg.getSide().getNum();
             if (leg.hasPhaseTapChanger()) {
-                String aliasType = getPhaseTapChangerAliasType(Integer.toString(endNumber));
-                exportTapChanger(twt, aliasType, PHASE_TAP_CHANGER, endNumber, regulatingControlViews, sink, context);
+                exportTapChanger(twt, PHASE_TAP_CHANGER, endNumber, regulatingControlViews, sink, context, oldValues);
             }
             if (leg.hasRatioTapChanger()) {
-                String aliasType = getRatioTapChangerAliasType(Integer.toString(endNumber));
-                exportTapChanger(twt, aliasType, RATIO_TAP_CHANGER, endNumber, regulatingControlViews, sink, context);
+                exportTapChanger(twt, RATIO_TAP_CHANGER, endNumber, regulatingControlViews, sink, context, oldValues);
             }
         }
     }
 
-    private static <C extends Connectable<C>> void exportTapChanger(C twt, String aliasType, Part part, int endNumber,
+    private static <C extends Connectable<C>> void exportTapChanger(C twt, Part part, int endNumber,
                                                                     Map<String, List<RegulatingControlView>> regulatingControlViews,
                                                                     CgmesObjectSink sink,
-                                                                    CgmesExportContext context) throws XMLStreamException {
+                                                                    CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         String defaultType = part == PHASE_TAP_CHANGER ? CgmesNames.PHASE_TAP_CHANGER_TABULAR : CgmesNames.RATIO_TAP_CHANGER;
         TapChanger<?, ?, ?, ?> tc = getTapChanger(twt, part, endNumber);
+        String aliasType = tapChangerAliasType(twt, part, endNumber);
         String tapChangerId = context.getNamingStrategy().getCgmesIdFromAlias(twt, aliasType);
         String cgmesTapChangerId = twt.getAliasFromType(aliasType).orElse(null);
         String tapChangerControlId = getTapChangerControlId(twt, part, endNumber, cgmesTapChangerId, context);
@@ -614,10 +667,12 @@ public final class SteadyStateHypothesisExport {
             type = getPhaseTapChangerType(twt, cgmesTapChangerId);
         }
 
-        CgmesRecords.TapChangerSsh s = new CgmesRecords.TapChangerSsh(type, tapChangerId, tc.isRegulating(), tc.getTapPosition());
+        String attributePrefix = tapChangerAttributePrefix(twt, part, endNumber);
+        CgmesRecords.TapChangerSsh s = new CgmesRecords.TapChangerSsh(type, tapChangerId, tapChangerRegulating(tc, twt, attributePrefix, oldValues),
+            oldValues.getInt(twt, attributePrefix + TAP_POSITION, tc.getTapPosition()));
         CgmesObject c = s.normalize(cimNamespace(context));
         sink.accept(c);
-        addTapChangerView(tc, tapChangerControlId, regulatingControlViews, context);
+        addTapChangerView(tc, twt, attributePrefix, tapChangerControlId, regulatingControlViews, context, oldValues);
 
         // If we are exporting equipment definitions the hidden tap changer will not be exported
         // because it has been included in the model for the only tap changer left in IIDM
@@ -643,23 +698,24 @@ public final class SteadyStateHypothesisExport {
     }
 
     private static void exportShuntCompensators(Network network, Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                                CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                                CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         for (ShuntCompensator shuntCompensator : network.getShuntCompensators()) {
-            exportShuntCompensator(shuntCompensator, regulatingControlViews, sink, context);
+            exportShuntCompensator(shuntCompensator, regulatingControlViews, sink, context, oldValues);
         }
     }
 
     private static void exportShuntCompensator(ShuntCompensator shuntCompensator, Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                               CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                               CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         if (isEquivalentShunt(shuntCompensator)) {
             return;
         }
 
-        CgmesRecords.ShuntCompensatorSsh s = collectShuntCompensator(shuntCompensator, context);
+        CgmesRecords.ShuntCompensatorSsh s = collectShuntCompensator(shuntCompensator, context, oldValues);
         CgmesObject c = s.normalize(cimNamespace(context));
         sink.accept(c);
 
-        addRegulatingControlView(shuntCompensator, getRegulatingControlId(shuntCompensator, context), regulatingControlViews, context);
+        addRegulatingControlView(shuntCompensator, shuntCompensator, NO_PREFIX, getRegulatingControlId(shuntCompensator, context),
+            regulatingControlViews, context, oldValues);
     }
 
     private static boolean isEquivalentShunt(ShuntCompensator shuntCompensator) {
@@ -677,57 +733,57 @@ public final class SteadyStateHypothesisExport {
     /**
      * Collect the SSH data of the given shunt compensator.
      */
-    private static CgmesRecords.ShuntCompensatorSsh collectShuntCompensator(ShuntCompensator s, CgmesExportContext context) {
+    private static CgmesRecords.ShuntCompensatorSsh collectShuntCompensator(ShuntCompensator s, CgmesExportContext context, SshOldValues oldValues) {
         return new CgmesRecords.ShuntCompensatorSsh(
             shuntCompensatorClassName(s.getModelType()),
             context.getNamingStrategy().getCgmesId(s),
-            s.getSectionCount(),
-            s.isRegulating()
+            oldValues.getInt(s, SECTION_COUNT, s.getSectionCount()),
+            OldVoltageRegulation.of(s, s, NO_PREFIX, oldValues).regulating()
         );
     }
 
     private static void exportGenerators(Network network, Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                         CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                         CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         for (Generator g : network.getGenerators()) {
-            exportGenerator(g, regulatingControlViews, sink, context);
+            exportGenerator(g, regulatingControlViews, sink, context, oldValues);
         }
     }
 
     private static void exportGenerator(Generator g, Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                        CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                        CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         String cgmesOriginalClass = g.getProperty(PROPERTY_CGMES_ORIGINAL_CLASS, CgmesNames.SYNCHRONOUS_MACHINE);
 
         switch (cgmesOriginalClass) {
             case CgmesNames.EQUIVALENT_INJECTION -> {
-                CgmesRecords.EquivalentInjectionSsh s = collectEquivalentInjection(g, context);
+                CgmesRecords.EquivalentInjectionSsh s = collectEquivalentInjection(g, context, oldValues);
                 CgmesObject c = s.normalize(cimNamespace(context));
                 sink.accept(c);
             }
             case CgmesNames.EXTERNAL_NETWORK_INJECTION -> {
-                CgmesRecords.ExternalNetworkInjectionSsh s = collectExternalNetworkInjection(g, context);
+                CgmesRecords.ExternalNetworkInjectionSsh s = collectExternalNetworkInjection(g, context, oldValues);
                 CgmesObject c = s.normalize(cimNamespace(context));
                 sink.accept(c);
-                addRegulatingControlView(g, getRegulatingControlId(g, context), regulatingControlViews, context);
+                addRegulatingControlView(g, g, NO_PREFIX, getRegulatingControlId(g, context), regulatingControlViews, context, oldValues);
             }
             case CgmesNames.SYNCHRONOUS_MACHINE -> {
-                CgmesRecords.SynchronousMachineSsh s = collectSynchronousMachine(g, context);
+                CgmesRecords.SynchronousMachineSsh s = collectSynchronousMachine(g, context, oldValues);
                 CgmesObject c = s.normalize(cimNamespace(context));
                 sink.accept(c);
-                addRegulatingControlView(g, getRegulatingControlId(g, context), regulatingControlViews, context);
+                addRegulatingControlView(g, g, NO_PREFIX, getRegulatingControlId(g, context), regulatingControlViews, context, oldValues);
             }
             default ->
                 throw new PowsyblException("Unexpected cgmes equipment " + cgmesOriginalClass);
         }
     }
 
-    private static void exportBatteries(Network network, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportBatteries(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         for (Battery b : network.getBatteries()) {
-            exportBattery(b, sink, context);
+            exportBattery(b, sink, context, oldValues);
         }
     }
 
-    private static void exportBattery(Battery b, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
-        CgmesRecords.SynchronousMachineSsh s = collectSynchronousMachine(b, context);
+    private static void exportBattery(Battery b, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
+        CgmesRecords.SynchronousMachineSsh s = collectSynchronousMachine(b, context, oldValues);
         CgmesObject c = s.normalize(cimNamespace(context));
         sink.accept(c);
     }
@@ -735,61 +791,88 @@ public final class SteadyStateHypothesisExport {
     /**
      * Collect the SSH data of the EquivalentInjection of the given generator.
      */
-    private static CgmesRecords.EquivalentInjectionSsh collectEquivalentInjection(Generator g, CgmesExportContext context) {
+    private static CgmesRecords.EquivalentInjectionSsh collectEquivalentInjection(Generator g, CgmesExportContext context, SshOldValues oldValues) {
+        OldVoltageRegulation voltageRegulation = OldVoltageRegulation.of(g, g, NO_PREFIX, oldValues);
         return new CgmesRecords.EquivalentInjectionSsh(
             context.getNamingStrategy().getCgmesId(g),
-            -g.getTargetP(),
-            -g.getLocalTargetQ(),
-            g.isRegulating(),
-            g.getLocalTargetV()
+            -oldValues.getDouble(g, TARGET_P, g.getTargetP()),
+            -voltageRegulation.localTargetQ(),
+            voltageRegulation.regulating(),
+            voltageRegulation.localTargetV()
         );
     }
 
     /**
      * Collect the SSH data of the ExternalNetworkInjection of the given generator.
      */
-    private static CgmesRecords.ExternalNetworkInjectionSsh collectExternalNetworkInjection(Generator g, CgmesExportContext context) {
+    private static CgmesRecords.ExternalNetworkInjectionSsh collectExternalNetworkInjection(Generator g, CgmesExportContext context, SshOldValues oldValues) {
+        OldVoltageRegulation voltageRegulation = OldVoltageRegulation.of(g, g, NO_PREFIX, oldValues);
         return new CgmesRecords.ExternalNetworkInjectionSsh(
             context.getNamingStrategy().getCgmesId(g),
-            g.isRegulating(),
-            -g.getTargetP(),
-            -g.getLocalTargetQ(),
-            ReferencePriority.get(g)
+            voltageRegulation.regulating(),
+            -oldValues.getDouble(g, TARGET_P, g.getTargetP()),
+            -voltageRegulation.localTargetQ(),
+            referencePriority(g, oldValues)
         );
     }
 
     /**
      * Collect the SSH data of the SynchronousMachine of the given generator.
+     * Each input of the data takes its old value from the given old values, or its live value if it did not change.
+     * With {@link SshOldValues#NONE}, the data is the data of the network as it is now.
      */
-    private static CgmesRecords.SynchronousMachineSsh collectSynchronousMachine(Generator g, CgmesExportContext context) {
+    static CgmesRecords.SynchronousMachineSsh collectSynchronousMachine(Generator g, CgmesExportContext context, SshOldValues oldValues) {
+        OldVoltageRegulation voltageRegulation = OldVoltageRegulation.of(g, g, NO_PREFIX, oldValues);
+        double targetP = oldValues.getDouble(g, TARGET_P, g.getTargetP());
+        boolean operatingAsCondenser = operatingAsCondenser(voltageRegulation.isRegulatingWithMode(RegulationMode.VOLTAGE),
+            voltageRegulation.localTargetV(), voltageRegulation.regulatingTargetQ());
         return new CgmesRecords.SynchronousMachineSsh(
             context.getNamingStrategy().getCgmesId(g),
-            g.isRegulating(),
-            -g.getTargetP(),
-            -g.getLocalTargetQ(),
-            ReferencePriority.get(g),
-            obtainOperatingMode(g, g.getMinP(), g.getMaxP(), g.getTargetP())
+            voltageRegulation.regulating(),
+            -targetP,
+            -voltageRegulation.localTargetQ(),
+            referencePriority(g, oldValues),
+            operatingMode(targetP, calculatedSynchronousMachineKind(g, oldValues), operatingAsCondenser)
         );
+    }
+
+    /**
+     * The reference priority of an injection. Before the changes, an injection whose ReferencePriorities extension the changes created
+     * had the priority 0, which is the priority of an injection without the extension.
+     */
+    private static int referencePriority(Injection<?> injection, SshOldValues oldValues) {
+        return oldValues.getExtensionInt(injection, ReferencePriorities.NAME, REFERENCE_PRIORITY, 0, ReferencePriority.get(injection));
+    }
+
+    /**
+     * The calculated synchronous machine kind of a generator or a battery, from its limits.
+     * Each limit takes its old value from the given old values, or its live value if it did not change.
+     * A battery is a condenser for the calculation of its kind.
+     */
+    private static <I extends ReactiveLimitsHolder & Injection<I>> String calculatedSynchronousMachineKind(I i, SshOldValues oldValues) {
+        ReactiveLimits reactiveLimits = oldValues.getObject(i, REACTIVE_LIMITS, ReactiveLimits.class, i.getReactiveLimits());
+        boolean condenser = i instanceof Battery || i instanceof Generator generator && generator.isCondenser();
+        return obtainCalculatedSynchronousMachineKind(oldValues.getDouble(i, MIN_P, minP(i)), oldValues.getDouble(i, MAX_P, maxP(i)),
+            curveOf(reactiveLimits), condenser);
     }
 
     /**
      * Collect the SSH data of the SynchronousMachine of the given battery.
      */
-    private static CgmesRecords.SynchronousMachineSsh collectSynchronousMachine(Battery b, CgmesExportContext context) {
-        boolean controlEnabled = b.getVoltageRegulation() != null && b.getVoltageRegulation().isRegulating();
+    private static CgmesRecords.SynchronousMachineSsh collectSynchronousMachine(Battery b, CgmesExportContext context, SshOldValues oldValues) {
+        OldVoltageRegulation voltageRegulation = OldVoltageRegulation.of(b, b, NO_PREFIX, oldValues);
+        double targetP = oldValues.getDouble(b, TARGET_P, b.getTargetP());
+        double regulatingTargetQ = voltageRegulation.regulatingTargetQ();
+        boolean operatingAsCondenser = operatingAsCondenser(voltageRegulation.isRegulatingWithMode(RegulationMode.VOLTAGE),
+            voltageRegulation.localTargetV(), regulatingTargetQ);
         return new CgmesRecords.SynchronousMachineSsh(
             context.getNamingStrategy().getCgmesId(b),
-            controlEnabled,
-            -b.getTargetP(),
-            -b.getRegulatingTargetQ(),
-            ReferencePriority.get(b),
-            obtainOperatingMode(b, b.getMinP(), b.getMaxP(), b.getTargetP())
+            voltageRegulation.regulating(),
+            -targetP,
+            -regulatingTargetQ,
+            referencePriority(b, oldValues),
+            operatingMode(targetP, calculatedSynchronousMachineKind(b, oldValues), operatingAsCondenser)
         );
-    }
-
-    private static <I extends ReactiveLimitsHolder & Injection<I>> String obtainOperatingMode(I i, double minP, double maxP, double targetP) {
-        String calculatedKind = obtainCalculatedSynchronousMachineKind(minP, maxP, obtainCurve(i), i instanceof Battery || i instanceof Generator gen && gen.isCondenser());
-        return operatingMode(targetP, calculatedKind, isOperatingAsACondenser(i));
     }
 
     /**
@@ -815,56 +898,54 @@ public final class SteadyStateHypothesisExport {
         }
     }
 
-    private static boolean isOperatingAsACondenser(Injection<?> injection) {
-        switch (injection) {
-            case Generator generator -> {
-                return operatingAsCondenser(generator.isRegulatingWithMode(RegulationMode.VOLTAGE), generator.getLocalTargetV(), generator.getRegulatingTargetQ());
-            }
-            case Battery battery -> {
-                return operatingAsCondenser(battery.isRegulatingWithMode(RegulationMode.VOLTAGE), battery.getLocalTargetV(), battery.getRegulatingTargetQ());
-            }
-            default -> throw new IllegalStateException("Unexpected value: " + injection);
-        }
-    }
-
     private static boolean operatingAsCondenser(boolean regulatingVoltage, double localTargetV, double regulatingTargetQ) {
         return regulatingVoltage && !Double.isNaN(localTargetV)
             || !Double.isNaN(regulatingTargetQ) && regulatingTargetQ != 0;
     }
 
     private static void exportStaticVarCompensators(Network network, Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                                    CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                                    CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         for (StaticVarCompensator svc : network.getStaticVarCompensators()) {
-            exportStaticVarCompensator(svc, regulatingControlViews, sink, context);
+            exportStaticVarCompensator(svc, regulatingControlViews, sink, context, oldValues);
         }
     }
 
     private static void exportStaticVarCompensator(StaticVarCompensator svc, Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                                   CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
-        CgmesRecords.StaticVarCompensatorSsh s = collectStaticVarCompensator(svc, context);
+                                                   CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
+        CgmesRecords.StaticVarCompensatorSsh s = collectStaticVarCompensator(svc, context, oldValues);
         CgmesObject c = s.normalize(cimNamespace(context));
         sink.accept(c);
 
-        addRegulatingControlView(svc, getRegulatingControlId(svc, context), regulatingControlViews, context);
+        addRegulatingControlView(svc, svc, NO_PREFIX, getRegulatingControlId(svc, context), regulatingControlViews, context, oldValues);
     }
 
     /**
      * Collect the SSH data of the given static var compensator.
      */
-    private static CgmesRecords.StaticVarCompensatorSsh collectStaticVarCompensator(StaticVarCompensator svc, CgmesExportContext context) {
+    private static CgmesRecords.StaticVarCompensatorSsh collectStaticVarCompensator(StaticVarCompensator svc, CgmesExportContext context,
+                                                                                    SshOldValues oldValues) {
+        OldVoltageRegulation voltageRegulation = OldVoltageRegulation.of(svc, svc, NO_PREFIX, oldValues);
         return new CgmesRecords.StaticVarCompensatorSsh(
             context.getNamingStrategy().getCgmesId(svc),
-            svc.isRegulating(),
-            svc.getLocalTargetQ()
+            voltageRegulation.regulating(),
+            voltageRegulation.localTargetQ()
         );
     }
 
-    private static void addRegulatingControlView(PhaseTapChanger ptc, String controlId, Map<String, List<RegulatingControlView>> regulatingControlViews) {
+    /**
+     * Add the view of the control of a phase tap changer, if it has one.
+     * The events of the tap changer have the id of the transformer, and their attributes start with the given prefix.
+     */
+    private static void addRegulatingControlView(PhaseTapChanger ptc, Connectable<?> twt, String attributePrefix, String controlId,
+                                                 Map<String, List<RegulatingControlView>> regulatingControlViews, SshOldValues oldValues) {
         // Multiple tap changers can be stored at the same equipment
         // We use the tap changer id as part of the key for storing the tap changer control id
         if (hasTapChangerControlCapability(ptc)) {
-            RegulatingControlView rcv = phaseTapChangerControlView(controlId, ptc.getRegulationMode(), ptc.isRegulating(),
-                ptc.getTargetDeadband(), ptc.getRegulationValue());
+            RegulatingControlView rcv = phaseTapChangerControlView(controlId,
+                oldValues.getObject(twt, attributePrefix + PHASE_TAP_CHANGER_REGULATION_MODE, PhaseTapChanger.RegulationMode.class, ptc.getRegulationMode()),
+                oldValues.getBoolean(twt, attributePrefix + PHASE_TAP_CHANGER_REGULATING, ptc.isRegulating()),
+                oldValues.getDouble(twt, attributePrefix + PHASE_TAP_CHANGER_TARGET_DEADBAND, ptc.getTargetDeadband()),
+                oldValues.getDouble(twt, attributePrefix + PHASE_TAP_CHANGER_REGULATION_VALUE, ptc.getRegulationValue()));
             regulatingControlViews.computeIfAbsent(controlId, k -> new ArrayList<>()).add(rcv);
         }
     }
@@ -895,10 +976,17 @@ public final class SteadyStateHypothesisExport {
         return context.getNamingStrategy().getCgmesIdFromProperty(identifiable, PROPERTY_REGULATING_CONTROL);
     }
 
-    private static void addRegulatingControlView(VoltageRegulationHolder<?> regulationHolder, String regulatingControlId,
-                                                 Map<String, List<RegulatingControlView>> regulatingControlViews, CgmesExportContext context) {
-        VoltageRegulation voltageRegulation = regulationHolder.getVoltageRegulation();
-        if (voltageRegulation != null) {
+    /**
+     * Add the view of the regulating control of a voltage regulation holder, if it has a voltage regulation.
+     *
+     * @param identifiable the identifiable of the events of the holder: the holder itself, or the transformer of a ratio tap changer
+     * @param attributePrefix the prefix of the attributes of the events: {@link #NO_PREFIX}, or the prefix of a ratio tap changer
+     */
+    private static void addRegulatingControlView(VoltageRegulationHolder<?> regulationHolder, Identifiable<?> identifiable, String attributePrefix,
+                                                 String regulatingControlId, Map<String, List<RegulatingControlView>> regulatingControlViews,
+                                                 CgmesExportContext context, SshOldValues oldValues) {
+        if (regulationHolder.getVoltageRegulation() != null) {
+            OldVoltageRegulation voltageRegulation = OldVoltageRegulation.of(regulationHolder, identifiable, attributePrefix, oldValues);
             // Only discrete regulation holders can have a non-zero deadband
             boolean discrete = regulationHolder instanceof ShuntCompensator || regulationHolder instanceof RatioTapChanger;
             // RatioTapChanger VoltageRegulation is exported to a specialized class
@@ -909,9 +997,9 @@ public final class SteadyStateHypothesisExport {
             // VoltageRegulation Terminal can be left null to force the use of local target instead of the remote one,
             // thus targets should be determined with VoltageRegulationHolder.getRegulatingTargetQ/V
             // The returned targetQ use the sign convention of the regulation holder
-            VoltageRegulationValues values = new VoltageRegulationValues(voltageRegulation.isRegulating(), getRegulatingControlMode(voltageRegulation),
-                voltageRegulation.getTargetDeadband(), regulationHolder.getRegulatingTargetQ(), regulationHolder.getRegulatingTargetV(),
-                regulationHolder.getLocalTargetV());
+            VoltageRegulationValues values = new VoltageRegulationValues(voltageRegulation.regulating(), regulatingControlMode(voltageRegulation.mode()),
+                voltageRegulation.targetDeadband(), voltageRegulation.regulatingTargetQ(), voltageRegulation.regulatingTargetV(),
+                voltageRegulation.localTargetV());
             RegulatingControlView rcv = voltageRegulationView(regulatingControlId, regulatingControlType, discrete,
                 getSignToUseLoadSignConvention(regulationHolder), useLocalTargetV, values);
             regulatingControlViews.computeIfAbsent(regulatingControlId, k -> new ArrayList<>()).add(rcv);
@@ -946,6 +1034,60 @@ public final class SteadyStateHypothesisExport {
      */
     private record VoltageRegulationValues(boolean enabled, String mode, double targetDeadband,
                                            double regulatingTargetQ, double regulatingTargetV, double localTargetV) {
+    }
+
+    /**
+     * The values of the voltage regulation of a holder before the changes.
+     * Each value is the old value of its first event, or the live value if it did not change.
+     * The existence of the voltage regulation and its regulating terminal are not SSH changes, so they are live values.
+     * The methods give the results of the methods of {@link VoltageRegulationHolder} with these values.
+     */
+    private record OldVoltageRegulation(boolean withVoltageRegulation, boolean regulating, RegulationMode mode, boolean regulatingTerminal,
+                                        double targetValue, double targetDeadband, double localTargetV, double localTargetQ,
+                                        int signToUseLoadConvention) {
+
+        /**
+         * @param identifiable the identifiable of the events of the holder: the holder itself, or the transformer of a ratio tap changer
+         * @param attributePrefix the prefix of the attributes of the events: {@code NO_PREFIX}, or the prefix of a ratio tap changer
+         */
+        static OldVoltageRegulation of(VoltageRegulationHolder<?> holder, Identifiable<?> identifiable, String attributePrefix, SshOldValues oldValues) {
+            VoltageRegulation voltageRegulation = holder.getVoltageRegulation();
+            boolean withVoltageRegulation = voltageRegulation != null;
+            return new OldVoltageRegulation(
+                withVoltageRegulation,
+                withVoltageRegulation && oldValues.getBoolean(identifiable, attributePrefix + REGULATING, voltageRegulation.isRegulating()),
+                withVoltageRegulation
+                    ? oldValues.getObject(identifiable, attributePrefix + REGULATION_MODE, RegulationMode.class, voltageRegulation.getMode())
+                    : null,
+                withVoltageRegulation && voltageRegulation.isWithTerminal(),
+                withVoltageRegulation
+                    ? oldValues.getDouble(identifiable, attributePrefix + TARGET_VALUE, voltageRegulation.getTargetValue())
+                    : Double.NaN,
+                withVoltageRegulation
+                    ? oldValues.getDouble(identifiable, attributePrefix + TARGET_DEADBAND, voltageRegulation.getTargetDeadband())
+                    : Double.NaN,
+                oldValues.getDouble(identifiable, attributePrefix + LOCAL_TARGET_V, holder.getLocalTargetV()),
+                oldValues.getDouble(identifiable, attributePrefix + LOCAL_TARGET_Q, holder.getLocalTargetQ()),
+                getSignToUseLoadSignConvention(holder));
+        }
+
+        boolean isWithMode(RegulationMode regulationMode) {
+            return VoltageRegulationUtils.holderIsWithMode(withVoltageRegulation, mode, regulationMode);
+        }
+
+        boolean isRegulatingWithMode(RegulationMode regulationMode) {
+            return VoltageRegulationUtils.holderIsRegulatingWithMode(withVoltageRegulation, regulating, mode, regulationMode);
+        }
+
+        double regulatingTargetV() {
+            boolean voltageMode = isWithMode(RegulationMode.VOLTAGE) || isWithMode(RegulationMode.VOLTAGE_PER_REACTIVE_POWER);
+            return VoltageRegulationUtils.holderRegulatingTargetV(voltageMode, regulatingTerminal, targetValue, localTargetV);
+        }
+
+        double regulatingTargetQ() {
+            return VoltageRegulationUtils.holderRegulatingTargetQ(isWithMode(RegulationMode.REACTIVE_POWER), regulatingTerminal, targetValue,
+                localTargetQ, signToUseLoadConvention);
+        }
     }
 
     private static void exportRegulatingControls(Map<String, List<RegulatingControlView>> regulatingControlViews,
@@ -1009,9 +1151,9 @@ public final class SteadyStateHypothesisExport {
         }
     }
 
-    private static void exportSwitchSsh(Switch sw, CgmesObjectSink sink, CgmesExportContext context) {
+    private static void exportSwitchSsh(Switch sw, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) {
         try {
-            CgmesRecords.SwitchSsh s = collectSwitch(sw, context);
+            CgmesRecords.SwitchSsh s = collectSwitch(sw, context, oldValues);
             CgmesObject c = s.normalize(cimNamespace(context));
             sink.accept(c);
         } catch (XMLStreamException e) {
@@ -1022,18 +1164,31 @@ public final class SteadyStateHypothesisExport {
     /**
      * Collect the SSH data of the given switch.
      */
-    private static CgmesRecords.SwitchSsh collectSwitch(Switch sw, CgmesExportContext context) {
+    private static CgmesRecords.SwitchSsh collectSwitch(Switch sw, CgmesExportContext context, SshOldValues oldValues) {
         String switchType = sw.getProperty(PROPERTY_CGMES_ORIGINAL_CLASS);
         String className = switchType != null ? switchType : CgmesExportUtil.switchClassname(sw.getKind());
         return new CgmesRecords.SwitchSsh(
             className,
             context.getNamingStrategy().getCgmesId(sw),
-            sw.isOpen()
+            oldValues.getBoolean(sw, OPEN, sw.isOpen())
         );
     }
 
-    private static void exportTerminal(Terminal t, CgmesObjectSink sink, CgmesExportContext context) {
-        exportTerminal(CgmesExportUtil.getTerminalId(t, context), t.isConnected(), sink, context);
+    /**
+     * Export the connection of a terminal. A bus-breaker terminal records its connection in an event of its connectable.
+     * A node-breaker terminal records only beginConnect or beginDisconnect, with no side suffix. Its connection changes with the switches,
+     * so the export uses its live connection.
+     */
+    private static void exportTerminal(Terminal t, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) {
+        boolean connected = oldValues.getBoolean(t.getConnectable(), CONNECTED + attributeSuffix(t.getSide(), t.getTerminalNumber()), t.isConnected());
+        exportTerminal(CgmesExportUtil.getTerminalId(t, context), connected, sink, context);
+    }
+
+    /**
+     * The suffix of the attribute of an event of a terminal: the number of its side, or the number of the terminal, or nothing.
+     */
+    private static String attributeSuffix(ThreeSides side, TerminalNumber terminalNumber) {
+        return (side != null ? Integer.toString(side.getNum()) : "") + (terminalNumber != null ? Integer.toString(terminalNumber.getNum()) : "");
     }
 
     private static void exportTerminal(String terminalId, boolean connected, CgmesObjectSink sink, CgmesExportContext context) {
@@ -1046,28 +1201,28 @@ public final class SteadyStateHypothesisExport {
         }
     }
 
-    private static void exportLoads(Network network, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportLoads(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         for (Load load : network.getLoads()) {
-            exportLoad(load, sink, context);
+            exportLoad(load, sink, context, oldValues);
         }
     }
 
-    private static void exportLoad(Load load, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportLoad(Load load, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         if (context.isExportedEquipment(load)) {
             String className = obtainLoadClassName(load, context);
             switch (className) {
                 case CgmesNames.ASYNCHRONOUS_MACHINE -> {
-                    CgmesRecords.AsynchronousMachineSsh s = collectAsynchronousMachine(load, context);
+                    CgmesRecords.AsynchronousMachineSsh s = collectAsynchronousMachine(load, context, oldValues);
                     CgmesObject c = s.normalize(cimNamespace(context));
                     sink.accept(c);
                 }
                 case CgmesNames.ENERGY_SOURCE -> {
-                    CgmesRecords.EnergySourceSsh s = collectEnergySource(load, context);
+                    CgmesRecords.EnergySourceSsh s = collectEnergySource(load, context, oldValues);
                     CgmesObject c = s.normalize(cimNamespace(context));
                     sink.accept(c);
                 }
                 case CgmesNames.ENERGY_CONSUMER, CgmesNames.CONFORM_LOAD, CgmesNames.NONCONFORM_LOAD, CgmesNames.STATION_SUPPLY -> {
-                    CgmesRecords.EnergyConsumerSsh s = collectEnergyConsumer(load, className, context);
+                    CgmesRecords.EnergyConsumerSsh s = collectEnergyConsumer(load, className, context, oldValues);
                     CgmesObject c = s.normalize(cimNamespace(context));
                     sink.accept(c);
                 }
@@ -1079,36 +1234,37 @@ public final class SteadyStateHypothesisExport {
     /**
      * Collect the SSH data of the AsynchronousMachine of the given load.
      */
-    private static CgmesRecords.AsynchronousMachineSsh collectAsynchronousMachine(Load load, CgmesExportContext context) {
+    private static CgmesRecords.AsynchronousMachineSsh collectAsynchronousMachine(Load load, CgmesExportContext context, SshOldValues oldValues) {
+        double p0 = oldValues.getDouble(load, P0, load.getP0());
         return new CgmesRecords.AsynchronousMachineSsh(
             context.getNamingStrategy().getCgmesId(load),
-            load.getP0(),
-            load.getQ0(),
+            p0,
+            oldValues.getDouble(load, Q0, load.getQ0()),
             false,
-            obtainAsynchronousMachineKind(load.getP0())
+            obtainAsynchronousMachineKind(p0)
         );
     }
 
     /**
      * Collect the SSH data of the EnergySource of the given load.
      */
-    private static CgmesRecords.EnergySourceSsh collectEnergySource(Load load, CgmesExportContext context) {
+    private static CgmesRecords.EnergySourceSsh collectEnergySource(Load load, CgmesExportContext context, SshOldValues oldValues) {
         return new CgmesRecords.EnergySourceSsh(
             context.getNamingStrategy().getCgmesId(load),
-            load.getP0(),
-            load.getQ0()
+            oldValues.getDouble(load, P0, load.getP0()),
+            oldValues.getDouble(load, Q0, load.getQ0())
         );
     }
 
     /**
      * Collect the SSH data of the EnergyConsumer of the given load.
      */
-    private static CgmesRecords.EnergyConsumerSsh collectEnergyConsumer(Load load, String className, CgmesExportContext context) {
+    private static CgmesRecords.EnergyConsumerSsh collectEnergyConsumer(Load load, String className, CgmesExportContext context, SshOldValues oldValues) {
         return new CgmesRecords.EnergyConsumerSsh(
             className,
             context.getNamingStrategy().getCgmesId(load),
-            load.getP0(),
-            load.getQ0()
+            oldValues.getDouble(load, P0, load.getP0()),
+            oldValues.getDouble(load, Q0, load.getQ0())
         );
     }
 
@@ -1126,30 +1282,38 @@ public final class SteadyStateHypothesisExport {
         }
     }
 
-    private static void exportConverters(Network network, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportConverters(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         for (HvdcConverterStation<?> converterStation : network.getHvdcConverterStations()) {
-            exportConverterStation(converterStation, sink, context);
+            exportConverterStation(converterStation, sink, context, oldValues);
         }
         for (LineCommutatedConverter lccConverter : network.getLineCommutatedConverters()) {
-            exportAcDcConverter(lccConverter, sink, context);
+            exportAcDcConverter(lccConverter, sink, context, oldValues);
         }
         for (VoltageSourceConverter vscConverter : network.getVoltageSourceConverters()) {
-            exportAcDcConverter(vscConverter, sink, context);
+            exportAcDcConverter(vscConverter, sink, context, oldValues);
         }
     }
 
-    private static void exportConverterStation(HvdcConverterStation<?> converterStation, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportConverterStation(HvdcConverterStation<?> converterStation, CgmesObjectSink sink, CgmesExportContext context,
+                                               SshOldValues oldValues) throws XMLStreamException {
         String converterId = context.getNamingStrategy().getCgmesId(converterStation);
         HvdcLine hvdcLine = converterStation.getHvdcLine();
-        boolean rectifier = CgmesExportUtil.isRectifierSide(hvdcLine.getConvertersMode(), hvdcLine.getConverterStation1().equals(converterStation));
-        float otherConverterStationLossFactor = converterStation.getOtherConverterStation().map(HvdcConverterStation::getLossFactor).orElse(0.0f);
-        HvdcConverterValues values = hvdcConverterValues(rectifier, hvdcLine.getActivePowerSetpoint(), converterStation.getLossFactor(),
-            otherConverterStationLossFactor, hvdcLine.getNominalV(), hvdcLine.getR());
+        boolean rectifier = CgmesExportUtil.isRectifierSide(
+            oldValues.getObject(hvdcLine, CONVERTERS_MODE, HvdcLine.ConvertersMode.class, hvdcLine.getConvertersMode()),
+            hvdcLine.getConverterStation1().equals(converterStation));
+        float otherConverterStationLossFactor = converterStation.getOtherConverterStation()
+            .map(other -> oldValues.getFloat(other, LOSS_FACTOR, other.getLossFactor())).orElse(0.0f);
+        HvdcConverterValues values = hvdcConverterValues(rectifier,
+            oldValues.getDouble(hvdcLine, ACTIVE_POWER_SETPOINT, hvdcLine.getActivePowerSetpoint()),
+            oldValues.getFloat(converterStation, LOSS_FACTOR, converterStation.getLossFactor()),
+            otherConverterStationLossFactor,
+            oldValues.getDouble(hvdcLine, NOMINAL_V, hvdcLine.getNominalV()),
+            oldValues.getDouble(hvdcLine, R, hvdcLine.getR()));
 
         if (converterStation instanceof LccConverterStation lccConverterStation) {
-            exportLccConverterStation(lccConverterStation, converterId, rectifier, values, sink, context);
+            exportLccConverterStation(lccConverterStation, converterId, rectifier, values, sink, context, oldValues);
         } else if (converterStation instanceof VscConverterStation vscConverterStation) {
-            exportVscConverterStation(vscConverterStation, converterId, rectifier, values, sink, context);
+            exportVscConverterStation(vscConverterStation, converterId, rectifier, values, sink, context, oldValues);
         }
     }
 
@@ -1176,8 +1340,8 @@ public final class SteadyStateHypothesisExport {
     }
 
     private static void exportLccConverterStation(LccConverterStation lccConverterStation, String converterId, boolean rectifier, HvdcConverterValues values,
-                                                  CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
-        double q = Math.abs(getQfromPowerFactor(values.p(), lccConverterStation.getPowerFactor()));
+                                                  CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
+        double q = Math.abs(getQfromPowerFactor(values.p(), oldValues.getFloat(lccConverterStation, POWER_FACTOR, lccConverterStation.getPowerFactor())));
         String operatingMode = rectifier ? "rectifier" : "inverter";
         String pPccControl = rectifier ? "activePower" : "dcVoltage";
         CgmesRecords.CsConverterSsh s = new CgmesRecords.CsConverterSsh(converterId, values.targetPpcc(), values.targetUdc(), values.p(), q,
@@ -1187,16 +1351,17 @@ public final class SteadyStateHypothesisExport {
     }
 
     private static void exportVscConverterStation(VscConverterStation vscConverterStation, String converterId, boolean rectifier, HvdcConverterValues values,
-                                                  CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+                                                  CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         double targetPpcc = values.targetPpcc();
         double targetUdc = values.targetUdc();
         // The active power of a VSC converter is the one of its regulating terminal
         double p = vscConverterStation.getRegulatingTerminal().getP();
-        double q = -vscConverterStation.getLocalTargetQ();
+        OldVoltageRegulation voltageRegulation = OldVoltageRegulation.of(vscConverterStation, vscConverterStation, NO_PREFIX, oldValues);
+        double q = -voltageRegulation.localTargetQ();
         // The export negates the target reactive power, as the import does
-        VsConverterControlValues control = vsConverterControlValues(vscConverterStation.isWithMode(RegulationMode.REACTIVE_POWER),
-            vscConverterStation.isWithMode(RegulationMode.VOLTAGE), vscConverterStation.isRegulatingWithMode(RegulationMode.VOLTAGE),
-            -vscConverterStation.getRegulatingTargetQ(), vscConverterStation.getRegulatingTargetV());
+        VsConverterControlValues control = vsConverterControlValues(voltageRegulation.isWithMode(RegulationMode.REACTIVE_POWER),
+            voltageRegulation.isWithMode(RegulationMode.VOLTAGE), voltageRegulation.isRegulatingWithMode(RegulationMode.VOLTAGE),
+            -voltageRegulation.regulatingTargetQ(), voltageRegulation.regulatingTargetV());
         String pPccControl = rectifier ? "pPcc" : "udc";
         CgmesRecords.VsConverterSsh s = new CgmesRecords.VsConverterSsh(converterId, targetPpcc, targetUdc, p, q, 0.0, 0.0, 0.0,
             control.targetQpcc(), control.targetUpcc(), pPccControl, control.qPccControl());
@@ -1222,29 +1387,32 @@ public final class SteadyStateHypothesisExport {
     private record VsConverterControlValues(double targetQpcc, double targetUpcc, String qPccControl) {
     }
 
-    private static void exportDCTerminals(Network network, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportDCTerminals(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         for (HvdcLine line : network.getHvdcLines()) {
             exportHvdcLineDCTerminals(line, sink, context);
         }
         for (DcConnectable<?> dcConnectable : network.getDcConnectables()) {
-            exportDCTerminals(dcConnectable, sink, context);
+            exportDCTerminals(dcConnectable, sink, context, oldValues);
         }
         for (DcSwitch dcSwitch : network.getDcSwitches()) {
-            exportDCTerminals(dcSwitch, sink, context);
+            exportDCTerminals(dcSwitch, sink, context, oldValues);
         }
     }
 
-    private static void exportDCTerminals(DcConnectable<?> dcConnectable, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportDCTerminals(DcConnectable<?> dcConnectable, CgmesObjectSink sink, CgmesExportContext context,
+                                          SshOldValues oldValues) throws XMLStreamException {
         for (DcTerminal dcTerminal : dcConnectable.getDcTerminals()) {
             String dcTerminalId = CgmesExportUtil.getDcTerminalId(dcTerminal, context);
             String className = dcConnectable instanceof AcDcConverter<?> ? CgmesNames.ACDC_CONVERTER_DC_TERMINAL : CgmesNames.DC_TERMINAL;
-            boolean connected = dcTerminal.isConnected();
+            ThreeSides side = dcTerminal.getSide() != null ? dcTerminal.getSide().toThreeSides() : null;
+            boolean connected = oldValues.getBoolean(dcConnectable, CONNECTED_DC + attributeSuffix(side, dcTerminal.getTerminalNumber()),
+                dcTerminal.isConnected());
             exportDCTerminal(dcTerminalId, className, connected, sink, context);
         }
     }
 
-    private static void exportDCTerminals(DcSwitch dcSwitch, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
-        boolean connected = !dcSwitch.isOpen();
+    private static void exportDCTerminals(DcSwitch dcSwitch, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
+        boolean connected = !oldValues.getBoolean(dcSwitch, OPEN, dcSwitch.isOpen());
         String dcTerminal1Id = context.getNamingStrategy().getCgmesIdFromAlias(dcSwitch, ALIAS_DC_TERMINAL1);
         exportDCTerminal(dcTerminal1Id, CgmesNames.DC_TERMINAL, connected, sink, context);
         String dcTerminal2Id = context.getNamingStrategy().getCgmesIdFromAlias(dcSwitch, ALIAS_DC_TERMINAL2);
@@ -1286,19 +1454,20 @@ public final class SteadyStateHypothesisExport {
         return p * Math.sqrt((1 - powerFactor * powerFactor) / (powerFactor * powerFactor));
     }
 
-    private static void exportGeneratingUnitsParticitationFactors(Network network, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportGeneratingUnitsParticitationFactors(Network network, CgmesObjectSink sink, CgmesExportContext context,
+                                                                  SshOldValues oldValues) throws XMLStreamException {
         // Multiple generators may share the same generation unit,
         // we will choose the participation factor from the last generator that references the generating unit
         // We only consider generators and batteries that have participation factors
         Map<String, CgmesRecords.GeneratingUnitSsh> generatingUnits = new HashMap<>();
         for (Generator g : network.getGenerators()) {
-            CgmesRecords.GeneratingUnitSsh gu = collectGeneratingUnit(g, context);
+            CgmesRecords.GeneratingUnitSsh gu = collectGeneratingUnit(g, context, oldValues);
             if (gu != null) {
                 generatingUnits.put(gu.rdfId(), gu);
             }
         }
         for (Battery b : network.getBatteries()) {
-            CgmesRecords.GeneratingUnitSsh gu = collectGeneratingUnit(b, context);
+            CgmesRecords.GeneratingUnitSsh gu = collectGeneratingUnit(b, context, oldValues);
             if (gu != null) {
                 generatingUnits.put(gu.rdfId(), gu);
             }
@@ -1309,8 +1478,9 @@ public final class SteadyStateHypothesisExport {
         }
     }
 
-    private static <I extends ReactiveLimitsHolder & Injection<I>> void exportGeneratingUnit(I i, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
-        CgmesRecords.GeneratingUnitSsh s = collectGeneratingUnit(i, context);
+    private static <I extends ReactiveLimitsHolder & Injection<I>> void exportGeneratingUnit(I i, CgmesObjectSink sink, CgmesExportContext context,
+                                                                                             SshOldValues oldValues) throws XMLStreamException {
+        CgmesRecords.GeneratingUnitSsh s = collectGeneratingUnit(i, context, oldValues);
         if (s != null) {
             CgmesObject c = s.normalize(cimNamespace(context));
             sink.accept(c);
@@ -1319,11 +1489,14 @@ public final class SteadyStateHypothesisExport {
 
     /**
      * Collect the SSH data of the GeneratingUnit of the given generator or battery, or null if it has no participation factor.
+     * Each input of the data takes its old value from the given old values, or its live value if it did not change.
+     * With {@link SshOldValues#NONE}, the data is the data of the network as it is now.
      */
-    private static <I extends ReactiveLimitsHolder & Injection<I>> CgmesRecords.GeneratingUnitSsh collectGeneratingUnit(I i, CgmesExportContext context) {
-        String kind = obtainSynchronousMachineKind(i);
+    static <I extends ReactiveLimitsHolder & Injection<I>> CgmesRecords.GeneratingUnitSsh collectGeneratingUnit(I i, CgmesExportContext context,
+                                                                                                             SshOldValues oldValues) {
+        String kind = synchronousMachineKind(i, calculatedSynchronousMachineKind(i, oldValues));
         // The export does not read the participation factor of a condenser, because the SSH does not contain its GeneratingUnit
-        Double participationFactor = OPERATING_MODE_CONDENSER.equals(kind) ? null : participationFactor(i);
+        Double participationFactor = OPERATING_MODE_CONDENSER.equals(kind) ? null : participationFactor(i, oldValues);
         if (participationFactor == null) {
             return null;
         }
@@ -1337,16 +1510,30 @@ public final class SteadyStateHypothesisExport {
     /**
      * The participation factor of a generator or a battery: the one of its ActivePowerControl extension,
      * else the one of its normal participation factor property, else null.
+     * If the changes created the ActivePowerControl extension, the participation factor before the changes is the one of the property.
+     * Without the property, the GeneratingUnit did not exist before the changes, so the old value is unknown.
      */
-    private static <I extends ReactiveLimitsHolder & Injection<I>> Double participationFactor(I i) {
+    private static <I extends ReactiveLimitsHolder & Injection<I>> Double participationFactor(I i, SshOldValues oldValues) {
         ActivePowerControl<I> activePowerControl = i.getExtension(ActivePowerControl.class);
-        if (activePowerControl != null) {
-            return activePowerControl.getParticipationFactor();
+        if (activePowerControl != null && !oldValues.isExtensionCreated(i, ActivePowerControl.NAME)) {
+            return oldValues.getExtensionDouble(i, ActivePowerControl.NAME, PARTICIPATION_FACTOR, activePowerControl.getParticipationFactor());
         }
         if (i.hasProperty(PROPERTY_NORMAL_PF)) {
             return Double.parseDouble(i.getProperty(PROPERTY_NORMAL_PF));
         }
+        if (activePowerControl != null) {
+            throw new SshOldValues.UnknownOldValueException("The changes created the ActivePowerControl of " + i.getId()
+                + ", so its GeneratingUnit did not exist before the changes");
+        }
         return null;
+    }
+
+    private static double minP(Injection<?> injection) {
+        return injection instanceof Battery battery ? battery.getMinP() : ((Generator) injection).getMinP();
+    }
+
+    private static double maxP(Injection<?> injection) {
+        return injection instanceof Battery battery ? battery.getMaxP() : ((Generator) injection).getMaxP();
     }
 
     private static String generatingUnitClassname(Injection<?> i) {
@@ -1372,27 +1559,28 @@ public final class SteadyStateHypothesisExport {
         throw new PowsyblException("Unexpected class for " + i.getId() + " using generating units: " + i.getClass());
     }
 
-    private static void exportControlAreas(Network network, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportControlAreas(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         for (Area area : network.getAreas()) {
-            exportControlArea(area, sink, context);
+            exportControlArea(area, sink, context, oldValues);
         }
     }
 
-    private static void exportControlArea(Area controlArea, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportControlArea(Area controlArea, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         if (!CgmesNames.CONTROL_AREA_TYPE_KIND_INTERCHANGE.equals(controlArea.getAreaType())) {
             return;
         }
-        CgmesRecords.ControlAreaSsh s = collectControlArea(controlArea, context);
+        CgmesRecords.ControlAreaSsh s = collectControlArea(controlArea, context, oldValues);
         CgmesObject c = s.normalize(cimNamespace(context));
         sink.accept(c);
     }
 
     /**
      * Collect the SSH data of the ControlArea of the given area.
+     * The events of the interchange target give NaN for an area without interchange target.
      */
-    private static CgmesRecords.ControlAreaSsh collectControlArea(Area controlArea, CgmesExportContext context) {
+    private static CgmesRecords.ControlAreaSsh collectControlArea(Area controlArea, CgmesExportContext context, SshOldValues oldValues) {
         String areaId = context.getNamingStrategy().getCgmesId(controlArea.getId());
-        double netInterchange = controlArea.getInterchangeTarget().orElse(Double.NaN);
+        double netInterchange = oldValues.getDouble(controlArea, INTERCHANGE_TARGET, controlArea.getInterchangeTarget().orElse(Double.NaN));
         Double pTolerance = null;
         if (controlArea.hasProperty("pTolerance")) {
             pTolerance = Double.parseDouble(controlArea.getProperty("pTolerance"));
@@ -1400,14 +1588,18 @@ public final class SteadyStateHypothesisExport {
         return new CgmesRecords.ControlAreaSsh(areaId, netInterchange, pTolerance);
     }
 
-    private static void exportAcDcConverter(AcDcConverter<?> converter, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportAcDcConverter(AcDcConverter<?> converter, CgmesObjectSink sink, CgmesExportContext context,
+                                            SshOldValues oldValues) throws XMLStreamException {
         String converterId = context.getNamingStrategy().getCgmesId(converter);
-        AcDcConverter.ControlMode controlMode = converter.getControlMode();
-        AcDcConverterValues values = acDcConverterValues(controlMode, converter.getTargetP(), converter.getTargetVdc(), converter.getPccTerminal().getP());
+        AcDcConverter.ControlMode controlMode = oldValues.getObject(converter, CONTROL_MODE, AcDcConverter.ControlMode.class, converter.getControlMode());
+        AcDcConverterValues values = acDcConverterValues(controlMode,
+            oldValues.getDouble(converter, TARGET_P, converter.getTargetP()),
+            oldValues.getDouble(converter, TARGET_VDC, converter.getTargetVdc()),
+            converter.getPccTerminal().getP());
         if (converter instanceof LineCommutatedConverter lcc) {
             exportLineCommutatedConverter(lcc, converterId, controlMode, values, sink, context);
         } else if (converter instanceof VoltageSourceConverter vsc) {
-            exportVoltageSourceConverter(vsc, converterId, controlMode, values, sink, context);
+            exportVoltageSourceConverter(vsc, converterId, controlMode, values, sink, context, oldValues);
         }
     }
 
@@ -1439,17 +1631,19 @@ public final class SteadyStateHypothesisExport {
     }
 
     private static void exportVoltageSourceConverter(VoltageSourceConverter vsc, String converterId, AcDcConverter.ControlMode controlMode,
-                                                     AcDcConverterValues values, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
-        VsConverterControlValues control = vsConverterControlValues(vsc.isWithMode(RegulationMode.REACTIVE_POWER),
-            vsc.isWithMode(RegulationMode.VOLTAGE), vsc.isWithMode(RegulationMode.VOLTAGE),
-            vsc.getRegulatingTargetQ(), vsc.getRegulatingTargetV());
+                                                     AcDcConverterValues values, CgmesObjectSink sink, CgmesExportContext context,
+                                                     SshOldValues oldValues) throws XMLStreamException {
+        OldVoltageRegulation voltageRegulation = OldVoltageRegulation.of(vsc, vsc, NO_PREFIX, oldValues);
+        VsConverterControlValues control = vsConverterControlValues(voltageRegulation.isWithMode(RegulationMode.REACTIVE_POWER),
+            voltageRegulation.isWithMode(RegulationMode.VOLTAGE), voltageRegulation.isWithMode(RegulationMode.VOLTAGE),
+            voltageRegulation.regulatingTargetQ(), voltageRegulation.regulatingTargetV());
         String pPccControl = controlMode == AcDcConverter.ControlMode.P_PCC ? "pPcc" : "udc";
         CgmesRecords.VsConverterSsh s = new CgmesRecords.VsConverterSsh(
             converterId,
             values.targetPpcc(),
             values.targetUdc(),
             values.p(),
-            vsc.getLocalTargetQ(),
+            voltageRegulation.localTargetQ(),
             0.0,
             0.0,
             0.0,
