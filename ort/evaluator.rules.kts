@@ -415,7 +415,7 @@ fun RuleSet.missingReadmeFileRule() = projectSourceRule("MISSING_README_FILE") {
 
 fun RuleSet.missingLicenseFileRule() = projectSourceRule("MISSING_LICENSE_FILE") {
     require {
-        -projectSourceHasFile("LICENSE")
+        -projectSourceHasFile("LICENSE", "LICENSE.txt", "LICENSE.md")
     }
 
     error(
@@ -426,10 +426,10 @@ fun RuleSet.missingLicenseFileRule() = projectSourceRule("MISSING_LICENSE_FILE")
 
 fun RuleSet.wrongLicenseInLicenseFileRule() = projectSourceRule("WRONG_LICENSE_IN_LICENSE_FILE") {
     require {
-        +projectSourceHasFile("LICENSE")
+        +projectSourceHasFile("LICENSE", "LICENSE.txt", "LICENSE.md")
     }
 
-    val detectedRootLicenses = projectSourceGetDetectedLicensesByFilePath("LICENSE").values.flatten().toSet()
+    val detectedRootLicenses = projectSourceGetDetectedLicensesByFilePath("LICENSE", "LICENSE.txt", "LICENSE.md").values.flatten().toSet()
     val wrongLicenses = detectedRootLicenses - allowedRootLicenses
 
     if (wrongLicenses.isNotEmpty()) {

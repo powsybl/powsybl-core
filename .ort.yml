@@ -20,9 +20,9 @@ excludes:
     - pattern: ".github/**"
       reason: "BUILD_TOOL_OF"
       comment: "CI configuration, not distributed."
-    - pattern: "release_benchmarks_reports/**"
-      reason: "DATA_FILE_OF"
-      comment: "Generated benchmark reports, not distributed."
+    - pattern: "**/*.md"
+      reason: "BUILD_TOOL_OF"
+      comment: "Markdown documentation, not part of the distributed artifacts."
 
 # Pick the acceptable license of dual-licensed dependencies, e.g.:
 # license_choices:
