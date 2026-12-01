@@ -149,13 +149,15 @@ public final class SteadyStateHypothesisExport {
         SshExportedIdentifiables.UnsupportedChangeBehavior behavior = context.getSshDifferenceUnsupportedChangeBehavior();
         Set<Identifiable<?>> identifiables = SshExportedIdentifiables.fromEvents(network, events, behavior);
         SshOldValues oldValues = SshOldValues.of(network, events);
-        DifferenceObjects objects = differenceObjects(network, identifiables, context, oldValues);
+        // One index of the regulating control holders for all the exports of the difference
+        RegulatingControlHolders holders = new RegulatingControlHolders(network, context);
+        DifferenceObjects objects = differenceObjects(identifiables, holders, context, oldValues);
         if (objects == null) {
             // Check each identifiable alone to find the unsupported ones
             List<Identifiable<?>> supported = identifiables.stream()
-                .filter(identifiable -> isSupportedInDifference(network, identifiable, context, oldValues, behavior))
+                .filter(identifiable -> isSupportedInDifference(identifiable, holders, context, oldValues, behavior))
                 .toList();
-            objects = differenceObjects(network, supported, context, oldValues);
+            objects = differenceObjects(supported, holders, context, oldValues);
             if (objects == null) {
                 throw new PowsyblException("The objects of the SSH difference before and after the changes are not the same objects");
             }
@@ -180,15 +182,15 @@ public final class SteadyStateHypothesisExport {
      * Get the CGMES objects of the given identifiables before and after the changes,
      * or null if an old value is unknown, or if the objects before and after the changes are not the same objects.
      */
-    private static DifferenceObjects differenceObjects(Network network, Collection<? extends Identifiable<?>> identifiables,
+    private static DifferenceObjects differenceObjects(Collection<? extends Identifiable<?>> identifiables, RegulatingControlHolders holders,
                                                        CgmesExportContext context, SshOldValues oldValues) {
         Map<String, CgmesObject> reverse;
         try {
-            reverse = objectsBySubject(network, identifiables, context, oldValues);
+            reverse = objectsBySubject(identifiables, holders, context, oldValues);
         } catch (SshOldValues.UnknownOldValueException e) {
             return null;
         }
-        Map<String, CgmesObject> forward = objectsBySubject(network, identifiables, context, SshOldValues.NONE);
+        Map<String, CgmesObject> forward = objectsBySubject(identifiables, holders, context, SshOldValues.NONE);
         return objectsDifferReason(reverse, forward) == null ? new DifferenceObjects(reverse, forward) : null;
     }
 
@@ -209,13 +211,13 @@ public final class SteadyStateHypothesisExport {
     /**
      * True if the difference can contain the given identifiable. Else, fail or log a warning, as the given behavior tells.
      */
-    private static boolean isSupportedInDifference(Network network, Identifiable<?> identifiable, CgmesExportContext context,
+    private static boolean isSupportedInDifference(Identifiable<?> identifiable, RegulatingControlHolders holders, CgmesExportContext context,
                                                    SshOldValues oldValues, SshExportedIdentifiables.UnsupportedChangeBehavior behavior) {
         List<Identifiable<?>> identifiables = List.of(identifiable);
         String reason;
         try {
-            reason = objectsDifferReason(objectsBySubject(network, identifiables, context, oldValues),
-                objectsBySubject(network, identifiables, context, SshOldValues.NONE));
+            reason = objectsDifferReason(objectsBySubject(identifiables, holders, context, oldValues),
+                objectsBySubject(identifiables, holders, context, SshOldValues.NONE));
         } catch (SshOldValues.UnknownOldValueException e) {
             reason = e.getMessage();
         }
@@ -233,11 +235,11 @@ public final class SteadyStateHypothesisExport {
     /**
      * The CGMES objects of the SSH data of the given identifiables, by subject, in the order of the export.
      */
-    private static Map<String, CgmesObject> objectsBySubject(Network network, Collection<? extends Identifiable<?>> identifiables,
+    private static Map<String, CgmesObject> objectsBySubject(Collection<? extends Identifiable<?>> identifiables, RegulatingControlHolders holders,
                                                              CgmesExportContext context, SshOldValues oldValues) {
         DeferredCgmesObjectSink sink = new DeferredCgmesObjectSink();
         try {
-            exportIdentifiables(network, identifiables, sink, context, oldValues);
+            exportIdentifiables(identifiables, holders, sink, context, oldValues);
         } catch (XMLStreamException e) {
             throw new UncheckedXmlStreamException(e);
         }
@@ -268,7 +270,7 @@ public final class SteadyStateHypothesisExport {
             if (context.isPartialSshExport()) {
                 // A partial export collects the CGMES objects to send each one only once
                 DeferredCgmesObjectSink deferredSink = new DeferredCgmesObjectSink();
-                exportIdentifiables(network, context.getSshExportedIdentifiables(), deferredSink, context, oldValues);
+                exportIdentifiables(context.getSshExportedIdentifiables(), new RegulatingControlHolders(network, context), deferredSink, context, oldValues);
                 deferredSink.sendAll(sink);
             } else {
                 exportAll(network, sink, context, oldValues);
@@ -303,9 +305,9 @@ public final class SteadyStateHypothesisExport {
      * Each identifiable exports all its SSH objects: the equipment itself, its terminals, its generating unit,
      * its tap changers and its regulating control.
      * The identifiables without SSH data are ignored.
-     * The regulating control only combines the views of the identifiables of the subset.
+     * The regulating control combines the views of all its holders, given by the given index.
      */
-    private static void exportIdentifiables(Network network, Collection<? extends Identifiable<?>> identifiables,
+    private static void exportIdentifiables(Collection<? extends Identifiable<?>> identifiables, RegulatingControlHolders holders,
                                             CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) throws XMLStreamException {
         final Map<String, List<RegulatingControlView>> regulatingControlViews = new LinkedHashMap<>();
         for (Identifiable<?> identifiable : identifiables) {
@@ -314,8 +316,7 @@ public final class SteadyStateHypothesisExport {
         if (!regulatingControlViews.isEmpty()) {
             // A regulating control is shared by all its holders, not only by the identifiables of the subset:
             // it is written with the views of all its holders, and only if it can express all of them
-            Map<String, List<RegulatingControlView>> allHoldersViews = regulatingControlViewsOfAllHolders(network, regulatingControlViews.keySet(),
-                context, oldValues);
+            Map<String, List<RegulatingControlView>> allHoldersViews = holders.views(regulatingControlViews.keySet(), oldValues);
             for (String regulatingControlId : regulatingControlViews.keySet()) {
                 List<RegulatingControlView> views = allHoldersViews.get(regulatingControlId);
                 checkRegulatingControlViews(regulatingControlId, views);
@@ -325,46 +326,94 @@ public final class SteadyStateHypothesisExport {
     }
 
     /**
-     * The views of the given regulating controls, given by all their holders,
-     * in the same order as the full export, so that the combined views are the same.
-     * IIDM has no index from a regulating control to its holders, so all the possible holders are visited,
-     * but a view is built only if the holder has one of the given regulating controls.
-     * The SSH objects of the holders are not built.
+     * The holders of the regulating controls of a network, by regulating control id, in the same order as the full export,
+     * so that the combined views are the same.
+     * IIDM has no index from a regulating control to its holders: the index visits all the possible holders once, at its first use.
+     * The ids of the regulating controls do not depend on the old values, so one index serves the export before and after the changes.
      */
-    private static Map<String, List<RegulatingControlView>> regulatingControlViewsOfAllHolders(Network network, Set<String> regulatingControlIds,
-                                                                                            CgmesExportContext context, SshOldValues oldValues) {
-        final Map<String, List<RegulatingControlView>> regulatingControlViews = new HashMap<>();
-        for (TwoWindingsTransformer twt : network.getTwoWindingsTransformers()) {
-            addTapChangerViews(twt, regulatingControlIds, regulatingControlViews, context, oldValues);
-        }
-        for (ThreeWindingsTransformer twt : network.getThreeWindingsTransformers()) {
-            addTapChangerViews(twt, regulatingControlIds, regulatingControlViews, context, oldValues);
-        }
-        for (Generator g : network.getGenerators()) {
-            if (hasRegulatingControl(g)) {
-                addRegulatingControlView(g, regulatingControlIds, regulatingControlViews, context, oldValues);
-            }
-        }
-        for (ShuntCompensator shuntCompensator : network.getShuntCompensators()) {
-            if (!isEquivalentShunt(shuntCompensator)) {
-                addRegulatingControlView(shuntCompensator, regulatingControlIds, regulatingControlViews, context, oldValues);
-            }
-        }
-        for (StaticVarCompensator svc : network.getStaticVarCompensators()) {
-            addRegulatingControlView(svc, regulatingControlIds, regulatingControlViews, context, oldValues);
-        }
-        return regulatingControlViews;
-    }
+    private static final class RegulatingControlHolders {
 
-    /**
-     * Add the view of the regulating control of the holder, only if it is one of the given regulating controls.
-     */
-    private static <H extends Identifiable<H> & VoltageRegulationHolder<H>> void addRegulatingControlView(H holder, Set<String> regulatingControlIds,
-                                                                                                         Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                                                                                         CgmesExportContext context, SshOldValues oldValues) {
-        String regulatingControlId = getRegulatingControlId(holder, context);
-        if (regulatingControlIds.contains(regulatingControlId)) {
-            addRegulatingControlView(holder, holder, NO_PREFIX, regulatingControlId, regulatingControlViews, context, oldValues);
+        /**
+         * Add the view of one holder to the views, with the given old values.
+         */
+        private interface ViewAdder {
+            void addView(Map<String, List<RegulatingControlView>> regulatingControlViews, SshOldValues oldValues);
+        }
+
+        private final Network network;
+        private final CgmesExportContext context;
+        private Map<String, List<ViewAdder>> viewAddersById;
+
+        RegulatingControlHolders(Network network, CgmesExportContext context) {
+            this.network = network;
+            this.context = context;
+        }
+
+        /**
+         * The views of the given regulating controls, given by all their holders. The SSH objects of the holders are not built.
+         */
+        Map<String, List<RegulatingControlView>> views(Set<String> regulatingControlIds, SshOldValues oldValues) {
+            if (viewAddersById == null) {
+                viewAddersById = viewAddersById();
+            }
+            Map<String, List<RegulatingControlView>> regulatingControlViews = new HashMap<>();
+            for (String regulatingControlId : regulatingControlIds) {
+                for (ViewAdder viewAdder : viewAddersById.getOrDefault(regulatingControlId, List.of())) {
+                    viewAdder.addView(regulatingControlViews, oldValues);
+                }
+            }
+            return regulatingControlViews;
+        }
+
+        private Map<String, List<ViewAdder>> viewAddersById() {
+            Map<String, List<ViewAdder>> adders = new HashMap<>();
+            for (TwoWindingsTransformer twt : network.getTwoWindingsTransformers()) {
+                if (twt.hasPhaseTapChanger()) {
+                    addTapChangerHolder(adders, twt, PHASE_TAP_CHANGER, 1);
+                }
+                if (twt.hasRatioTapChanger()) {
+                    addTapChangerHolder(adders, twt, RATIO_TAP_CHANGER, 1);
+                }
+            }
+            for (ThreeWindingsTransformer twt : network.getThreeWindingsTransformers()) {
+                for (ThreeWindingsTransformer.Leg leg : Arrays.asList(twt.getLeg1(), twt.getLeg2(), twt.getLeg3())) {
+                    int endNumber = leg.getSide().getNum();
+                    if (leg.hasPhaseTapChanger()) {
+                        addTapChangerHolder(adders, twt, PHASE_TAP_CHANGER, endNumber);
+                    }
+                    if (leg.hasRatioTapChanger()) {
+                        addTapChangerHolder(adders, twt, RATIO_TAP_CHANGER, endNumber);
+                    }
+                }
+            }
+            for (Generator g : network.getGenerators()) {
+                if (hasRegulatingControl(g)) {
+                    addVoltageRegulationHolder(adders, g);
+                }
+            }
+            for (ShuntCompensator shuntCompensator : network.getShuntCompensators()) {
+                if (!isEquivalentShunt(shuntCompensator)) {
+                    addVoltageRegulationHolder(adders, shuntCompensator);
+                }
+            }
+            for (StaticVarCompensator svc : network.getStaticVarCompensators()) {
+                addVoltageRegulationHolder(adders, svc);
+            }
+            return adders;
+        }
+
+        private <C extends Connectable<C>> void addTapChangerHolder(Map<String, List<ViewAdder>> adders, C twt, Part part, int endNumber) {
+            String cgmesTapChangerId = twt.getAliasFromType(tapChangerAliasType(twt, part, endNumber)).orElse(null);
+            String tapChangerControlId = getTapChangerControlId(twt, part, endNumber, cgmesTapChangerId, context);
+            adders.computeIfAbsent(tapChangerControlId, k -> new ArrayList<>()).add((regulatingControlViews, oldValues) ->
+                addTapChangerView(getTapChanger(twt, part, endNumber), twt, tapChangerAttributePrefix(twt, part, endNumber),
+                    tapChangerControlId, regulatingControlViews, context, oldValues));
+        }
+
+        private <H extends Identifiable<H> & VoltageRegulationHolder<H>> void addVoltageRegulationHolder(Map<String, List<ViewAdder>> adders, H holder) {
+            String regulatingControlId = getRegulatingControlId(holder, context);
+            adders.computeIfAbsent(regulatingControlId, k -> new ArrayList<>()).add((regulatingControlViews, oldValues) ->
+                addRegulatingControlView(holder, holder, NO_PREFIX, regulatingControlId, regulatingControlViews, context, oldValues));
         }
     }
 
@@ -705,47 +754,6 @@ public final class SteadyStateHypothesisExport {
         }
         String end = Integer.toString(endNumber);
         return part == PHASE_TAP_CHANGER ? getPhaseTapChangerAliasType(end) : getRatioTapChangerAliasType(end);
-    }
-
-    private static void addTapChangerViews(TwoWindingsTransformer twt, Set<String> regulatingControlIds,
-                                           Map<String, List<RegulatingControlView>> regulatingControlViews, CgmesExportContext context,
-                                           SshOldValues oldValues) {
-        if (twt.hasPhaseTapChanger()) {
-            addTapChangerView(twt, PHASE_TAP_CHANGER, 1, regulatingControlIds, regulatingControlViews, context, oldValues);
-        }
-        if (twt.hasRatioTapChanger()) {
-            addTapChangerView(twt, RATIO_TAP_CHANGER, 1, regulatingControlIds, regulatingControlViews, context, oldValues);
-        }
-    }
-
-    private static void addTapChangerViews(ThreeWindingsTransformer twt, Set<String> regulatingControlIds,
-                                           Map<String, List<RegulatingControlView>> regulatingControlViews, CgmesExportContext context,
-                                           SshOldValues oldValues) {
-        for (ThreeWindingsTransformer.Leg leg : Arrays.asList(twt.getLeg1(), twt.getLeg2(), twt.getLeg3())) {
-            int endNumber = leg.getSide().getNum();
-            if (leg.hasPhaseTapChanger()) {
-                addTapChangerView(twt, PHASE_TAP_CHANGER, endNumber,
-                    regulatingControlIds, regulatingControlViews, context, oldValues);
-            }
-            if (leg.hasRatioTapChanger()) {
-                addTapChangerView(twt, RATIO_TAP_CHANGER, endNumber,
-                    regulatingControlIds, regulatingControlViews, context, oldValues);
-            }
-        }
-    }
-
-    /**
-     * Add the view of the regulating control of a tap changer, only if it is one of the given regulating controls.
-     */
-    private static <C extends Connectable<C>> void addTapChangerView(C twt, Part part, int endNumber, Set<String> regulatingControlIds,
-                                                                     Map<String, List<RegulatingControlView>> regulatingControlViews,
-                                                                     CgmesExportContext context, SshOldValues oldValues) {
-        String cgmesTapChangerId = twt.getAliasFromType(tapChangerAliasType(twt, part, endNumber)).orElse(null);
-        String tapChangerControlId = getTapChangerControlId(twt, part, endNumber, cgmesTapChangerId, context);
-        if (regulatingControlIds.contains(tapChangerControlId)) {
-            addTapChangerView(getTapChanger(twt, part, endNumber), twt, tapChangerAttributePrefix(twt, part, endNumber),
-                tapChangerControlId, regulatingControlViews, context, oldValues);
-        }
     }
 
     /**
