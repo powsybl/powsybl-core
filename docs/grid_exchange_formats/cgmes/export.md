@@ -356,6 +356,103 @@ properties.put(CgmesImport.USE_PREVIOUS_VALUES_DURING_UPDATE, "true");
 network.update(new GenericReadOnlyDataSource(directory, "partial"), properties);
 ```
 
+(cgmes-ssh-difference-export)=
+## SSH difference export
+
+An SSH difference file contains the recorded changes of a network as a difference model (IEC 61970-552).
+For each changed CGMES object, it gives the SSH data before the changes (the reverse differences) and after the changes (the forward differences).
+A receiver that has the SSH data before the changes removes the reverse differences and adds the forward differences.
+
+### Export of the recorded changes
+
+To export an SSH difference file, set the recorded events in the export context. This makes the SSH export a difference:
+
+```java
+NetworkEventRecorder recorder = new NetworkEventRecorder();
+network.addListener(recorder);
+network.getLoad("LOAD").setP0(610.0);
+network.removeListener(recorder);
+
+CgmesExportContext context = new CgmesExportContext(network)
+    .setSshDifferenceEvents(recorder.getEvents(), UnsupportedChangeBehavior.FAIL);
+context.setModelVersion(String.valueOf(previousSshModelVersion + 1));
+CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, true);
+model.clearSupersedes();
+model.addSupersedes(previousSshModelId);
+try (OutputStream os = Files.newOutputStream(Path.of("difference_SSH.xml"))) {
+    XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
+    SteadyStateHypothesisExport.write(network, writer, context, model);
+}
+```
+
+The file contains a `dm:DifferenceModel` with the header of the model, then the reverse and the forward differences:
+
+```xml
+<dm:DifferenceModel rdf:about="urn:uuid:...">
+    <md:Model.scenarioTime>...</md:Model.scenarioTime>
+    ...
+    <md:Model.Supersedes rdf:resource="urn:uuid:..."/>
+    <md:Model.profile>http://entsoe.eu/CIM/SteadyStateHypothesis/1/1</md:Model.profile>
+    <md:Model.modelingAuthoritySet>...</md:Model.modelingAuthoritySet>
+    <dm:reverseDifferences rdf:parseType="Statements">
+        <rdf:Description rdf:about="#_LOAD">
+            <cim:EnergyConsumer.p>600</cim:EnergyConsumer.p>
+            <cim:EnergyConsumer.q>200</cim:EnergyConsumer.q>
+        </rdf:Description>
+    </dm:reverseDifferences>
+    <dm:forwardDifferences rdf:parseType="Statements">
+        <rdf:Description rdf:about="#_LOAD">
+            <cim:EnergyConsumer.p>610</cim:EnergyConsumer.p>
+            <cim:EnergyConsumer.q>200</cim:EnergyConsumer.q>
+        </rdf:Description>
+    </dm:forwardDifferences>
+</dm:DifferenceModel>
+```
+
+The difference obeys these rules:
+- The changed identifiables are the ones of `SshExportedIdentifiables.fromEvents`, as in a [partial SSH export](#cgmes-partial-ssh-export).
+- For each CGMES object of these identifiables, the forward difference is the object of the network now, with the same values as the partial SSH export.
+- The reverse difference is the same object before the changes. Each IIDM value takes the old value of its first event, or its value in the network if it has no event.
+- Each difference contains all the properties of the object, without its class: a change does not change the class of an object.
+- An object that is equal before and after the changes is not in the difference. Thus a change and its undo give an empty difference.
+- The exported variant is the working variant of the network. The events of the working variant and the events with no variant are used.
+- The export reads the network and the events. It does not change the network.
+
+The header of the difference is the header of the given model, with the same values as the header of a partial SSH file.
+Set its id, its superseded model and its dependencies before the call, as shown in the example.
+
+`SteadyStateHypothesisExport.write` calculates the difference before it writes the header. If the export fails, it writes nothing.
+
+### Unsupported changes in a difference
+
+A difference supports the [supported changes](#supported-changes) of a partial SSH export.
+`UnsupportedChangeBehavior` tells what to do with the other changes, as in a partial SSH export:
+- `FAIL`: throw an exception at the first unsupported change.
+- `IGNORE`: log a warning for each unsupported change, and leave it out of the export.
+
+With `IGNORE`, an ignored change is not in the difference, but the reverse difference still uses its old value.
+For example, if you change the minimum active power and the target active power of a generator, the difference contains the change of the target active power.
+Its reverse difference has the `operatingMode` that the generator had with the old minimum active power.
+
+A difference cannot contain an identifiable in these cases:
+- An old value that the identifiable needs is unknown: the old value of the event is null, or the changes created an extension whose data did not exist before. For example, the changes create the `ActivePowerControl` of a generator that has no normal participation factor: the generating unit did not exist before the changes.
+- The changes add or remove a CGMES object of the identifiable. For example, a change of the maximum active power makes a condenser a generator, so its generating unit exists only after the changes. A difference model can contain added or removed objects, but this export does not write them.
+
+`UnsupportedChangeBehavior` also applies to these identifiables: `FAIL` throws an exception, and `IGNORE` leaves the identifiable out of the difference.
+
+### Difference objects
+
+`SteadyStateHypothesisExport.exportDifference` gives the difference as a `CgmesDifference`, without XML.
+`SteadyStateHypothesisExport.write` writes the same difference.
+A `CgmesDifference` contains one `CgmesObjectChange` for each changed object: its object before and after the changes.
+Use the objects or the statements to give the changes to a tool that does not read XML:
+
+```java
+CgmesDifference difference = SteadyStateHypothesisExport.exportDifference(network, context);
+List<CgmesStatement> reverse = difference.reverseStatements();
+List<CgmesStatement> forward = difference.forwardStatements();
+```
+
 ## Topology kind
 
 The elements written in the exported files depend on the topology kind of the export and on the CIM version.
