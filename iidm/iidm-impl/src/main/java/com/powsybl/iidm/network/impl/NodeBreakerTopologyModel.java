@@ -19,6 +19,7 @@ import com.powsybl.iidm.network.dot.IidmDOTUtils;
 import com.powsybl.iidm.network.util.Identifiables;
 import com.powsybl.iidm.network.util.ShortIdDictionary;
 import com.powsybl.iidm.network.util.SwitchPredicates;
+import com.powsybl.iidm.network.util.TopologyHypothesis;
 import com.powsybl.math.graph.*;
 import gnu.trove.list.array.TIntArrayList;
 import gnu.trove.map.TIntDoubleMap;
@@ -454,27 +455,37 @@ class NodeBreakerTopologyModel extends AbstractTopologyModel {
 
         @Override
         public boolean isValid(UndirectedGraph<? extends TerminalExt, SwitchImpl> graph, TIntArrayList nodes) {
+            List<TerminalExt> terminals = new ArrayList<>();
+            for (int i = 0; i < nodes.size(); i++) {
+                TerminalExt terminal = graph.getVertexObject(nodes.get(i));
+                if (terminal != null) {
+                    terminals.add(terminal);
+                }
+            }
+            return isValid(terminals);
+        }
+
+        /**
+         * Whether a bus connecting these terminals is a valid bus of the bus view
+         */
+        static boolean isValid(List<TerminalExt> terminals) {
             int feederCount = 0;
             int branchCount = 0;
             int busbarSectionCount = 0;
-            for (int i = 0; i < nodes.size(); i++) {
-                int node = nodes.get(i);
-                TerminalExt terminal = graph.getVertexObject(node);
-                if (terminal != null) {
-                    AbstractConnectable connectable = terminal.getConnectable();
-                    switch (connectable.getType()) {
-                        case LINE, TWO_WINDINGS_TRANSFORMER, THREE_WINDINGS_TRANSFORMER, HVDC_CONVERTER_STATION, BOUNDARY_LINE -> {
-                            branchCount++;
-                            feederCount++;
-                        }
-                        case LOAD, GENERATOR, BATTERY, SHUNT_COMPENSATOR, STATIC_VAR_COMPENSATOR,
-                             LINE_COMMUTATED_CONVERTER, VOLTAGE_SOURCE_CONVERTER -> feederCount++;
-                        case BUSBAR_SECTION -> busbarSectionCount++;
-                        case GROUND -> {
-                            // Do nothing
-                        }
-                        default -> throw new IllegalStateException();
+            for (TerminalExt terminal : terminals) {
+                AbstractConnectable connectable = terminal.getConnectable();
+                switch (connectable.getType()) {
+                    case LINE, TWO_WINDINGS_TRANSFORMER, THREE_WINDINGS_TRANSFORMER, HVDC_CONVERTER_STATION, BOUNDARY_LINE -> {
+                        branchCount++;
+                        feederCount++;
                     }
+                    case LOAD, GENERATOR, BATTERY, SHUNT_COMPENSATOR, STATIC_VAR_COMPENSATOR,
+                         LINE_COMMUTATED_CONVERTER, VOLTAGE_SOURCE_CONVERTER -> feederCount++;
+                    case BUSBAR_SECTION -> busbarSectionCount++;
+                    case GROUND -> {
+                        // Do nothing
+                    }
+                    default -> throw new IllegalStateException();
                 }
             }
             return busbarSectionCount >= 1 && feederCount >= 1
@@ -593,24 +604,25 @@ class NodeBreakerTopologyModel extends AbstractTopologyModel {
     }
 
     @Override
-    public List<List<Terminal>> computeBusViewTopology(Predicate<Switch> isOpen) {
-        // same computation as CalculatedBusTopology::updateCache, with hypothetical switch positions and without
-        // creating any bus nor touching the cache of the working variant
+    public List<List<Terminal>> computeBusViewTopology(TopologyHypothesis hypothesis) {
+        // same computation as CalculatedBusTopology::updateCache, under the hypothesis and without creating any bus
+        // nor touching the cache of the working variant
         List<TIntArrayList> components = graph.computeTraversalPartitions((v1, e, v2) -> {
             SwitchImpl sw = graph.getEdgeObject(e);
-            return sw != null && isOpen.test(sw) ? TraverseResult.TERMINATE_PATH : TraverseResult.CONTINUE;
+            return sw != null && hypothesis.isOpen(sw) ? TraverseResult.TERMINATE_PATH : TraverseResult.CONTINUE;
         });
         List<List<Terminal>> buses = new ArrayList<>();
         for (TIntArrayList nodes : components) {
-            if (CALCULATED_BUS_CHECKER.isValid(graph, nodes)) {
-                List<Terminal> terminals = new ArrayList<>();
-                for (int i = 0; i < nodes.size(); i++) {
-                    NodeTerminal terminal = graph.getVertexObject(nodes.getQuick(i));
-                    if (terminal != null) {
-                        terminals.add(terminal);
-                    }
+            // a terminal given as disconnected by the hypothesis is considered as detached from its node
+            List<TerminalExt> terminals = new ArrayList<>();
+            for (int i = 0; i < nodes.size(); i++) {
+                NodeTerminal terminal = graph.getVertexObject(nodes.getQuick(i));
+                if (terminal != null && hypothesis.isConnected(terminal, true)) {
+                    terminals.add(terminal);
                 }
-                buses.add(terminals);
+            }
+            if (CalculatedBusChecker.isValid(terminals)) {
+                buses.add(new ArrayList<>(terminals));
             }
         }
         return buses;

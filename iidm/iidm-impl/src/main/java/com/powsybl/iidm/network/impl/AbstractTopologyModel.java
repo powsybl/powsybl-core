@@ -12,6 +12,7 @@ import com.google.common.primitives.Ints;
 import com.powsybl.commons.config.PlatformConfig;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.util.ShortIdDictionary;
+import com.powsybl.iidm.network.util.TopologyHypothesis;
 import org.jgrapht.Graph;
 import org.jgrapht.graph.DefaultEdge;
 import org.jgrapht.nio.Attribute;
@@ -22,7 +23,6 @@ import java.io.PrintStream;
 import java.io.Writer;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import static com.powsybl.iidm.network.dot.IidmDOTUtils.exportGraph;
@@ -130,9 +130,9 @@ abstract class AbstractTopologyModel extends AbstractPropertiesHolder implements
     public abstract Iterable<Switch> getSwitches();
 
     /**
-     * See {@link VoltageLevel#computeBusViewTopology(Predicate)}
+     * See {@link VoltageLevel#computeBusViewTopology(TopologyHypothesis)}
      */
-    public abstract List<List<Terminal>> computeBusViewTopology(Predicate<Switch> isOpen);
+    public abstract List<List<Terminal>> computeBusViewTopology(TopologyHypothesis hypothesis);
 
     public abstract int getSwitchCount();
 

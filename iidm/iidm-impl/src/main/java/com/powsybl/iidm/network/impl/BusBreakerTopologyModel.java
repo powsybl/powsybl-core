@@ -15,6 +15,7 @@ import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.util.Identifiables;
 import com.powsybl.iidm.network.util.Networks;
 import com.powsybl.iidm.network.util.ShortIdDictionary;
+import com.powsybl.iidm.network.util.TopologyHypothesis;
 import com.powsybl.math.graph.*;
 import org.jgrapht.Graph;
 import org.jgrapht.graph.DefaultEdge;
@@ -372,22 +373,33 @@ class BusBreakerTopologyModel extends AbstractTopologyModel {
     }
 
     @Override
-    public List<List<Terminal>> computeBusViewTopology(Predicate<Switch> isOpen) {
-        // same computation as CalculatedBusTopology::updateCache, with hypothetical switch positions and without
-        // creating any merged bus nor touching the cache of the working variant
+    public List<List<Terminal>> computeBusViewTopology(TopologyHypothesis hypothesis) {
+        // same computation as CalculatedBusTopology::updateCache, under the hypothesis and without creating any merged
+        // bus nor touching the cache of the working variant
         List<List<ConfiguredBus>> components = graph.computeTraversalPartitions(
             (v1, e, v2) -> {
                 SwitchImpl sw = graph.getEdgeObject(e);
-                return sw != null && isOpen.test(sw) ? TraverseResult.TERMINATE_PATH : TraverseResult.CONTINUE;
+                return sw != null && hypothesis.isOpen(sw) ? TraverseResult.TERMINATE_PATH : TraverseResult.CONTINUE;
             },
             ArrayList::new,
             (component, vertexIndex) -> component.add(graph.getVertexObject(vertexIndex))
         );
         List<List<Terminal>> buses = new ArrayList<>();
         for (List<ConfiguredBus> component : components) {
-            if (calculatedBusTopology.isBusValid(component)) {
-                List<Terminal> terminals = new ArrayList<>();
-                component.forEach(bus -> bus.getConnectedTerminals().forEach(terminals::add));
+            List<Terminal> terminals = new ArrayList<>();
+            int feederCount = 0;
+            for (ConfiguredBus bus : component) {
+                for (BusTerminal terminal : bus.getTerminals()) {
+                    if (hypothesis.isConnected(terminal, terminal.isConnected())) {
+                        terminals.add(terminal);
+                        // same rule as CalculatedBusTopology::isBusValid
+                        if (terminal.getConnectable().getType() != IdentifiableType.GROUND) {
+                            feederCount++;
+                        }
+                    }
+                }
+            }
+            if (Networks.isBusValid(feederCount)) {
                 buses.add(terminals);
             }
         }
