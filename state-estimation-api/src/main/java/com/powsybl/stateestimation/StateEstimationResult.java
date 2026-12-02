@@ -119,20 +119,13 @@ public interface StateEstimationResult extends Extendable<StateEstimationResult>
         int getIterationCount();
 
         /**
-         * The bus whose voltage angle was held fixed, which also identifies the component. Only
-         * angle differences are physical, so one angle per synchronous component is not an unknown.
-         * In the bus view, as {@link BusResult} is.
+         * The buses whose voltage angles were held fixed, in the bus view as {@link BusResult} is.
+         * Only angle differences are physical, so one angle per synchronous component is not an
+         * unknown, or one per observable island when the islands are estimated separately. Angles
+         * then compare only within an island. Never empty, and the first bus identifies the
+         * component.
          */
-        String getReferenceBusId();
-
-        /**
-         * The buses whose voltage angles were held fixed, {@link #getReferenceBusId()} first. There
-         * is one per observable island when the islands of the component are estimated separately,
-         * and angles then compare only within an island.
-         */
-        default List<String> getReferenceBusIds() {
-            return List.of(getReferenceBusId());
-        }
+        List<String> getReferenceBusIds();
 
         /**
          * The weighted sum of squared residuals at the solution, the quantity a least-squares

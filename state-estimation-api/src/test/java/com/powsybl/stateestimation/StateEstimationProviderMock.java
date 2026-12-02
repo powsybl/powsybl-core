@@ -136,7 +136,7 @@ public class StateEstimationProviderMock implements StateEstimationProvider {
     /** One component, one estimated bus, one measurement. */
     private static StateEstimationResult result(String variantId) {
         StateEstimationResult.ComponentResult component = new StateEstimationResultImpl.ComponentResultImpl(
-                StateEstimationResult.ComponentResult.Status.ESTIMATED, "estimated", 3, BUS_ID, 1.25);
+                StateEstimationResult.ComponentResult.Status.ESTIMATED, "estimated", 3, List.of(BUS_ID), 1.25);
 
         StateEstimationResult.BusResult bus = new StateEstimationResultImpl.BusResultImpl(
                 BUS_ID, VOLTAGE_LEVEL_ID, ESTIMATED_V, ESTIMATED_ANGLE);

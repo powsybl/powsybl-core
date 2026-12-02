@@ -25,7 +25,7 @@ class StateEstimationResultImplTest {
 
     private static StateEstimationResult.ComponentResult component() {
         return new StateEstimationResultImpl.ComponentResultImpl(
-                StateEstimationResult.ComponentResult.Status.ESTIMATED, "converged", 4, "BUS", 12.5);
+                StateEstimationResult.ComponentResult.Status.ESTIMATED, "converged", 4, List.of("BUS"), 12.5);
     }
 
     @Test
@@ -86,13 +86,8 @@ class StateEstimationResultImplTest {
         StateEstimationResult.ComponentResult result = component();
 
         assertEquals("converged", result.getStatusText());
-        assertEquals("BUS", result.getReferenceBusId());
+        assertEquals(List.of("BUS"), result.getReferenceBusIds());
         assertEquals(12.5, result.getObjectiveFunctionValue());
-    }
-
-    @Test
-    void aComponentEstimatedAsAWholeHasOneReferenceBus() {
-        assertEquals(List.of("BUS"), component().getReferenceBusIds());
     }
 
     @Test
@@ -103,7 +98,6 @@ class StateEstimationResultImplTest {
                 StateEstimationResult.ComponentResult.Status.ESTIMATED, "one island left out", 4, referenceBusIds, 12.5);
         referenceBusIds.clear();
 
-        assertEquals("BUS", result.getReferenceBusId(), "the first one identifies the component");
         assertEquals(List.of("BUS", "OTHER_BUS"), result.getReferenceBusIds());
     }
 
@@ -115,41 +109,9 @@ class StateEstimationResultImplTest {
     }
 
     @Test
-    void anImplementationWithOneReferenceBusNeedsNoList() {
-        StateEstimationResult.ComponentResult result = new StateEstimationResult.ComponentResult() {
-            @Override
-            public Status getStatus() {
-                return Status.ESTIMATED;
-            }
-
-            @Override
-            public String getStatusText() {
-                return "";
-            }
-
-            @Override
-            public int getIterationCount() {
-                return 1;
-            }
-
-            @Override
-            public String getReferenceBusId() {
-                return "BUS";
-            }
-
-            @Override
-            public double getObjectiveFunctionValue() {
-                return Double.NaN;
-            }
-        };
-
-        assertEquals(List.of("BUS"), result.getReferenceBusIds());
-    }
-
-    @Test
     void anEstimatorInAnotherFamilyReportsNoObjectiveFunctionValue() {
         assertEquals(Double.NaN, new StateEstimationResultImpl.ComponentResultImpl(
-                StateEstimationResult.ComponentResult.Status.ESTIMATED, null, 1, "BUS", Double.NaN)
+                StateEstimationResult.ComponentResult.Status.ESTIMATED, null, 1, List.of("BUS"), Double.NaN)
                 .getObjectiveFunctionValue());
     }
 

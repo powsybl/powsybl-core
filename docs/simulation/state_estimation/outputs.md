@@ -42,16 +42,15 @@ says which parts carry an estimate rather than mixing one with stale flows.
 | status                 | Status | -    | yes      | -             | `ESTIMATED`, `UNOBSERVABLE`, `DID_NOT_CONVERGE` or `FAILED` |
 | statusText             | String | -    | no       | Empty string  | The status in the implementation's own words                |
 | iterationCount         | int    | -    | yes      | -             | Iterations taken                                            |
-| referenceBusId         | String | -    | yes      | -             | The bus whose voltage angle was held fixed                  |
-| referenceBusIds        | List<String> | - | no    | `referenceBusId` alone | Every bus whose voltage angle was held fixed, `referenceBusId` first |
+| referenceBusIds        | List<String> | - | yes   | -             | The buses whose voltage angles were held fixed              |
 | objectiveFunctionValue | double | -    | no       | `NaN`         | Weighted sum of squared residuals at the solution           |
 
-`referenceBusId` also identifies the component, since a component number would depend on
-traversal order and would not survive a topology change.
+The first of `referenceBusIds` also identifies the component, since a component number would
+depend on traversal order and would not survive a topology change.
 
 With [ESTIMATE_OBSERVABLE_ISLANDS](parameters.md#param-se-unobservable-policy) the observable
 islands of a component are estimated separately. Nothing measured ties the angle of one island to
-the next, so each island has a reference bus of its own, and `referenceBusIds` lists them. The
+the next, so each island has a reference bus of its own and `referenceBusIds` holds several. The
 angles of two buses then compare only when both buses are in the same island, which
 [ObservabilityResult](#observabilityresult) tells through `getIsland(busId)`. The component still
 has one status, so `statusText` is where an implementation names the islands that hold no
@@ -77,7 +76,7 @@ positive when the equipment consumes, with `p` summed over the generators, batte
 converter stations of the bus, and `q` over the same devices plus its shunt compensators and
 static var compensators. Nothing is written for them, since IIDM computes both from the terminals.
 
-Buses are those of the bus view, and so is `referenceBusId` on a `ComponentResult`. The same
+Buses are those of the bus view, and so are the `referenceBusIds` of a `ComponentResult`. The same
 identifier can name a different bus in each view, so an implementation working in the bus/breaker
 view maps back before it reports.
 

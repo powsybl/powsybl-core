@@ -196,20 +196,6 @@ public class StateEstimationResultImpl extends AbstractExtendable<StateEstimatio
          * @param status the outcome being recorded
          * @param statusText implementation-defined text explaining the status, or null for none
          * @param iterationCount how many iterations the estimation took on this component
-         * @param referenceBusId the identifier of the bus whose voltage angle was held fixed
-         * @param objectiveFunctionValue the weighted sum of squared residuals at the solution
-         */
-        public ComponentResultImpl(Status status, String statusText, int iterationCount,
-                                   String referenceBusId, double objectiveFunctionValue) {
-            this(status, statusText, iterationCount, List.of(referenceBusId), objectiveFunctionValue);
-        }
-
-        /**
-         * {@code statusText} may be null and is read as empty; nothing else may.
-         *
-         * @param status the outcome being recorded
-         * @param statusText implementation-defined text explaining the status, or null for none
-         * @param iterationCount how many iterations the estimation took on this component
          * @param referenceBusIds the identifiers of the buses whose voltage angles were held fixed, the one identifying the component first
          * @param objectiveFunctionValue the weighted sum of squared residuals at the solution
          * @throws IllegalArgumentException if {@code referenceBusIds} is empty
@@ -239,11 +225,6 @@ public class StateEstimationResultImpl extends AbstractExtendable<StateEstimatio
         @Override
         public int getIterationCount() {
             return iterationCount;
-        }
-
-        @Override
-        public String getReferenceBusId() {
-            return referenceBusIds.get(0);
         }
 
         @Override
