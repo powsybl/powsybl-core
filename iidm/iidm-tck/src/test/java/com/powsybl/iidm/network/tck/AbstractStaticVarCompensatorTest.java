@@ -397,6 +397,25 @@ public abstract class AbstractStaticVarCompensatorTest {
         assertEquals(remoteTargetQLoadSignConvention, svc.getRegulatingTargetQ());
     }
 
+    @Test
+    public void undefinedLocalTargetVWithVoltageRegulationShouldThrowOnSetMode() {
+        StaticVarCompensator svc = network.getStaticVarCompensator("SVC2");
+        svc.removeVoltageRegulation();
+        assertNull(svc.getVoltageRegulation());
+        // create new VoltageRegulation (REACTIVE_POWER with defined localTargetQ)
+        svc.setLocalTargetQ(10.0);
+        svc.setLocalTargetV(Double.NaN);
+        VoltageRegulation voltageRegulation = svc.newVoltageRegulation()
+                .withMode(RegulationMode.REACTIVE_POWER)
+                .withRegulating(true)
+                .build();
+        // When localTargetV not defined and change regulation mode to VOLTAGE
+        ValidationException e = assertThrows(ValidationException.class, () -> voltageRegulation.setMode(RegulationMode.VOLTAGE));
+        assertEquals("Static var compensator 'SVC2': invalid value (NaN) for localTargetV " +
+                "(voltageRegulation is set with VOLTAGE mode and regulating true and the terminal is unset)", e.getMessage());
+        assertSame(RegulationMode.REACTIVE_POWER, voltageRegulation.getMode());
+    }
+
     private StaticVarCompensatorAdder createSvcAdder(String id, Terminal regulatingTerminal, RegulationMode regulationMode) {
         VoltageLevel vl2 = network.getVoltageLevel("VL2");
         return vl2.newStaticVarCompensator()
