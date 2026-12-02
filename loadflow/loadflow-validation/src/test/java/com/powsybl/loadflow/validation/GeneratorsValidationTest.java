@@ -32,7 +32,6 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -99,8 +98,8 @@ class GeneratorsValidationTest extends AbstractValidationTest {
         when(genTerminal.getBusView()).thenReturn(genBusView);
 
         ReactiveLimits genReactiveLimits = mock(ReactiveLimits.class);
-        when(genReactiveLimits.getMinQ(anyFloat())).thenReturn(DEFAULT_MIN_Q);
-        when(genReactiveLimits.getMaxQ(anyFloat())).thenReturn(DEFAULT_MAX_Q);
+        when(genReactiveLimits.getMinQ(anyDouble())).thenReturn(DEFAULT_MIN_Q);
+        when(genReactiveLimits.getMaxQ(anyDouble())).thenReturn(DEFAULT_MAX_Q);
         when(genReactiveLimits.getMinQ(anyDouble())).thenReturn(DEFAULT_MIN_Q);
         when(genReactiveLimits.getMaxQ(anyDouble())).thenReturn(DEFAULT_MAX_Q);
 
@@ -276,38 +275,47 @@ class GeneratorsValidationTest extends AbstractValidationTest {
         Generator generator1 = mockNetworkGenerator("gen1", DEFAULT_P, DEFAULT_Q, DEFAULT_V,
                 DEFAULT_TARGET_P, DEFAULT_TARGET_Q, DEFAULT_TARGET_V,
                 DEFAULT_MIN_P, DEFAULT_MAX_P, DEFAULT_MIN_Q, DEFAULT_MAX_Q);
+
+        // check generator with writer
+        // Given Generator
+        // When Then
         assertTrue(GeneratorsValidation.checkGenerator(generator1, strictConfig, NullWriter.INSTANCE));
 
+        // check generator network with path
+        // Given Network
         Network network = mock(Network.class);
         when(network.getId()).thenReturn("network");
         when(network.getGeneratorStream()).thenAnswer(dummy -> Stream.of(generator, generator1));
+        // When Then
+        assertTrue(GeneratorsValidation.checkGenerators(network, strictConfig, data));
+        assertTrue(ValidationType.GENERATORS.check(network, strictConfig, tmpDir));
 
-        assertTrue(GeneratorsValidation.checkGenerators(network, looseConfig, data));
-        assertTrue(ValidationType.GENERATORS.check(network, looseConfig, tmpDir));
-
-        ValidationWriter validationWriter = ValidationUtils.createValidationWriter(network.getId(), looseConfig, NullWriter.INSTANCE, ValidationType.GENERATORS);
-        assertTrue(ValidationType.GENERATORS.check(network, looseConfig, validationWriter));
+        // Given check generator network with writer
+        // When Then
+        ValidationWriter validationWriter = ValidationUtils.createValidationWriter(network.getId(), strictConfig, NullWriter.INSTANCE, ValidationType.GENERATORS);
+        assertTrue(ValidationType.GENERATORS.check(network, strictConfig, validationWriter));
     }
 
     @Test
     void checkNetworkGeneratorsWithGenerationAdjustment() {
-        Generator generator1 = mockNetworkGenerator("gen1", DEFAULT_P, DEFAULT_Q, DEFAULT_V,
-                DEFAULT_TARGET_P, DEFAULT_TARGET_Q, DEFAULT_TARGET_V,
-                DEFAULT_MIN_P, DEFAULT_MAX_P, DEFAULT_MIN_Q, DEFAULT_MAX_Q);
         Generator generator2 = mockNetworkGenerator("gen2", -155.236, DEFAULT_Q, DEFAULT_V,
                 155.107, DEFAULT_TARGET_Q, DEFAULT_TARGET_V,
                 -227.5, 227.5, DEFAULT_MIN_Q, DEFAULT_MAX_Q);
 
+        // Given generator2 is invalid alone: P (155.236) does not match targetP (155.107)
+        assertFalse(GeneratorsValidation.checkGenerator(generator2, looseConfig, NullWriter.INSTANCE));
+
+        // Given Network with generators
         Network network = mock(Network.class);
         when(network.getId()).thenReturn("network");
-        when(network.getGeneratorStream()).thenAnswer(dummy -> Stream.of(generator, generator1, generator2));
-
+        when(network.getGeneratorStream()).thenAnswer(dummy -> Stream.of(generator, generator2));
+        // When Then
         assertTrue(GeneratorsValidation.checkGenerators(network, looseConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule: A validation error should be detected if there is both a voltage and a target but no p or q")
     @Test
-    void checkGeneratorsShouldSucceedRuleWhenPAndQMissingButTargetsExist() {
+    void checkGeneratorShouldFailWhenPAndQMissingButTargetsExist() {
         // Given
         when(genTerminal.getP()).thenReturn(Double.NaN);
         when(genTerminal.getQ()).thenReturn(Double.NaN);
@@ -322,7 +330,7 @@ class GeneratorsValidationTest extends AbstractValidationTest {
     @DisplayName("Rule: If reactive limits are inverted (`maxQ < minQ`) and noRequirementIfReactiveBoundInversion = true, generator validation pass")
     @ParameterizedTest(name = "noRequirementIfReactiveBoundInversion flag={0} => valid={1}")
     @CsvSource({"true, true", "false, false"})
-    void checkGeneratorsShouldSucceedRuleWhenReactiveBoundsInvertedAndFlagEnabled(boolean noRequirementIfReactiveBoundInversion, boolean expectedValid) {
+    void checkGeneratorShouldSucceedRuleWhenReactiveBoundsInvertedAndFlagEnabled(boolean noRequirementIfReactiveBoundInversion, boolean expectedValid) {
         // Given
         strictConfig.setNoRequirementIfReactiveBoundInversion(noRequirementIfReactiveBoundInversion);
         // maxQ < minQ
@@ -354,7 +362,7 @@ class GeneratorsValidationTest extends AbstractValidationTest {
 
     @DisplayName("Rule: Active power p matches expected setpoint = TargetP")
     @Test
-    void checkGeneratorsShouldFailWhenActivePowerNotMatchExpectedP() {
+    void checkGeneratorShouldFailWhenActivePowerNotMatchExpectedP() {
         // Given
         when(generator.getTargetP()).thenReturn(20.0);
         when(genTerminal.getP()).thenReturn(-22.0);
@@ -485,14 +493,15 @@ class GeneratorsValidationTest extends AbstractValidationTest {
         when(terminal.getBusView()).thenReturn(busView);
 
         ReactiveLimits limits = mock(ReactiveLimits.class);
-        when(limits.getMinQ(anyFloat())).thenReturn(minQ);
-        when(limits.getMaxQ(anyFloat())).thenReturn(maxQ);
+        when(limits.getMinQ(anyDouble())).thenReturn(minQ);
+        when(limits.getMaxQ(anyDouble())).thenReturn(maxQ);
 
+        // VoltageRegulation
         VoltageRegulation voltageRegulation = mock(VoltageRegulation.class);
         when(voltageRegulation.isRegulating()).thenReturn(true);
         when(voltageRegulation.getTerminal()).thenReturn(terminal);
         when(voltageRegulation.getTargetValue()).thenReturn(targetQ);
-        when(voltageRegulation.getMode()).thenReturn(RegulationMode.REACTIVE_POWER);
+        when(voltageRegulation.getMode()).thenReturn(RegulationMode.VOLTAGE);
 
         Generator gen = mock(Generator.class);
         when(gen.getId()).thenReturn(id);
