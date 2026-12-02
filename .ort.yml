@@ -23,6 +23,9 @@ excludes:
     - pattern: "**/*.md"
       reason: "BUILD_TOOL_OF"
       comment: "Markdown documentation, not part of the distributed artifacts."
+    - pattern: "**/src/test/**"
+      reason: "TEST_OF"
+      comment: "Unit-test sources and large test resources, not distributed."
 
 # Pick the acceptable license of dual-licensed dependencies, e.g.:
 # license_choices:
