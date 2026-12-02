@@ -348,9 +348,9 @@ class GeneratorsValidationTest extends AbstractValidationTest {
     @DisplayName("Rule: Active setpoint outside bounds, if `targetP` is outside `[minP, maxP]` and noRequirementIfSetpointOutsidePowerBounds = true, generator validation pass")
     @ParameterizedTest(name = "noRequirementIfReactiveBoundInversion flag={0} => valid={1}")
     @CsvSource({"true, true", "false, false"})
-    void checkGeneratorsShouldFailWhenTargetPOutsideBoundsAndFlagEnabled(boolean noRequirementIfReactiveBoundInversion, boolean expectedValid) {
+    void checkGeneratorsShouldFailWhenTargetPOutsideBoundsAndFlagEnabled(boolean noRequirementIfSetpointOutsidePowerBounds, boolean expectedValid) {
         // Given
-        strictConfig.setNoRequirementIfSetpointOutsidePowerBounds(noRequirementIfReactiveBoundInversion);
+        strictConfig.setNoRequirementIfSetpointOutsidePowerBounds(noRequirementIfSetpointOutsidePowerBounds);
         when(generator.getMinP()).thenReturn(20.0);
         when(generator.getMaxP()).thenReturn(30.0);
         when(generator.getTargetP()).thenReturn(40.0); // outside [minP=20.0, maxP=30.0]
