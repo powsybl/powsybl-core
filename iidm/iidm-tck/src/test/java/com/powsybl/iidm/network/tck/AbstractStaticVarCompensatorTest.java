@@ -8,6 +8,9 @@
 package com.powsybl.iidm.network.tck;
 
 import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.report.PowsyblCoreReportResourceBundle;
+import com.powsybl.commons.report.ReportNode;
+import com.powsybl.commons.test.PowsyblTestReportResourceBundle;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.regulation.VoltageRegulation;
@@ -90,6 +93,37 @@ public abstract class AbstractStaticVarCompensatorTest {
         ValidationException validationException = assertThrows(ValidationException.class, voltageRegulationBuilder::build);
         assertEquals("Static var compensator 'SVC2': invalid value (NaN) for localTargetQ (voltageRegulation is set with REACTIVE_POWER mode and regulating true and the terminal is unset)",
             validationException.getMessage());
+    }
+
+    @Test
+    public void undefinedLocalTargetQWithReactivePowerRegulationReportTest() {
+        network.setMinimumAcceptableValidationLevel(ValidationLevel.EQUIPMENT);
+        StaticVarCompensator svc = network.getStaticVarCompensator("SVC2");
+        svc.setLocalTargetQ(Double.NaN);
+        svc.setLocalTargetV(390.0);
+        svc.newVoltageRegulation()
+                .withMode(RegulationMode.REACTIVE_POWER)
+                .withRegulating(true)
+                .build();
+        assertTrue(Double.isNaN(svc.getLocalTargetQ()));
+
+        // The error should be ignored at equipment level
+        assertEquals(ValidationLevel.EQUIPMENT, network.getValidationLevel());
+        // It should log an error with a report node carrying the localTargetQ value (and not localTargetV)
+        ReportNode reportNode = ReportNode.newRootReportNode()
+                .withResourceBundles(PowsyblTestReportResourceBundle.TEST_BASE_NAME, PowsyblCoreReportResourceBundle.BASE_NAME)
+                .withMessageTemplate("reportTest")
+                .build();
+        assertEquals(ValidationLevel.EQUIPMENT, network.runValidationChecks(false, reportNode));
+        assertFalse(reportNode.getChildren().getFirst().getChildren().isEmpty());
+        ReportNode child = reportNode.getChildren().getFirst().getChildren().getFirst();
+        assertEquals("core.iidm.network.invalidLocalTargetQLocalVoltageRegulationReactivePowerRegulatingOn", child.getMessageKey());
+        assertEquals("SVC2", child.getValue("id").orElseThrow().getValue());
+        assertTrue(Double.isNaN((Double) child.getValue("localTargetQ").orElseThrow().getValue()));
+        // Can throw exception
+        ValidationException e = assertThrows(ValidationException.class, () -> network.runValidationChecks(true));
+        assertEquals("Static var compensator 'SVC2': invalid value (NaN) for localTargetQ "
+                + "(voltageRegulation is set with REACTIVE_POWER mode and regulating true and the terminal is unset)", e.getMessage());
     }
 
     @Test

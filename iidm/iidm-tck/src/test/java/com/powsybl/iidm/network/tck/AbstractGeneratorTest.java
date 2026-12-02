@@ -8,6 +8,9 @@
 package com.powsybl.iidm.network.tck;
 
 import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.report.PowsyblCoreReportResourceBundle;
+import com.powsybl.commons.report.ReportNode;
+import com.powsybl.commons.test.PowsyblTestReportResourceBundle;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.regulation.VoltageRegulation;
@@ -128,6 +131,65 @@ public abstract class AbstractGeneratorTest {
         assertFalse(generator.isRegulatingWithMode(RegulationMode.VOLTAGE));
         assertFalse(generator.isRegulating());
         assertEquals(ValidationLevel.STEADY_STATE_HYPOTHESIS, network.getValidationLevel());
+    }
+
+    @Test
+    public void undefinedLocalTargetQ() {
+        network.setMinimumAcceptableValidationLevel(ValidationLevel.EQUIPMENT);
+        voltageLevel.newGenerator()
+                .setId("GEN")
+                .setMaxP(Double.MAX_VALUE)
+                .setMinP(-Double.MAX_VALUE)
+                .setTargetP(30.0)
+                .setNode(1)
+                .add();
+
+        // Ignore when validation level is EQUIPMENT
+        assertEquals(ValidationLevel.EQUIPMENT, network.getValidationLevel());
+        // Log error with report node passed as argument
+        ReportNode reportNode = ReportNode.newRootReportNode()
+                .withResourceBundles(PowsyblTestReportResourceBundle.TEST_BASE_NAME, PowsyblCoreReportResourceBundle.BASE_NAME)
+                .withMessageTemplate("reportTest")
+                .build();
+        assertEquals(ValidationLevel.EQUIPMENT, network.runValidationChecks(false, reportNode));
+        assertFalse(reportNode.getChildren().getFirst().getChildren().isEmpty());
+        assertEquals("core.iidm.network.invalidLocalTargetQVoltageRegulationUnset", reportNode.getChildren().getFirst().getChildren().getFirst().getMessageKey());
+        // Test throw exception
+        ValidationException e = assertThrows(ValidationException.class, () -> network.runValidationChecks(true));
+        assertEquals("Generator 'GEN': invalid value (NaN) for localTargetQ (voltageRegulation is not set)", e.getMessage());
+    }
+
+    @Test
+    public void undefinedLocalTargetV() {
+        network.setMinimumAcceptableValidationLevel(ValidationLevel.EQUIPMENT);
+        Generator generator = voltageLevel.newGenerator()
+                .setId("GEN")
+                .setMaxP(Double.MAX_VALUE)
+                .setMinP(-Double.MAX_VALUE)
+                .setTargetP(30.0)
+                .setLocalTargetQ(40.0)
+                .setNode(1)
+                .add();
+        generator.newVoltageRegulation()
+                .withMode(RegulationMode.VOLTAGE)
+                .withRegulating(true)
+                .build();
+        assertTrue(Double.isNaN(generator.getLocalTargetV()));
+
+        // The error should be ignored at equipment level
+        assertEquals(ValidationLevel.EQUIPMENT, network.getValidationLevel());
+        // It should log an error with a report node
+        ReportNode reportNode = ReportNode.newRootReportNode()
+                .withResourceBundles(PowsyblTestReportResourceBundle.TEST_BASE_NAME, PowsyblCoreReportResourceBundle.BASE_NAME)
+                .withMessageTemplate("reportTest")
+                .build();
+        assertEquals(ValidationLevel.EQUIPMENT, network.runValidationChecks(false, reportNode));
+        assertFalse(reportNode.getChildren().getFirst().getChildren().isEmpty());
+        assertEquals("core.iidm.network.invalidLocalTargetVLocalVoltageRegulationVoltageRegulatingOn", reportNode.getChildren().getFirst().getChildren().getFirst().getMessageKey());
+        // Can throw exception
+        ValidationException e = assertThrows(ValidationException.class, () -> network.runValidationChecks(true));
+        assertEquals("Generator 'GEN': invalid value (NaN) for localTargetV (voltageRegulation is set with VOLTAGE mode and regulating true and the terminal is unset)", e.getMessage());
+        assertThrows(ValidationException.class, () -> network.setMinimumAcceptableValidationLevel(ValidationLevel.STEADY_STATE_HYPOTHESIS));
     }
 
     @Test
