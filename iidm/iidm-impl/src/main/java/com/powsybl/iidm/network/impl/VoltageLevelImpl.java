@@ -19,6 +19,7 @@ import java.io.PrintStream;
 import java.io.Writer;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -174,6 +175,12 @@ class VoltageLevelImpl extends AbstractIdentifiable<VoltageLevel> implements Vol
     @Override
     public BusViewExt getBusView() {
         return topologyModel.getBusView();
+    }
+
+    @Override
+    public List<List<Terminal>> computeBusViewTopology(Predicate<Switch> isOpen) {
+        Objects.requireNonNull(isOpen);
+        return topologyModel.computeBusViewTopology(isOpen);
     }
 
     @Override

@@ -372,6 +372,29 @@ class BusBreakerTopologyModel extends AbstractTopologyModel {
     }
 
     @Override
+    public List<List<Terminal>> computeBusViewTopology(Predicate<Switch> isOpen) {
+        // same computation as CalculatedBusTopology::updateCache, with hypothetical switch positions and without
+        // creating any merged bus nor touching the cache of the working variant
+        List<List<ConfiguredBus>> components = graph.computeTraversalPartitions(
+            (v1, e, v2) -> {
+                SwitchImpl sw = graph.getEdgeObject(e);
+                return sw != null && isOpen.test(sw) ? TraverseResult.TERMINATE_PATH : TraverseResult.CONTINUE;
+            },
+            ArrayList::new,
+            (component, vertexIndex) -> component.add(graph.getVertexObject(vertexIndex))
+        );
+        List<List<Terminal>> buses = new ArrayList<>();
+        for (List<ConfiguredBus> component : components) {
+            if (calculatedBusTopology.isBusValid(component)) {
+                List<Terminal> terminals = new ArrayList<>();
+                component.forEach(bus -> bus.getConnectedTerminals().forEach(terminals::add));
+                buses.add(terminals);
+            }
+        }
+        return buses;
+    }
+
+    @Override
     public Iterable<Terminal> getTerminals() {
         return FluentIterable.from(graph.getVerticesObj())
                 .transformAndConcat(ConfiguredBus::getTerminals)

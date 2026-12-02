@@ -16,6 +16,7 @@ import java.io.PrintStream;
 import java.io.Writer;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -941,6 +942,27 @@ public interface VoltageLevel extends Container<VoltageLevel> {
      * @return all the areas
      */
     Iterable<Area> getAreas();
+
+    /**
+     * Computes the bus view topology that this voltage level would have if its switches were in the given positions,
+     * <b>without modifying the network</b>: nothing is cached, and the calculated buses of the working variant are
+     * left untouched.
+     * <p>
+     * Each returned element describes a bus of this hypothetical bus view through the terminals connected to it. A
+     * terminal which is in none of them would not be connected (i.e. {@link Terminal#isConnected()} would be false
+     * in a node/breaker voltage level, and its bus view bus would be null in any case).
+     * <p>
+     * Only the positions of the switches are hypothetical: in a bus/breaker voltage level, the connection status of
+     * the terminals is the one of the working variant.
+     * <p>
+     * Depends on the working variant.
+     *
+     * @param isOpen tells whether a switch of this voltage level is considered as open
+     * @return the terminals of each bus of the hypothetical bus view
+     */
+    default List<List<Terminal>> computeBusViewTopology(Predicate<Switch> isOpen) {
+        throw new UnsupportedOperationException("Hypothetical bus view topology computation is not supported by this implementation");
+    }
 
     /**
      * Get a stream on all the Areas that this voltage level belongs to.

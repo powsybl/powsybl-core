@@ -593,6 +593,30 @@ class NodeBreakerTopologyModel extends AbstractTopologyModel {
     }
 
     @Override
+    public List<List<Terminal>> computeBusViewTopology(Predicate<Switch> isOpen) {
+        // same computation as CalculatedBusTopology::updateCache, with hypothetical switch positions and without
+        // creating any bus nor touching the cache of the working variant
+        List<TIntArrayList> components = graph.computeTraversalPartitions((v1, e, v2) -> {
+            SwitchImpl sw = graph.getEdgeObject(e);
+            return sw != null && isOpen.test(sw) ? TraverseResult.TERMINATE_PATH : TraverseResult.CONTINUE;
+        });
+        List<List<Terminal>> buses = new ArrayList<>();
+        for (TIntArrayList nodes : components) {
+            if (CALCULATED_BUS_CHECKER.isValid(graph, nodes)) {
+                List<Terminal> terminals = new ArrayList<>();
+                for (int i = 0; i < nodes.size(); i++) {
+                    NodeTerminal terminal = graph.getVertexObject(nodes.getQuick(i));
+                    if (terminal != null) {
+                        terminals.add(terminal);
+                    }
+                }
+                buses.add(terminals);
+            }
+        }
+        return buses;
+    }
+
+    @Override
     public Iterable<Terminal> getTerminals() {
         return FluentIterable.from(graph.getVerticesObj())
                 .filter(Predicates.notNull())
