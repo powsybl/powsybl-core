@@ -43,10 +43,19 @@ says which parts carry an estimate rather than mixing one with stale flows.
 | statusText             | String | -    | no       | Empty string  | The status in the implementation's own words                |
 | iterationCount         | int    | -    | yes      | -             | Iterations taken                                            |
 | referenceBusId         | String | -    | yes      | -             | The bus whose voltage angle was held fixed                  |
+| referenceBusIds        | List<String> | - | no    | `referenceBusId` alone | Every bus whose voltage angle was held fixed, `referenceBusId` first |
 | objectiveFunctionValue | double | -    | no       | `NaN`         | Weighted sum of squared residuals at the solution           |
 
 `referenceBusId` also identifies the component, since a component number would depend on
 traversal order and would not survive a topology change.
+
+With [ESTIMATE_OBSERVABLE_ISLANDS](parameters.md#param-se-unobservable-policy) the observable
+islands of a component are estimated separately. Nothing measured ties the angle of one island to
+the next, so each island has a reference bus of its own, and `referenceBusIds` lists them. The
+angles of two buses then compare only when both buses are in the same island, which
+[ObservabilityResult](#observabilityresult) tells through `getIsland(busId)`. The component still
+has one status, so `statusText` is where an implementation names the islands that hold no
+estimate.
 
 `objectiveFunctionValue` is the quantity a least-squares estimator minimizes, and it is what a
 chi-square test is computed from. An estimator in another family does not produce one and returns
@@ -60,6 +69,13 @@ chi-square test is computed from. An estimator in another family does not produc
 | voltageLevelId  | String | -       | yes      | -             | The voltage level holding the bus      |
 | v               | double | kV      | yes      | -             | Estimated voltage magnitude            |
 | angle           | double | degrees | yes      | -             | Estimated voltage angle                |
+| p               | double | MW      | no       | `NaN`         | Active power the equipment of the bus draws from it   |
+| q               | double | MVar    | no       | `NaN`         | Reactive power the equipment of the bus draws from it |
+
+`p` and `q` are what `Bus.getP()` and `Bus.getQ()` return once the flows are on the terminals:
+positive when the equipment consumes, with `p` summed over the generators, batteries, loads and
+converter stations of the bus, and `q` over the same devices plus its shunt compensators and
+static var compensators. Nothing is written for them, since IIDM computes both from the terminals.
 
 Buses are those of the bus view, and so is `referenceBusId` on a `ComponentResult`. The same
 identifier can name a different bus in each view, so an implementation working in the bus/breaker
@@ -107,7 +123,8 @@ quantity positive when flowing from the bus into the device:
 | i           | double | A    | no       | `NaN`         | Current magnitude |
 
 The estimated voltages fix what a bus injects in total, not how that total divides between the
-devices on it, so an injection is reported rather than derived.
+devices on it, so an injection is reported rather than derived. The total is `p` and `q` on
+`BusResult`.
 
 `MeasurementResult` is in the unit the measurement was given in:
 

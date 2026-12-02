@@ -91,6 +91,62 @@ class StateEstimationResultImplTest {
     }
 
     @Test
+    void aComponentEstimatedAsAWholeHasOneReferenceBus() {
+        assertEquals(List.of("BUS"), component().getReferenceBusIds());
+    }
+
+    @Test
+    void aComponentEstimatedIslandByIslandHasAReferenceBusForEach() {
+        List<String> referenceBusIds = new ArrayList<>(List.of("BUS", "OTHER_BUS"));
+
+        StateEstimationResult.ComponentResult result = new StateEstimationResultImpl.ComponentResultImpl(
+                StateEstimationResult.ComponentResult.Status.ESTIMATED, "one island left out", 4, referenceBusIds, 12.5);
+        referenceBusIds.clear();
+
+        assertEquals("BUS", result.getReferenceBusId(), "the first one identifies the component");
+        assertEquals(List.of("BUS", "OTHER_BUS"), result.getReferenceBusIds());
+    }
+
+    @Test
+    void aComponentRefusesToHaveNoReferenceBus() {
+        List<String> none = List.of();
+        assertThrows(IllegalArgumentException.class, () -> new StateEstimationResultImpl.ComponentResultImpl(
+                StateEstimationResult.ComponentResult.Status.ESTIMATED, null, 1, none, 12.5));
+    }
+
+    @Test
+    void anImplementationWithOneReferenceBusNeedsNoList() {
+        StateEstimationResult.ComponentResult result = new StateEstimationResult.ComponentResult() {
+            @Override
+            public Status getStatus() {
+                return Status.ESTIMATED;
+            }
+
+            @Override
+            public String getStatusText() {
+                return "";
+            }
+
+            @Override
+            public int getIterationCount() {
+                return 1;
+            }
+
+            @Override
+            public String getReferenceBusId() {
+                return "BUS";
+            }
+
+            @Override
+            public double getObjectiveFunctionValue() {
+                return Double.NaN;
+            }
+        };
+
+        assertEquals(List.of("BUS"), result.getReferenceBusIds());
+    }
+
+    @Test
     void anEstimatorInAnotherFamilyReportsNoObjectiveFunctionValue() {
         assertEquals(Double.NaN, new StateEstimationResultImpl.ComponentResultImpl(
                 StateEstimationResult.ComponentResult.Status.ESTIMATED, null, 1, "BUS", Double.NaN)
@@ -106,6 +162,45 @@ class StateEstimationResultImplTest {
         assertEquals("VL", result.getVoltageLevelId());
         assertEquals(398.5, result.getV());
         assertEquals(-2.75, result.getAngle());
+        assertEquals(Double.NaN, result.getP(), "an estimator that reports no bus powers leaves them NaN");
+        assertEquals(Double.NaN, result.getQ());
+    }
+
+    @Test
+    void aBusCarriesThePowerItsEquipmentDraws() {
+        StateEstimationResult.BusResult result =
+                new StateEstimationResultImpl.BusResultImpl("BUS", "VL", 398.5, -2.75, 120.0, -35.5);
+
+        assertEquals(120.0, result.getP());
+        assertEquals(-35.5, result.getQ());
+    }
+
+    @Test
+    void anImplementationWithoutBusPowersReportsNaN() {
+        StateEstimationResult.BusResult result = new StateEstimationResult.BusResult() {
+            @Override
+            public String getBusId() {
+                return "BUS";
+            }
+
+            @Override
+            public String getVoltageLevelId() {
+                return "VL";
+            }
+
+            @Override
+            public double getV() {
+                return 398.5;
+            }
+
+            @Override
+            public double getAngle() {
+                return -2.75;
+            }
+        };
+
+        assertEquals(Double.NaN, result.getP());
+        assertEquals(Double.NaN, result.getQ());
     }
 
     @Test

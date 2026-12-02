@@ -93,7 +93,7 @@ public interface StateEstimationResult extends Extendable<StateEstimationResult>
 
         /** Whether this component was estimated, and what stopped it when it was not. */
         enum Status {
-            /** The component was observable and the estimation converged on it. */
+            /** The estimation converged, on the whole component or on its observable islands. */
             ESTIMATED,
             /** The measurement set does not determine the state of this component. */
             UNOBSERVABLE,
@@ -103,7 +103,10 @@ public interface StateEstimationResult extends Extendable<StateEstimationResult>
             FAILED
         }
 
-        /** Whether this component was estimated. */
+        /**
+         * Whether this component was estimated. One status stands for all of its observable
+         * islands when they are estimated separately.
+         */
         Status getStatus();
 
         /**
@@ -123,6 +126,15 @@ public interface StateEstimationResult extends Extendable<StateEstimationResult>
         String getReferenceBusId();
 
         /**
+         * The buses whose voltage angles were held fixed, {@link #getReferenceBusId()} first. There
+         * is one per observable island when the islands of the component are estimated separately,
+         * and angles then compare only within an island.
+         */
+        default List<String> getReferenceBusIds() {
+            return List.of(getReferenceBusId());
+        }
+
+        /**
          * The weighted sum of squared residuals at the solution, the quantity a least-squares
          * estimator minimizes. {@code Double.NaN} when the implementation does not minimize one.
          */
@@ -132,7 +144,7 @@ public interface StateEstimationResult extends Extendable<StateEstimationResult>
 
     /**
      * The estimated state at one bus, in the units {@link com.powsybl.iidm.network.Bus} uses:
-     * kV for the magnitude, degrees for the angle.
+     * kV for the magnitude, degrees for the angle, MW and MVar for the powers.
      *
      * <p>Buses are those of the bus view, since the same identifier can name a different bus in
      * each view.</p>
@@ -150,6 +162,24 @@ public interface StateEstimationResult extends Extendable<StateEstimationResult>
 
         /** The estimated voltage angle, in degrees. */
         double getAngle();
+
+        /**
+         * The active power the equipment connected to the bus consumes, in MW, with the sign and
+         * scope of {@link com.powsybl.iidm.network.Bus#getP()}. {@code NaN} when the
+         * implementation does not produce it.
+         */
+        default double getP() {
+            return Double.NaN;
+        }
+
+        /**
+         * The reactive power the equipment connected to the bus consumes, in MVar, with the sign
+         * and scope of {@link com.powsybl.iidm.network.Bus#getQ()}. {@code NaN} when the
+         * implementation does not produce it.
+         */
+        default double getQ() {
+            return Double.NaN;
+        }
     }
 
     /**
