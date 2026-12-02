@@ -407,13 +407,15 @@ class GeneratorsValidationTest extends AbstractValidationTest {
     @Test
     void checkGeneratorsShouldFailWhenVoltageRegulatorDisabledAndQNotMatchTargetQ() {
         // Given
-        when(generator.isRegulating()).thenReturn(false);
+        when(generator.getVoltageRegulation().getMode()).thenReturn(RegulationMode.VOLTAGE);
+        when(generator.getVoltageRegulation().isRegulating()).thenReturn(false);
         // keep p consistent
         when(generator.getTargetP()).thenReturn(20.0);
         when(genTerminal.getP()).thenReturn(-20.0);
 
-        when(generator.getLocalTargetQ()).thenReturn(10.0);
-        when(genTerminal.getQ()).thenReturn(-12.0); // expected q = -targetQ = -10
+        when(generator.getRegulatingTargetQ()).thenReturn(10.0);
+        //qGen = -q = -5 is within [-10, 0]
+        when(genTerminal.getQ()).thenReturn(5.0); // expected q does not match -targetQ = -10
         // When
         boolean result = GeneratorsValidation.checkGenerator(generator, strictConfig, NullWriter.INSTANCE);
         // Then

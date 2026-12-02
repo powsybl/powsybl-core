@@ -66,7 +66,8 @@ public final class GeneratorsValidation {
         double targetP = gen.getTargetP();
         double targetQ = gen.getRegulatingTargetQ();
         double targetV = gen.getRegulatingTargetV();
-        String regulationMode = gen.getVoltageRegulation() != null ? gen.getVoltageRegulation().getMode().toString() : null;
+        String regulationMode = gen.getVoltageRegulation() != null && gen.getVoltageRegulation().getMode() != null
+                ? gen.getVoltageRegulation().getMode().name() : null;
         boolean regulating = gen.getVoltageRegulation() != null && gen.getVoltageRegulation().isRegulating();
         double minP = gen.getMinP();
         double maxP = gen.getMaxP();
