@@ -18,6 +18,7 @@ load-flow-action-simulator.md
 math-matrix.md
 network.md
 table-formatter.md
+timeseries.md
 ```
 
 ## Modules list
@@ -48,4 +49,4 @@ table-formatter.md
 - [dynamic-security-analysis-default-parameters](../../simulation/dynamic_security/configuration.md#parameters)
 - [table-formatter](table-formatter.md)
 - [math-matrix](math-matrix.md)
-
+- [timeseries](timeseries.md)
