@@ -10,6 +10,8 @@ package com.powsybl.loadflow.validation.io;
 import com.powsybl.commons.io.table.CsvTableFormatterFactory;
 import com.powsybl.commons.io.table.TableFormatterConfig;
 import com.powsybl.loadflow.validation.ValidationType;
+import com.powsybl.loadflow.validation.data.GeneratorData;
+import com.powsybl.loadflow.validation.data.SvcData;
 import com.powsybl.loadflow.validation.util.TwtTestData;
 
 import java.io.Writer;
@@ -242,136 +244,144 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
 
     @Override
     protected String getGeneratorsContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "characteristic", "value"),
-                           String.join(";", generatorId, "p", String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", generatorId, "q", String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", generatorId, "v", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", generatorId, "targetP", String.format(Locale.getDefault(), "%g", targetP)),
-                           String.join(";", generatorId, "targetQ", String.format(Locale.getDefault(), "%g", targetQ)),
-                           String.join(";", generatorId, "targetV", String.format(Locale.getDefault(), "%g", targetV)),
-                           String.join(";", generatorId, "expectedP", String.format(Locale.getDefault(), "%g", expectedP)));
+                           String.join(";", genData.generatorId(), "p", format(-genData.p())),
+                           String.join(";", genData.generatorId(), "q", format(-genData.q())),
+                           String.join(";", genData.generatorId(), "v", format(genData.v())),
+                           String.join(";", genData.generatorId(), "targetP", format(genData.targetP())),
+                           String.join(";", genData.generatorId(), "targetQ", format(genData.targetQ())),
+                           String.join(";", genData.generatorId(), "targetV", format(genData.targetV())),
+                           String.join(";", genData.generatorId(), "expectedP", format(genData.expectedP())));
     }
 
     @Override
     protected String getGeneratorsVerboseContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "characteristic", "value"),
-                           String.join(";", generatorId, "p", String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", generatorId, "q", String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", generatorId, "v", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", generatorId, "targetP", String.format(Locale.getDefault(), "%g", targetP)),
-                           String.join(";", generatorId, "targetQ", String.format(Locale.getDefault(), "%g", targetQ)),
-                           String.join(";", generatorId, "targetV", String.format(Locale.getDefault(), "%g", targetV)),
-                           String.join(";", generatorId, "expectedP", String.format(Locale.getDefault(), "%g", expectedP)),
-                           String.join(";", generatorId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected)),
-                           String.join(";", generatorId, "regulationMode", generatorRegulationMode),
-                           String.join(";", generatorId, "regulating", Boolean.toString(generatorRegulating)),
-                           String.join(";", generatorId, "minP", String.format(Locale.getDefault(), "%g", minP)),
-                           String.join(";", generatorId, "maxP", String.format(Locale.getDefault(), "%g", maxP)),
-                           String.join(";", generatorId, "minQ", String.format(Locale.getDefault(), "%g", minQ)),
-                           String.join(";", generatorId, "maxQ", String.format(Locale.getDefault(), "%g", maxQ)),
-                           String.join(";", generatorId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent)),
-                           String.join(";", generatorId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", genData.generatorId(), "p", format(-genData.p())),
+                           String.join(";", genData.generatorId(), "q", format(-genData.q())),
+                           String.join(";", genData.generatorId(), "v", format(genData.v())),
+                           String.join(";", genData.generatorId(), "targetP", format(genData.targetP())),
+                           String.join(";", genData.generatorId(), "targetQ", format(genData.targetQ())),
+                           String.join(";", genData.generatorId(), "targetV", format(genData.targetV())),
+                           String.join(";", genData.generatorId(), "expectedP", format(genData.expectedP())),
+                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(genData.connected())),
+                           String.join(";", genData.generatorId(), "regulationMode", genData.regulationMode()),
+                           String.join(";", genData.generatorId(), "regulating", Boolean.toString(genData.regulating())),
+                           String.join(";", genData.generatorId(), "minP", format(genData.minP())),
+                           String.join(";", genData.generatorId(), "maxP", format(genData.maxP())),
+                           String.join(";", genData.generatorId(), "minQ", format(genData.minQ())),
+                           String.join(";", genData.generatorId(), "maxQ", format(genData.maxQ())),
+                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(genData.mainComponent())),
+                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getGeneratorsCompareContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", generatorId, "p", String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", generatorId, "q", String.format(Locale.getDefault(), "%g", -q), String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", generatorId, "v", String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", generatorId, "targetP", String.format(Locale.getDefault(), "%g", targetP), String.format(Locale.getDefault(), "%g", targetP)),
-                           String.join(";", generatorId, "targetQ", String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetQ)),
-                           String.join(";", generatorId, "targetV", String.format(Locale.getDefault(), "%g", targetV), String.format(Locale.getDefault(), "%g", targetV)),
-                           String.join(";", generatorId, "expectedP", String.format(Locale.getDefault(), "%g", expectedP), String.format(Locale.getDefault(), "%g", expectedP)));
+                           String.join(";", genData.generatorId(), "p", format(-genData.p()), format(-genData.p())),
+                           String.join(";", genData.generatorId(), "q", format(-genData.q()), format(-genData.q())),
+                           String.join(";", genData.generatorId(), "v", format(genData.v()), format(genData.v())),
+                           String.join(";", genData.generatorId(), "targetP", format(genData.targetP()), format(genData.targetP())),
+                           String.join(";", genData.generatorId(), "targetQ", format(genData.targetQ()), format(genData.targetQ())),
+                           String.join(";", genData.generatorId(), "targetV", format(genData.targetV()), format(genData.targetV())),
+                           String.join(";", genData.generatorId(), "expectedP", format(genData.expectedP()), format(genData.expectedP())));
     }
 
     @Override
     protected String getGeneratorsCompareDifferentIdsContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
+        GeneratorData otherGenData = generatorData(OTHER_GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherGeneratorId, "p", "", String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", otherGeneratorId, "q", "", String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", otherGeneratorId, "v", "", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", otherGeneratorId, "targetP", "", String.format(Locale.getDefault(), "%g", targetP)),
-                           String.join(";", otherGeneratorId, "targetQ", "", String.format(Locale.getDefault(), "%g", targetQ)),
-                           String.join(";", otherGeneratorId, "targetV", "", String.format(Locale.getDefault(), "%g", targetV)),
-                           String.join(";", otherGeneratorId, "expectedP", "", String.format(Locale.getDefault(), "%g", expectedP)),
-                           String.join(";", generatorId, "p", String.format(Locale.getDefault(), "%g", -p), ""),
-                           String.join(";", generatorId, "q", String.format(Locale.getDefault(), "%g", -q), ""),
-                           String.join(";", generatorId, "v", String.format(Locale.getDefault(), "%g", v), ""),
-                           String.join(";", generatorId, "targetP", String.format(Locale.getDefault(), "%g", targetP), ""),
-                           String.join(";", generatorId, "targetQ", String.format(Locale.getDefault(), "%g", targetQ), ""),
-                           String.join(";", generatorId, "targetV", String.format(Locale.getDefault(), "%g", targetV), ""),
-                           String.join(";", generatorId, "expectedP", String.format(Locale.getDefault(), "%g", expectedP), ""));
+                           String.join(";", otherGenData.generatorId(), "p", "", format(-otherGenData.p())),
+                           String.join(";", otherGenData.generatorId(), "q", "", format(-otherGenData.q())),
+                           String.join(";", otherGenData.generatorId(), "v", "", format(otherGenData.v())),
+                           String.join(";", otherGenData.generatorId(), "targetP", "", format(otherGenData.targetP())),
+                           String.join(";", otherGenData.generatorId(), "targetQ", "", format(otherGenData.targetQ())),
+                           String.join(";", otherGenData.generatorId(), "targetV", "", format(otherGenData.targetV())),
+                           String.join(";", otherGenData.generatorId(), "expectedP", "", format(otherGenData.expectedP())),
+                           String.join(";", genData.generatorId(), "p", format(-genData.p()), ""),
+                           String.join(";", genData.generatorId(), "q", format(-genData.q()), ""),
+                           String.join(";", genData.generatorId(), "v", format(genData.v()), ""),
+                           String.join(";", genData.generatorId(), "targetP", format(genData.targetP()), ""),
+                           String.join(";", genData.generatorId(), "targetQ", format(genData.targetQ()), ""),
+                           String.join(";", genData.generatorId(), "targetV", format(genData.targetV()), ""),
+                           String.join(";", genData.generatorId(), "expectedP", format(genData.expectedP()), ""));
     }
 
     @Override
     protected String getGeneratorsCompareVerboseContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", generatorId, "p", String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", generatorId, "q", String.format(Locale.getDefault(), "%g", -q), String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", generatorId, "v", String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", generatorId, "targetP", String.format(Locale.getDefault(), "%g", targetP), String.format(Locale.getDefault(), "%g", targetP)),
-                           String.join(";", generatorId, "targetQ", String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetQ)),
-                           String.join(";", generatorId, "targetV", String.format(Locale.getDefault(), "%g", targetV), String.format(Locale.getDefault(), "%g", targetV)),
-                           String.join(";", generatorId, "expectedP", String.format(Locale.getDefault(), "%g", expectedP), String.format(Locale.getDefault(), "%g", expectedP)),
-                           String.join(";", generatorId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected), Boolean.toString(connected)),
-                           String.join(";", generatorId, "regulationMode", generatorRegulationMode, generatorRegulationMode),
-                           String.join(";", generatorId, "regulating", Boolean.toString(generatorRegulating), Boolean.toString(generatorRegulating)),
-                           String.join(";", generatorId, "minP", String.format(Locale.getDefault(), "%g", minP), String.format(Locale.getDefault(), "%g", minP)),
-                           String.join(";", generatorId, "maxP", String.format(Locale.getDefault(), "%g", maxP), String.format(Locale.getDefault(), "%g", maxP)),
-                           String.join(";", generatorId, "minQ", String.format(Locale.getDefault(), "%g", minQ), String.format(Locale.getDefault(), "%g", minQ)),
-                           String.join(";", generatorId, "maxQ", String.format(Locale.getDefault(), "%g", maxQ), String.format(Locale.getDefault(), "%g", maxQ)),
-                           String.join(";", generatorId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), Boolean.toString(mainComponent)),
-                           String.join(";", generatorId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", genData.generatorId(), "p", format(-genData.p()), format(-genData.p())),
+                           String.join(";", genData.generatorId(), "q", format(-genData.q()), format(-genData.q())),
+                           String.join(";", genData.generatorId(), "v", format(genData.v()), format(genData.v())),
+                           String.join(";", genData.generatorId(), "targetP", format(genData.targetP()), format(genData.targetP())),
+                           String.join(";", genData.generatorId(), "targetQ", format(genData.targetQ()), format(genData.targetQ())),
+                           String.join(";", genData.generatorId(), "targetV", format(genData.targetV()), format(genData.targetV())),
+                           String.join(";", genData.generatorId(), "expectedP", format(genData.expectedP()), format(genData.expectedP())),
+                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(genData.connected()), Boolean.toString(genData.connected())),
+                           String.join(";", genData.generatorId(), "regulationMode", genData.regulationMode(), genData.regulationMode()),
+                           String.join(";", genData.generatorId(), "regulating", Boolean.toString(genData.regulating()), Boolean.toString(genData.regulating())),
+                           String.join(";", genData.generatorId(), "minP", format(genData.minP()), format(genData.minP())),
+                           String.join(";", genData.generatorId(), "maxP", format(genData.maxP()), format(genData.maxP())),
+                           String.join(";", genData.generatorId(), "minQ", format(genData.minQ()), format(genData.minQ())),
+                           String.join(";", genData.generatorId(), "maxQ", format(genData.maxQ()), format(genData.maxQ())),
+                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), Boolean.toString(mainComponent)),
+                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getGeneratorsCompareDifferentIdsVerboseContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
+        GeneratorData otherGenData = generatorData(OTHER_GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherGeneratorId, "p", "", String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", otherGeneratorId, "q", "", String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", otherGeneratorId, "v", "", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", otherGeneratorId, "targetP", "", String.format(Locale.getDefault(), "%g", targetP)),
-                           String.join(";", otherGeneratorId, "targetQ", "", String.format(Locale.getDefault(), "%g", targetQ)),
-                           String.join(";", otherGeneratorId, "targetV", "", String.format(Locale.getDefault(), "%g", targetV)),
-                           String.join(";", otherGeneratorId, "expectedP", "", String.format(Locale.getDefault(), "%g", expectedP)),
-                           String.join(";", otherGeneratorId, AbstractValidationFormatterWriter.CONNECTED, "", Boolean.toString(connected)),
-                           String.join(";", otherGeneratorId, "regulationMode", "", generatorRegulationMode),
-                           String.join(";", otherGeneratorId, "regulating", "", Boolean.toString(generatorRegulating)),
-                           String.join(";", otherGeneratorId, "minP", "", String.format(Locale.getDefault(), "%g", minP)),
-                           String.join(";", otherGeneratorId, "maxP", "", String.format(Locale.getDefault(), "%g", maxP)),
-                           String.join(";", otherGeneratorId, "minQ", "", String.format(Locale.getDefault(), "%g", minQ)),
-                           String.join(";", otherGeneratorId, "maxQ", "", String.format(Locale.getDefault(), "%g", maxQ)),
-                           String.join(";", otherGeneratorId, AbstractValidationFormatterWriter.MAIN_COMPONENT, "", Boolean.toString(mainComponent)),
-                           String.join(";", otherGeneratorId, AbstractValidationFormatterWriter.VALIDATION, "", AbstractValidationFormatterWriter.SUCCESS),
-                           String.join(";", generatorId, "p", String.format(Locale.getDefault(), "%g", -p), ""),
-                           String.join(";", generatorId, "q", String.format(Locale.getDefault(), "%g", -q), ""),
-                           String.join(";", generatorId, "v", String.format(Locale.getDefault(), "%g", v), ""),
-                           String.join(";", generatorId, "targetP", String.format(Locale.getDefault(), "%g", targetP), ""),
-                           String.join(";", generatorId, "targetQ", String.format(Locale.getDefault(), "%g", targetQ), ""),
-                           String.join(";", generatorId, "targetV", String.format(Locale.getDefault(), "%g", targetV), ""),
-                           String.join(";", generatorId, "expectedP", String.format(Locale.getDefault(), "%g", expectedP), ""),
-                           String.join(";", generatorId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected), ""),
-                           String.join(";", generatorId, "regulationMode", generatorRegulationMode, ""),
-                           String.join(";", generatorId, "regulating", Boolean.toString(generatorRegulating), ""),
-                           String.join(";", generatorId, "minP", String.format(Locale.getDefault(), "%g", minP), ""),
-                           String.join(";", generatorId, "maxP", String.format(Locale.getDefault(), "%g", maxP), ""),
-                           String.join(";", generatorId, "minQ", String.format(Locale.getDefault(), "%g", minQ), ""),
-                           String.join(";", generatorId, "maxQ", String.format(Locale.getDefault(), "%g", maxQ), ""),
-                           String.join(";", generatorId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), ""),
-                           String.join(";", generatorId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, ""));
+                           String.join(";", otherGenData.generatorId(), "p", "", format(-otherGenData.p())),
+                           String.join(";", otherGenData.generatorId(), "q", "", format(-otherGenData.q())),
+                           String.join(";", otherGenData.generatorId(), "v", "", format(otherGenData.v())),
+                           String.join(";", otherGenData.generatorId(), "targetP", "", format(otherGenData.targetP())),
+                           String.join(";", otherGenData.generatorId(), "targetQ", "", format(otherGenData.targetQ())),
+                           String.join(";", otherGenData.generatorId(), "targetV", "", format(otherGenData.targetV())),
+                           String.join(";", otherGenData.generatorId(), "expectedP", "", format(otherGenData.expectedP())),
+                           String.join(";", otherGenData.generatorId(), AbstractValidationFormatterWriter.CONNECTED, "", Boolean.toString(otherGenData.connected())),
+                           String.join(";", otherGenData.generatorId(), "regulationMode", "", otherGenData.regulationMode()),
+                           String.join(";", otherGenData.generatorId(), "regulating", "", Boolean.toString(otherGenData.regulating())),
+                           String.join(";", otherGenData.generatorId(), "minP", "", format(otherGenData.minP())),
+                           String.join(";", otherGenData.generatorId(), "maxP", "", format(otherGenData.maxP())),
+                           String.join(";", otherGenData.generatorId(), "minQ", "", format(otherGenData.minQ())),
+                           String.join(";", otherGenData.generatorId(), "maxQ", "", format(otherGenData.maxQ())),
+                           String.join(";", otherGenData.generatorId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, "", Boolean.toString(otherGenData.mainComponent())),
+                           String.join(";", otherGenData.generatorId(), AbstractValidationFormatterWriter.VALIDATION, "", AbstractValidationFormatterWriter.SUCCESS),
+                           String.join(";", genData.generatorId(), "p", format(-genData.p()), ""),
+                           String.join(";", genData.generatorId(), "q", format(-genData.q()), ""),
+                           String.join(";", genData.generatorId(), "v", format(genData.v()), ""),
+                           String.join(";", genData.generatorId(), "targetP", format(genData.targetP()), ""),
+                           String.join(";", genData.generatorId(), "targetQ", format(genData.targetQ()), ""),
+                           String.join(";", genData.generatorId(), "targetV", format(genData.targetV()), ""),
+                           String.join(";", genData.generatorId(), "expectedP", format(genData.expectedP()), ""),
+                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(genData.connected()), ""),
+                           String.join(";", genData.generatorId(), "regulationMode", genData.regulationMode(), ""),
+                           String.join(";", genData.generatorId(), "regulating", Boolean.toString(genData.connected()), ""),
+                           String.join(";", genData.generatorId(), "minP", format(genData.minP()), ""),
+                           String.join(";", genData.generatorId(), "maxP", format(genData.maxP()), ""),
+                           String.join(";", genData.generatorId(), "minQ", format(genData.minQ()), ""),
+                           String.join(";", genData.generatorId(), "maxQ", format(genData.maxQ()), ""),
+                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(genData.mainComponent()), ""),
+                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, ""));
     }
 
     @Override
@@ -540,134 +550,139 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
 
     @Override
     protected String getSvcsContent() {
+        SvcData svcData = svcData(SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "characteristic", "value"),
-                           String.join(";", svcId, "p", String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", svcId, "q", String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", svcId, "vControlled", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", svcId, "vController", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.NOMINAL_V, String.format(Locale.getDefault(), "%g", nominalV)),
-                           String.join(";", svcId, "reactivePowerSetpoint", String.format(Locale.getDefault(), "%g", reactivePowerSetpoint)),
-                           String.join(";", svcId, "voltageSetpoint", String.format(Locale.getDefault(), "%g", voltageSetpoint)));
+                           String.join(";", svcData.svcId(), "p", format(-svcData.p())),
+                           String.join(";", svcData.svcId(), "q", format(-svcData.q())),
+                           String.join(";", svcData.svcId(), "vControlled", format(svcData.vControlled())),
+                           String.join(";", svcData.svcId(), "vController", format(svcData.vControlled())),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.NOMINAL_V, format(svcData.nominalVcontroller())),
+                           String.join(";", svcData.svcId(), "reactivePowerSetpoint", format(svcData.reactivePowerSetpoint())),
+                           String.join(";", svcData.svcId(), "voltageSetpoint", format(svcData.voltageSetpoint())));
     }
 
     @Override
     protected String getSvcsVerboseContent() {
+        SvcData svcData = svcData(SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "characteristic", "value"),
-                           String.join(";", svcId, "p", String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", svcId, "q", String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", svcId, "vControlled", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", svcId, "vController", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.NOMINAL_V, String.format(Locale.getDefault(), "%g", nominalV)),
-                           String.join(";", svcId, "reactivePowerSetpoint", String.format(Locale.getDefault(), "%g", reactivePowerSetpoint)),
-                           String.join(";", svcId, "voltageSetpoint", String.format(Locale.getDefault(), "%g", voltageSetpoint)),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected)),
-                           String.join(";", svcId, "regulationMode", regulationMode.name()),
-                           String.join(";", svcId, "regulating", Boolean.toString(regulating)),
-                           String.join(";", svcId, "bMin", String.format(Locale.getDefault(), "%g", bMin)),
-                           String.join(";", svcId, "bMax", String.format(Locale.getDefault(), "%g", bMax)),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent)),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", svcData.svcId(), "p", format(-svcData.p())),
+                           String.join(";", svcData.svcId(), "q", format(-svcData.q())),
+                           String.join(";", svcData.svcId(), "vControlled", format(svcData.vControlled())),
+                           String.join(";", svcData.svcId(), "vController", format(svcData.vControlled())),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.NOMINAL_V, format(svcData.nominalVcontroller())),
+                           String.join(";", svcData.svcId(), "reactivePowerSetpoint", format(svcData.reactivePowerSetpoint())),
+                           String.join(";", svcData.svcId(), "voltageSetpoint", format(svcData.voltageSetpoint())),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(svcData.connected())),
+                           String.join(";", svcData.svcId(), "regulationMode", svcData.regulationMode().name()),
+                           String.join(";", svcData.svcId(), "regulating", Boolean.toString(svcData.regulating())),
+                           String.join(";", svcData.svcId(), "bMin", format(svcData.bMin())),
+                           String.join(";", svcData.svcId(), "bMax", format(svcData.bMax())),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent)),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getSvcsCompareContent() {
+        SvcData svcData = svcData(SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", svcId, "p", String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", svcId, "q", String.format(Locale.getDefault(), "%g", -q), String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", svcId, "vControlled", String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", svcId, "vController", String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.NOMINAL_V,
-                               String.format(Locale.getDefault(), "%g", nominalV), String.format(Locale.getDefault(), "%g", nominalV)),
-                           String.join(";", svcId, "reactivePowerSetpoint",
-                               String.format(Locale.getDefault(), "%g", reactivePowerSetpoint), String.format(Locale.getDefault(), "%g", reactivePowerSetpoint)),
-                           String.join(";", svcId, "voltageSetpoint",
-                               String.format(Locale.getDefault(), "%g", voltageSetpoint), String.format(Locale.getDefault(), "%g", voltageSetpoint)));
+                           String.join(";", svcData.svcId(), "p", format(-svcData.p()), format(-svcData.p())),
+                           String.join(";", svcData.svcId(), "q", format(-svcData.q()), format(-svcData.q())),
+                           String.join(";", svcData.svcId(), "vControlled", format(svcData.vControlled()), format(svcData.vControlled())),
+                           String.join(";", svcData.svcId(), "vController", format(svcData.vControlled()), format(svcData.vControlled())),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.NOMINAL_V, format(svcData.nominalVcontroller()), format(svcData.nominalVcontroller())),
+                           String.join(";", svcData.svcId(), "reactivePowerSetpoint", format(svcData.reactivePowerSetpoint()), format(svcData.reactivePowerSetpoint())),
+                           String.join(";", svcData.svcId(), "voltageSetpoint", format(svcData.voltageSetpoint()), format(svcData.voltageSetpoint())));
     }
 
     @Override
     protected String getSvcsCompareDifferentIdsContent() {
+        SvcData svcData = svcData(SVC_ID);
+        SvcData otherSvcData = svcData(OTHER_SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherSvcId, "p", "", String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", otherSvcId, "q", "", String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", otherSvcId, "vControlled", "", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", otherSvcId, "vController", "", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", otherSvcId, AbstractValidationFormatterWriter.NOMINAL_V, "", String.format(Locale.getDefault(), "%g", nominalV)),
-                           String.join(";", otherSvcId, "reactivePowerSetpoint", "", String.format(Locale.getDefault(), "%g", reactivePowerSetpoint)),
-                           String.join(";", otherSvcId, "voltageSetpoint", "", String.format(Locale.getDefault(), "%g", voltageSetpoint)),
-                           String.join(";", svcId, "p", String.format(Locale.getDefault(), "%g", -p), ""),
-                           String.join(";", svcId, "q", String.format(Locale.getDefault(), "%g", -q), ""),
-                           String.join(";", svcId, "vControlled", String.format(Locale.getDefault(), "%g", v), ""),
-                           String.join(";", svcId, "vController", String.format(Locale.getDefault(), "%g", v), ""),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.NOMINAL_V, String.format(Locale.getDefault(), "%g", nominalV), ""),
-                           String.join(";", svcId, "reactivePowerSetpoint", String.format(Locale.getDefault(), "%g", reactivePowerSetpoint), ""),
-                           String.join(";", svcId, "voltageSetpoint", String.format(Locale.getDefault(), "%g", voltageSetpoint), ""));
+                           String.join(";", otherSvcData.svcId(), "p", "", format(-otherSvcData.p())),
+                           String.join(";", otherSvcData.svcId(), "q", "", format(-otherSvcData.q())),
+                           String.join(";", otherSvcData.svcId(), "vControlled", "", format(otherSvcData.vControlled())),
+                           String.join(";", otherSvcData.svcId(), "vController", "", format(otherSvcData.vControlled())),
+                           String.join(";", otherSvcData.svcId(), AbstractValidationFormatterWriter.NOMINAL_V, "", format(otherSvcData.nominalVcontroller())),
+                           String.join(";", otherSvcData.svcId(), "reactivePowerSetpoint", "", format(otherSvcData.reactivePowerSetpoint())),
+                           String.join(";", otherSvcData.svcId(), "voltageSetpoint", "", format(otherSvcData.voltageSetpoint())),
+                           String.join(";", svcData.svcId(), "p", format(-svcData.p()), ""),
+                           String.join(";", svcData.svcId(), "q", format(-svcData.q()), ""),
+                           String.join(";", svcData.svcId(), "vControlled", format(svcData.vControlled()), ""),
+                           String.join(";", svcData.svcId(), "vController", format(svcData.vControlled()), ""),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.NOMINAL_V, format(svcData.nominalVcontroller()), ""),
+                           String.join(";", svcData.svcId(), "reactivePowerSetpoint", format(svcData.reactivePowerSetpoint()), ""),
+                           String.join(";", svcData.svcId(), "voltageSetpoint", format(svcData.voltageSetpoint()), ""));
     }
 
     @Override
     protected String getSvcsCompareVerboseContent() {
+        SvcData svcData = svcData(SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", svcId, "p", String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", svcId, "q", String.format(Locale.getDefault(), "%g", -q), String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", svcId, "vControlled", String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", svcId, "vController", String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.NOMINAL_V,
-                               String.format(Locale.getDefault(), "%g", nominalV), String.format(Locale.getDefault(), "%g", nominalV)),
-                           String.join(";", svcId, "reactivePowerSetpoint",
-                               String.format(Locale.getDefault(), "%g", reactivePowerSetpoint), String.format(Locale.getDefault(), "%g", reactivePowerSetpoint)),
-                           String.join(";", svcId, "voltageSetpoint",
-                               String.format(Locale.getDefault(), "%g", voltageSetpoint), String.format(Locale.getDefault(), "%g", voltageSetpoint)),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected), Boolean.toString(connected)),
-                           String.join(";", svcId, "regulationMode", regulationMode.name(), regulationMode.name()),
-                           String.join(";", svcId, "regulating", Boolean.toString(regulating), Boolean.toString(regulating)),
-                           String.join(";", svcId, "bMin", String.format(Locale.getDefault(), "%g", bMin), String.format(Locale.getDefault(), "%g", bMin)),
-                           String.join(";", svcId, "bMax", String.format(Locale.getDefault(), "%g", bMax), String.format(Locale.getDefault(), "%g", bMax)),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), Boolean.toString(mainComponent)),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", svcData.svcId(), "p", format(-svcData.p()), format(-svcData.p())),
+                           String.join(";", svcData.svcId(), "q", format(-svcData.q()), format(-svcData.q())),
+                           String.join(";", svcData.svcId(), "vControlled", format(svcData.vControlled()), format(svcData.vControlled())),
+                           String.join(";", svcData.svcId(), "vController", format(svcData.vControlled()), format(svcData.vControlled())),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.NOMINAL_V,
+                               format(svcData.nominalVcontroller()), format(svcData.nominalVcontroller())),
+                           String.join(";", svcData.svcId(), "reactivePowerSetpoint",
+                               format(svcData.reactivePowerSetpoint()), format(svcData.reactivePowerSetpoint())),
+                           String.join(";", svcData.svcId(), "voltageSetpoint",
+                               format(svcData.voltageSetpoint()), format(svcData.voltageSetpoint())),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(svcData.connected()), Boolean.toString(svcData.connected())),
+                           String.join(";", svcData.svcId(), "regulationMode", svcData.regulationMode().name(), svcData.regulationMode().name()),
+                           String.join(";", svcData.svcId(), "regulating", Boolean.toString(svcData.regulating()), Boolean.toString(svcData.regulating())),
+                           String.join(";", svcData.svcId(), "bMin", format(svcData.bMin()), format(svcData.bMin())),
+                           String.join(";", svcData.svcId(), "bMax", format(svcData.bMax()), format(svcData.bMax())),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), Boolean.toString(mainComponent)),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getSvcsCompareDifferentIdsVerboseContent() {
+        SvcData svcData = svcData(SVC_ID);
+        SvcData otherSvcData = svcData(OTHER_SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherSvcId, "p", "", String.format(Locale.getDefault(), "%g", -p)),
-                           String.join(";", otherSvcId, "q", "", String.format(Locale.getDefault(), "%g", -q)),
-                           String.join(";", otherSvcId, "vControlled", "", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", otherSvcId, "vController", "", String.format(Locale.getDefault(), "%g", v)),
-                           String.join(";", otherSvcId, AbstractValidationFormatterWriter.NOMINAL_V, "", String.format(Locale.getDefault(), "%g", nominalV)),
-                           String.join(";", otherSvcId, "reactivePowerSetpoint", "", String.format(Locale.getDefault(), "%g", reactivePowerSetpoint)),
-                           String.join(";", otherSvcId, "voltageSetpoint", "", String.format(Locale.getDefault(), "%g", voltageSetpoint)),
-                           String.join(";", otherSvcId, AbstractValidationFormatterWriter.CONNECTED, "", Boolean.toString(connected)),
-                           String.join(";", otherSvcId, "regulationMode", "", regulationMode.name()),
-                           String.join(";", otherSvcId, "regulating", "", Boolean.toString(regulating)),
-                           String.join(";", otherSvcId, "bMin", "", String.format(Locale.getDefault(), "%g", bMin)),
-                           String.join(";", otherSvcId, "bMax", "", String.format(Locale.getDefault(), "%g", bMax)),
-                           String.join(";", otherSvcId, AbstractValidationFormatterWriter.MAIN_COMPONENT, "", Boolean.toString(mainComponent)),
-                           String.join(";", otherSvcId, AbstractValidationFormatterWriter.VALIDATION, "", AbstractValidationFormatterWriter.SUCCESS),
-                           String.join(";", svcId, "p", String.format(Locale.getDefault(), "%g", -p), ""),
-                           String.join(";", svcId, "q", String.format(Locale.getDefault(), "%g", -q), ""),
-                           String.join(";", svcId, "vControlled", String.format(Locale.getDefault(), "%g", v), ""),
-                           String.join(";", svcId, "vController", String.format(Locale.getDefault(), "%g", v), ""),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.NOMINAL_V, String.format(Locale.getDefault(), "%g", nominalV), ""),
-                           String.join(";", svcId, "reactivePowerSetpoint", String.format(Locale.getDefault(), "%g", reactivePowerSetpoint), ""),
-                           String.join(";", svcId, "voltageSetpoint", String.format(Locale.getDefault(), "%g", voltageSetpoint), ""),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected), ""),
-                           String.join(";", svcId, "regulationMode", regulationMode.name(), ""),
-                           String.join(";", svcId, "regulating", Boolean.toString(regulating), ""),
-                           String.join(";", svcId, "bMin", String.format(Locale.getDefault(), "%g", bMin), ""),
-                           String.join(";", svcId, "bMax", String.format(Locale.getDefault(), "%g", bMax), ""),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), ""),
-                           String.join(";", svcId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, ""));
+                           String.join(";", otherSvcData.svcId(), "p", "", format(-otherSvcData.p())),
+                           String.join(";", otherSvcData.svcId(), "q", "", format(-otherSvcData.q())),
+                           String.join(";", otherSvcData.svcId(), "vControlled", "", format(otherSvcData.vControlled())),
+                           String.join(";", otherSvcData.svcId(), "vController", "", format(otherSvcData.vControlled())),
+                           String.join(";", otherSvcData.svcId(), AbstractValidationFormatterWriter.NOMINAL_V, "", format(otherSvcData.nominalVcontroller())),
+                           String.join(";", otherSvcData.svcId(), "reactivePowerSetpoint", "", format(otherSvcData.reactivePowerSetpoint())),
+                           String.join(";", otherSvcData.svcId(), "voltageSetpoint", "", format(otherSvcData.voltageSetpoint())),
+                           String.join(";", otherSvcData.svcId(), AbstractValidationFormatterWriter.CONNECTED, "", Boolean.toString(otherSvcData.connected())),
+                           String.join(";", otherSvcData.svcId(), "regulationMode", "", otherSvcData.regulationMode().name()),
+                           String.join(";", otherSvcData.svcId(), "regulating", "", Boolean.toString(otherSvcData.regulating())),
+                           String.join(";", otherSvcData.svcId(), "bMin", "", format(otherSvcData.bMin())),
+                           String.join(";", otherSvcData.svcId(), "bMax", "", format(otherSvcData.bMax())),
+                           String.join(";", otherSvcData.svcId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, "", Boolean.toString(otherSvcData.mainComponent())),
+                           String.join(";", otherSvcData.svcId(), AbstractValidationFormatterWriter.VALIDATION, "", AbstractValidationFormatterWriter.SUCCESS),
+                           String.join(";", svcData.svcId(), "p", format(-otherSvcData.p()), ""),
+                           String.join(";", svcData.svcId(), "q", format(-otherSvcData.q()), ""),
+                           String.join(";", svcData.svcId(), "vControlled", format(svcData.vControlled()), ""),
+                           String.join(";", svcData.svcId(), "vController", format(svcData.vControlled()), ""),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.NOMINAL_V, format(svcData.nominalVcontroller()), ""),
+                           String.join(";", svcData.svcId(), "reactivePowerSetpoint", format(svcData.reactivePowerSetpoint()), ""),
+                           String.join(";", svcData.svcId(), "voltageSetpoint", format(svcData.voltageSetpoint()), ""),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(otherSvcData.connected()), ""),
+                           String.join(";", svcData.svcId(), "regulationMode", otherSvcData.regulationMode().name(), ""),
+                           String.join(";", svcData.svcId(), "regulating", Boolean.toString(otherSvcData.regulating()), ""),
+                           String.join(";", svcData.svcId(), "bMin", format(svcData.bMin()), ""),
+                           String.join(";", svcData.svcId(), "bMax", format(svcData.bMax()), ""),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), ""),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, ""));
     }
 
     @Override
@@ -696,7 +711,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", shuntId, "maximumSectionCount", Integer.toString(maximumSectionCount)),
                            String.join(";", shuntId, "bPerSection", String.format(Locale.getDefault(), "%g", bPerSection)),
                            String.join(";", shuntId, "v", String.format(Locale.getDefault(), "%g", vShunt)),
-                           String.join(";", shuntId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected)),
+                           String.join(";", shuntId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connectedShunt)),
                            String.join(";", shuntId, "qMax", String.format(Locale.getDefault(), "%g", qMax)),
                            String.join(";", shuntId, AbstractValidationFormatterWriter.NOMINAL_V, String.format(Locale.getDefault(), "%g", nominalV)),
                            String.join(";", shuntId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent)),
@@ -735,7 +750,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", shuntId, "maximumSectionCount", Integer.toString(maximumSectionCount), Integer.toString(maximumSectionCount)),
                            String.join(";", shuntId, "bPerSection", String.format(Locale.getDefault(), "%g", bPerSection), String.format(Locale.getDefault(), "%g", bPerSection)),
                            String.join(";", shuntId, "v", String.format(Locale.getDefault(), "%g", vShunt), String.format(Locale.getDefault(), "%g", vShunt)),
-                           String.join(";", shuntId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected), Boolean.toString(connected)),
+                           String.join(";", shuntId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connectedShunt), Boolean.toString(connectedShunt)),
                            String.join(";", shuntId, "qMax", String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", qMax)),
                            String.join(";", shuntId, AbstractValidationFormatterWriter.NOMINAL_V,
                                String.format(Locale.getDefault(), "%g", nominalV), String.format(Locale.getDefault(), "%g", nominalV)),
@@ -755,7 +770,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", otherShuntId, "maximumSectionCount", "", Integer.toString(maximumSectionCount)),
                            String.join(";", otherShuntId, "bPerSection", "", String.format(Locale.getDefault(), "%g", bPerSection)),
                            String.join(";", otherShuntId, "v", "", String.format(Locale.getDefault(), "%g", vShunt)),
-                           String.join(";", otherShuntId, AbstractValidationFormatterWriter.CONNECTED, "", Boolean.toString(connected)),
+                           String.join(";", otherShuntId, AbstractValidationFormatterWriter.CONNECTED, "", Boolean.toString(connectedShunt)),
                            String.join(";", otherShuntId, "qMax", "", String.format(Locale.getDefault(), "%g", qMax)),
                            String.join(";", otherShuntId, AbstractValidationFormatterWriter.NOMINAL_V, "", String.format(Locale.getDefault(), "%g", nominalV)),
                            String.join(";", otherShuntId, AbstractValidationFormatterWriter.MAIN_COMPONENT, "", Boolean.toString(mainComponent)),
@@ -767,7 +782,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", shuntId, "maximumSectionCount", Integer.toString(maximumSectionCount), ""),
                            String.join(";", shuntId, "bPerSection", String.format(Locale.getDefault(), "%g", bPerSection), ""),
                            String.join(";", shuntId, "v", String.format(Locale.getDefault(), "%g", vShunt), ""),
-                           String.join(";", shuntId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected), ""),
+                           String.join(";", shuntId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connectedShunt), ""),
                            String.join(";", shuntId, "qMax", String.format(Locale.getDefault(), "%g", qMax), ""),
                            String.join(";", shuntId, AbstractValidationFormatterWriter.NOMINAL_V, String.format(Locale.getDefault(), "%g", nominalV), ""),
                            String.join(";", shuntId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), ""),
@@ -806,7 +821,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", twtId, "tapChangerTargetV", String.format(Locale.getDefault(), "%g", twtTargetV)),
                            String.join(";", twtId, "regulatedSide", regulatedSide.name()),
                            String.join(";", twtId, "v", String.format(Locale.getDefault(), "%g", twtV)),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected)),
+                           String.join(";", twtId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connectedShunt)),
                            String.join(";", twtId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent)),
                            String.join(";", twtId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS));
     }
@@ -851,7 +866,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", twtId, "tapChangerTargetV", String.format(Locale.getDefault(), "%g", twtTargetV), String.format(Locale.getDefault(), "%g", twtTargetV)),
                            String.join(";", twtId, "regulatedSide", regulatedSide.name(), regulatedSide.name()),
                            String.join(";", twtId, "v", String.format(Locale.getDefault(), "%g", twtV), String.format(Locale.getDefault(), "%g", twtV)),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected), Boolean.toString(connected)),
+                           String.join(";", twtId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connectedTwt), Boolean.toString(connectedTwt)),
                            String.join(";", twtId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), Boolean.toString(mainComponent)),
                            String.join(";", twtId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, AbstractValidationFormatterWriter.SUCCESS));
     }
@@ -873,7 +888,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", otherTwtId, "tapChangerTargetV", "", String.format(Locale.getDefault(), "%g", twtTargetV)),
                            String.join(";", otherTwtId, "regulatedSide", "", regulatedSide.name()),
                            String.join(";", otherTwtId, "v", "", String.format(Locale.getDefault(), "%g", twtV)),
-                           String.join(";", otherTwtId, AbstractValidationFormatterWriter.CONNECTED, "", Boolean.toString(connected)),
+                           String.join(";", otherTwtId, AbstractValidationFormatterWriter.CONNECTED, "", Boolean.toString(connectedTwt)),
                            String.join(";", otherTwtId, AbstractValidationFormatterWriter.MAIN_COMPONENT, "", Boolean.toString(mainComponent)),
                            String.join(";", otherTwtId, AbstractValidationFormatterWriter.VALIDATION, "", AbstractValidationFormatterWriter.SUCCESS),
                            String.join(";", twtId, "error", String.format(Locale.getDefault(), "%g", error), ""),
@@ -888,7 +903,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", twtId, "tapChangerTargetV", String.format(Locale.getDefault(), "%g", twtTargetV), ""),
                            String.join(";", twtId, "regulatedSide", regulatedSide.name(), ""),
                            String.join(";", twtId, "v", String.format(Locale.getDefault(), "%g", twtV), ""),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connected), ""),
+                           String.join(";", twtId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connectedTwt), ""),
                            String.join(";", twtId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), ""),
                            String.join(";", twtId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, ""));
     }

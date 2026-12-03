@@ -10,9 +10,12 @@ package com.powsybl.loadflow.validation.io;
 import com.powsybl.commons.io.table.CsvTableFormatterFactory;
 import com.powsybl.commons.io.table.TableFormatterConfig;
 import com.powsybl.loadflow.validation.ValidationType;
+import com.powsybl.loadflow.validation.data.GeneratorData;
+import com.powsybl.loadflow.validation.data.SvcData;
 import com.powsybl.loadflow.validation.util.TwtTestData;
 
 import java.io.Writer;
+import java.util.Collections;
 import java.util.Locale;
 
 /**
@@ -293,35 +296,39 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
 
     @Override
     protected String getGeneratorsContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
         return String.join(System.lineSeparator(),
-                           "test " + ValidationType.GENERATORS + " check",
-                           String.join(";", "id", "p", "q", "v", "targetP", "targetQ", "targetV", "expectedP"),
-                           String.join(";", generatorId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
-                                       String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP)));
+                "test " + ValidationType.GENERATORS + " check",
+                String.join(";", "id", "p", "q", "v", "targetP", "targetQ", "targetV", "expectedP"),
+                String.join(";", genData.generatorId(),
+                        format(-genData.p()), format(-genData.q()),
+                        format(genData.v()), format(genData.targetP()),
+                        format(genData.targetQ()), format(genData.targetV()),
+                        format(genData.expectedP())));
     }
 
     @Override
     protected String getGeneratorsVerboseContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "p", "q", "v", "targetP", "targetQ", "targetV", "expectedP", AbstractValidationFormatterWriter.CONNECTED,
-                                       "regulationMode", "regulating", "minP", "maxP", "minQ", "maxQ", AbstractValidationFormatterWriter.MAIN_COMPONENT,
-                                       AbstractValidationFormatterWriter.VALIDATION),
-                           String.join(";", generatorId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
-                                       String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP), Boolean.toString(connected), generatorRegulationMode, Boolean.toString(generatorRegulating),
-                                       String.format(Locale.getDefault(), "%g", minP), String.format(Locale.getDefault(), "%g", maxP),
-                                       String.format(Locale.getDefault(), "%g", minQ), String.format(Locale.getDefault(), "%g", maxQ),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
+                                   "regulationMode", "regulating", "minP", "maxP", "minQ", "maxQ", AbstractValidationFormatterWriter.MAIN_COMPONENT,
+                                   AbstractValidationFormatterWriter.VALIDATION),
+                           String.join(";", genData.generatorId(),
+                                   format(-genData.p()), format(-genData.q()),
+                                   format(genData.v()), format(genData.targetP()),
+                                   format(genData.targetQ()), format(genData.targetV()),
+                                   format(genData.expectedP()), Boolean.toString(genData.connected()),
+                                   genData.regulationMode(), Boolean.toString(genData.regulating()),
+                                   format(genData.minP()), format(genData.maxP()),
+                                   format(genData.minQ()), format(genData.maxQ()),
+                                   Boolean.toString(genData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getGeneratorsCompareContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "p", "q", "v", "targetP", "targetQ", "targetV", "expectedP",
@@ -332,19 +339,21 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "targetQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "targetV" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "expectedP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", generatorId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
-                                       String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP),
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
-                                       String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP)));
+                           String.join(";", genData.generatorId(),
+                                   format(-genData.p()), format(-genData.q()),
+                                   format(genData.v()), format(genData.targetP()),
+                                   format(genData.targetQ()), format(genData.targetV()),
+                                   format(genData.expectedP()),
+                                   format(-genData.p()), format(-genData.q()),
+                                   format(genData.v()), format(genData.targetP()),
+                                   format(genData.targetQ()), format(genData.targetV()),
+                                   format(genData.expectedP())));
     }
 
     @Override
     protected String getGeneratorsCompareDifferentIdsContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
+        GeneratorData otherGenData = generatorData(OTHER_GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "p", "q", "v", "targetP", "targetQ", "targetV", "expectedP",
@@ -355,21 +364,23 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "targetQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "targetV" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "expectedP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherGeneratorId,
-                                       "", "", "", "", "", "", "",
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
-                                       String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP)),
-                           String.join(";", generatorId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
-                                       String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP), "", "", "", "", "", "", ""));
+                           String.join(";", otherGenData.generatorId(),
+                                   String.join(";", Collections.nCopies(7, "")),
+                                   format(-otherGenData.p()), format(-otherGenData.q()),
+                                   format(otherGenData.v()), format(otherGenData.targetP()),
+                                   format(otherGenData.targetQ()), format(otherGenData.targetV()),
+                                   format(otherGenData.expectedP())),
+                           String.join(";", genData.generatorId(),
+                                   format(-genData.p()), format(-genData.q()),
+                                   format(genData.v()), format(genData.targetP()),
+                                   format(genData.targetQ()), format(genData.targetV()),
+                                   format(genData.expectedP()),
+                                   String.join(";", Collections.nCopies(7, ""))));
     }
 
     @Override
     protected String getGeneratorsCompareVerboseContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "p", "q", "v", "targetP", "targetQ", "targetV", "expectedP", AbstractValidationFormatterWriter.CONNECTED,
@@ -391,25 +402,29 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "maxQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", generatorId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
-                                       String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP), Boolean.toString(connected), generatorRegulationMode, Boolean.toString(generatorRegulating),
-                                       String.format(Locale.getDefault(), "%g", minP), String.format(Locale.getDefault(), "%g", maxP),
-                                       String.format(Locale.getDefault(), "%g", minQ), String.format(Locale.getDefault(), "%g", maxQ),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
-                                       String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP), Boolean.toString(connected), generatorRegulationMode, Boolean.toString(generatorRegulating),
-                                       String.format(Locale.getDefault(), "%g", minP), String.format(Locale.getDefault(), "%g", maxP),
-                                       String.format(Locale.getDefault(), "%g", minQ), String.format(Locale.getDefault(), "%g", maxQ),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", genData.generatorId(),
+                                   format(-genData.p()), format(-genData.q()),
+                                   format(genData.v()), format(genData.targetP()),
+                                   format(genData.targetQ()), format(genData.targetV()),
+                                   format(genData.expectedP()), Boolean.toString(genData.connected()),
+                                   genData.regulationMode(), Boolean.toString(genData.regulating()),
+                                   format(genData.minP()), format(genData.maxP()),
+                                   format(genData.minQ()), format(genData.maxQ()),
+                                   Boolean.toString(genData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS,
+                                   format(-genData.p()), format(-genData.q()),
+                                   format(genData.v()), format(genData.targetP()),
+                                   format(genData.targetQ()), format(genData.targetV()),
+                                   format(genData.expectedP()), Boolean.toString(genData.connected()),
+                                   genData.regulationMode(), Boolean.toString(genData.regulating()),
+                                   format(genData.minP()), format(genData.maxP()),
+                                   format(genData.minQ()), format(genData.maxQ()),
+                                   Boolean.toString(genData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getGeneratorsCompareDifferentIdsVerboseContent() {
+        GeneratorData genData = generatorData(GENERATOR_ID);
+        GeneratorData otherGenData = generatorData(OTHER_GENERATOR_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.GENERATORS + " check",
                            String.join(";", "id", "p", "q", "v", "targetP", "targetQ", "targetV", "expectedP", AbstractValidationFormatterWriter.CONNECTED,
@@ -431,26 +446,26 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "maxQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                                       String.join(";", otherGeneratorId,
-                                       "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
-                                       String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP), Boolean.toString(connected),
-                                       generatorRegulationMode, Boolean.toString(generatorRegulating),
-                                       String.format(Locale.getDefault(), "%g", minP), String.format(Locale.getDefault(), "%g", maxP),
-                                       String.format(Locale.getDefault(), "%g", minQ), String.format(Locale.getDefault(), "%g", maxQ),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS),
-                                       String.join(";", generatorId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
-                                       String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP), Boolean.toString(connected),
-                                       generatorRegulationMode, Boolean.toString(generatorRegulating),
-                                       String.format(Locale.getDefault(), "%g", minP), String.format(Locale.getDefault(), "%g", maxP),
-                                       String.format(Locale.getDefault(), "%g", minQ), String.format(Locale.getDefault(), "%g", maxQ),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
-                                       "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""));
+                                       String.join(";", otherGenData.generatorId(),
+                                               String.join(";", Collections.nCopies(16, "")),
+                                               format(-otherGenData.p()), format(-otherGenData.q()),
+                                               format(otherGenData.v()), format(otherGenData.targetP()),
+                                               format(otherGenData.targetQ()), format(otherGenData.targetV()),
+                                               format(otherGenData.expectedP()), Boolean.toString(otherGenData.connected()),
+                                               otherGenData.regulationMode(), Boolean.toString(otherGenData.regulating()),
+                                               format(otherGenData.minP()), format(otherGenData.maxP()),
+                                               format(otherGenData.minQ()), format(otherGenData.maxQ()),
+                                               Boolean.toString(otherGenData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS),
+                                       String.join(";", genData.generatorId(),
+                                               format(-genData.p()), format(-genData.q()),
+                                               format(genData.v()), format(genData.targetP()),
+                                               format(genData.targetQ()), format(genData.targetV()),
+                                               format(genData.expectedP()), Boolean.toString(genData.connected()),
+                                               genData.regulationMode(), Boolean.toString(genData.regulating()),
+                                               format(genData.minP()), format(genData.maxP()),
+                                               format(genData.minQ()), format(genData.maxQ()),
+                                               Boolean.toString(genData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS,
+                                               String.join(";", Collections.nCopies(16, ""))));
     }
 
     @Override
@@ -629,37 +644,38 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
 
     @Override
     protected String getSvcsContent() {
+        SvcData svcData = svcData(SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "p", "q", "vControlled", "vController", AbstractValidationFormatterWriter.NOMINAL_V, "reactivePowerSetpoint", "voltageSetpoint"),
-                           String.join(";", svcId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v),
-                                       String.format(Locale.getDefault(), "%g", nominalV),
-                                       String.format(Locale.getDefault(), "%g", reactivePowerSetpoint),
-                                       String.format(Locale.getDefault(), "%g", voltageSetpoint)));
+                           String.join(";", SVC_ID,
+                                   format(-svcData.p()), format(-svcData.q()),
+                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
+                                   format(svcData.voltageSetpoint())));
     }
 
     @Override
     protected String getSvcsVerboseContent() {
+        SvcData svcData = svcData(SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "p", "q", "vControlled", "vController", AbstractValidationFormatterWriter.NOMINAL_V, "reactivePowerSetpoint", "voltageSetpoint",
                                        AbstractValidationFormatterWriter.CONNECTED, "regulationMode", "regulating", "bMin", "bMax", AbstractValidationFormatterWriter.MAIN_COMPONENT,
                                        AbstractValidationFormatterWriter.VALIDATION),
-                           String.join(";", svcId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v),
-                                       String.format(Locale.getDefault(), "%g", nominalV),
-                                       String.format(Locale.getDefault(), "%g", reactivePowerSetpoint),
-                                       String.format(Locale.getDefault(), "%g", voltageSetpoint), Boolean.toString(connected),
-                                       regulationMode.name(), Boolean.toString(regulating), String.format(Locale.getDefault(), "%g", bMin),
-                                       String.format(Locale.getDefault(), "%g", bMax), Boolean.toString(mainComponent),
-                                       AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", SVC_ID,
+                                   format(-svcData.p()), format(-svcData.q()),
+                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
+                                   format(svcData.voltageSetpoint()), Boolean.toString(svcData.connected()),
+                                   svcData.regulationMode().name(), Boolean.toString(svcData.regulating()),
+                                   format(svcData.bMin()), format(svcData.bMax()),
+                                   Boolean.toString(svcData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getSvcsCompareContent() {
+        SvcData svcData = svcData(SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "p", "q", "vControlled", "vController", AbstractValidationFormatterWriter.NOMINAL_V, "reactivePowerSetpoint", "voltageSetpoint",
@@ -670,21 +686,21 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        AbstractValidationFormatterWriter.NOMINAL_V + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "reactivePowerSetpoint" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "voltageSetpoint" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", svcId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v),
-                                       String.format(Locale.getDefault(), "%g", nominalV),
-                                       String.format(Locale.getDefault(), "%g", reactivePowerSetpoint),
-                                       String.format(Locale.getDefault(), "%g", voltageSetpoint),
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v),
-                                       String.format(Locale.getDefault(), "%g", nominalV),
-                                       String.format(Locale.getDefault(), "%g", reactivePowerSetpoint),
-                                       String.format(Locale.getDefault(), "%g", voltageSetpoint)));
+                           String.join(";", SVC_ID,
+                                   format(-svcData.p()), format(-svcData.q()),
+                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
+                                   format(svcData.voltageSetpoint()),
+                                   format(-svcData.p()), format(-svcData.q()),
+                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
+                                   format(svcData.voltageSetpoint())));
     }
 
     @Override
     protected String getSvcsCompareDifferentIdsContent() {
+        SvcData svc = svcData(SVC_ID);
+        SvcData otherSvc = svcData(OTHER_SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "p", "q", "vControlled", "vController", AbstractValidationFormatterWriter.NOMINAL_V, "reactivePowerSetpoint", "voltageSetpoint",
@@ -695,24 +711,23 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        AbstractValidationFormatterWriter.NOMINAL_V + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "reactivePowerSetpoint" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "voltageSetpoint" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherSvcId,
-                                       "", "", "", "", "", "", "",
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v),
-                                       String.format(Locale.getDefault(), "%g", nominalV),
-                                       String.format(Locale.getDefault(), "%g", reactivePowerSetpoint),
-                                       String.format(Locale.getDefault(), "%g", voltageSetpoint)),
-                           String.join(";", svcId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v),
-                                       String.format(Locale.getDefault(), "%g", nominalV),
-                                       String.format(Locale.getDefault(), "%g", reactivePowerSetpoint),
-                                       String.format(Locale.getDefault(), "%g", voltageSetpoint),
-                                       "", "", "", "", "", "", ""));
+                        String.join(";", OTHER_SVC_ID,
+                                String.join(";", Collections.nCopies(7, "")),
+                                format(-otherSvc.p()), format(-otherSvc.q()),
+                                format(otherSvc.vControlled()), format(otherSvc.vControlled()),
+                                format(otherSvc.nominalVcontroller()), format(otherSvc.reactivePowerSetpoint()),
+                                format(otherSvc.voltageSetpoint())),
+                        String.join(";", SVC_ID,
+                                format(-svc.p()), format(-svc.q()),
+                                format(svc.vControlled()), format(svc.vControlled()),
+                                format(svc.nominalVcontroller()), format(svc.reactivePowerSetpoint()),
+                                format(svc.voltageSetpoint()),
+                                String.join(";", Collections.nCopies(7, ""))));
     }
 
     @Override
     protected String getSvcsCompareVerboseContent() {
+        SvcData svcData = svcData(SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "p", "q", "vControlled", "vController", AbstractValidationFormatterWriter.NOMINAL_V, "reactivePowerSetpoint", "voltageSetpoint",
@@ -732,27 +747,27 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "bMax" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", svcId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v),
-                                       String.format(Locale.getDefault(), "%g", nominalV),
-                                       String.format(Locale.getDefault(), "%g", reactivePowerSetpoint),
-                                       String.format(Locale.getDefault(), "%g", voltageSetpoint), Boolean.toString(connected),
-                                       regulationMode.name(), Boolean.toString(regulating), String.format(Locale.getDefault(), "%g", bMin),
-                                       String.format(Locale.getDefault(), "%g", bMax), Boolean.toString(mainComponent),
-                                       AbstractValidationFormatterWriter.SUCCESS,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v),
-                                       String.format(Locale.getDefault(), "%g", nominalV),
-                                       String.format(Locale.getDefault(), "%g", reactivePowerSetpoint),
-                                       String.format(Locale.getDefault(), "%g", voltageSetpoint), Boolean.toString(connected),
-                                       regulationMode.name(), Boolean.toString(regulating), String.format(Locale.getDefault(), "%g", bMin),
-                                       String.format(Locale.getDefault(), "%g", bMax), Boolean.toString(mainComponent),
-                                       AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", SVC_ID,
+                                   format(-svcData.p()), format(-svcData.q()),
+                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
+                                   format(svcData.voltageSetpoint()), Boolean.toString(svcData.connected()),
+                                   svcData.regulationMode().name(), Boolean.toString(svcData.regulating()),
+                                   format(svcData.bMin()), format(svcData.bMax()),
+                                   Boolean.toString(svcData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS,
+                                   format(-svcData.p()), format(-svcData.q()),
+                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
+                                   format(svcData.voltageSetpoint()), Boolean.toString(svcData.connected()),
+                                   svcData.regulationMode().name(), Boolean.toString(svcData.regulating()),
+                                   format(svcData.bMin()), format(svcData.bMax()),
+                                   Boolean.toString(svcData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getSvcsCompareDifferentIdsVerboseContent() {
+        SvcData svcData = svcData(SVC_ID);
+        SvcData otherSvcData = svcData(OTHER_SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "p", "q", "vControlled", "vController", AbstractValidationFormatterWriter.NOMINAL_V, "reactivePowerSetpoint", "voltageSetpoint",
@@ -772,26 +787,24 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "bMax" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherSvcId,
-                                       "", "", "", "", "", "", "", "", "", "", "", "", "", "",
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v),
-                                       String.format(Locale.getDefault(), "%g", nominalV),
-                                       String.format(Locale.getDefault(), "%g", reactivePowerSetpoint),
-                                       String.format(Locale.getDefault(), "%g", voltageSetpoint), Boolean.toString(connected),
-                                       regulationMode.name(), Boolean.toString(regulating), String.format(Locale.getDefault(), "%g", bMin),
-                                       String.format(Locale.getDefault(), "%g", bMax), Boolean.toString(mainComponent),
-                                       AbstractValidationFormatterWriter.SUCCESS),
-                           String.join(";", svcId,
-                                       String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
-                                       String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", v),
-                                       String.format(Locale.getDefault(), "%g", nominalV),
-                                       String.format(Locale.getDefault(), "%g", reactivePowerSetpoint),
-                                       String.format(Locale.getDefault(), "%g", voltageSetpoint), Boolean.toString(connected),
-                                       regulationMode.name(), Boolean.toString(regulating), String.format(Locale.getDefault(), "%g", bMin),
-                                       String.format(Locale.getDefault(), "%g", bMax), Boolean.toString(mainComponent),
-                                       AbstractValidationFormatterWriter.SUCCESS,
-                                       "", "", "", "", "", "", "", "", "", "", "", "", "", ""));
+                           String.join(";", OTHER_SVC_ID,
+                                   String.join(";", Collections.nCopies(14, "")),
+                                   format(-otherSvcData.p()), format(-otherSvcData.q()),
+                                   format(otherSvcData.vControlled()), format(otherSvcData.vControlled()),
+                                   format(otherSvcData.nominalVcontroller()), format(otherSvcData.reactivePowerSetpoint()),
+                                   format(otherSvcData.voltageSetpoint()), Boolean.toString(otherSvcData.connected()),
+                                   svcData.regulationMode().name(), Boolean.toString(otherSvcData.regulating()),
+                                   format(otherSvcData.bMin()), format(otherSvcData.bMax()),
+                                   Boolean.toString(otherSvcData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS),
+                           String.join(";", SVC_ID,
+                                   format(-svcData.p()), format(-svcData.q()),
+                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
+                                   format(svcData.voltageSetpoint()), Boolean.toString(svcData.connected()),
+                                   svcData.regulationMode().name(), Boolean.toString(svcData.regulating()),
+                                   format(svcData.bMin()), format(svcData.bMax()),
+                                   Boolean.toString(svcData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS,
+                                   String.join(";", Collections.nCopies(14, ""))));
     }
 
     @Override
@@ -819,7 +832,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
                                        String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
                                        Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connected),
+                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connectedShunt),
                                        String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
     }
@@ -872,13 +885,13 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
                                        String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
                                        Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connected),
+                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connectedShunt),
                                        String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
                                        String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
                                        String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
                                        Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connected),
+                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connectedShunt),
                                        String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
     }
@@ -907,14 +920,14 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
                                        String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
                                        Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connected),
+                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connectedShunt),
                                        String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS),
                            String.join(";", shuntId,
                                        String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
                                        String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
                                        Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connected),
+                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connectedShunt),
                                        String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
                                        "", "", "", "", "", "", "", "", "", "", "", ""));
@@ -948,7 +961,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                             String.format(Locale.getDefault(), "%g", rhoPreviousStep), String.format(Locale.getDefault(), "%g", rhoNextStep),
                             Integer.toString(tapPosition), Integer.toString(lowTapPosition), Integer.toString(highTapPosition),
                             String.format(Locale.getDefault(), "%g", twtTargetV), regulatedSide.name(), String.format(Locale.getDefault(), "%g", twtV),
-                            Boolean.toString(connected), Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
+                            Boolean.toString(connectedTwt), Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
@@ -1012,13 +1025,13 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                             String.format(Locale.getDefault(), "%g", rhoPreviousStep), String.format(Locale.getDefault(), "%g", rhoNextStep),
                             Integer.toString(tapPosition), Integer.toString(lowTapPosition), Integer.toString(highTapPosition),
                             String.format(Locale.getDefault(), "%g", twtTargetV), regulatedSide.name(), String.format(Locale.getDefault(), "%g", twtV),
-                            Boolean.toString(connected), Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
+                            Boolean.toString(connectedTwt), Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
                             String.format(Locale.getDefault(), "%g", error), String.format(Locale.getDefault(), "%g", upIncrement),
                             String.format(Locale.getDefault(), "%g", downIncrement), String.format(Locale.getDefault(), "%g", rho),
                             String.format(Locale.getDefault(), "%g", rhoPreviousStep), String.format(Locale.getDefault(), "%g", rhoNextStep),
                             Integer.toString(tapPosition), Integer.toString(lowTapPosition), Integer.toString(highTapPosition),
                             String.format(Locale.getDefault(), "%g", twtTargetV), regulatedSide.name(), String.format(Locale.getDefault(), "%g", twtV),
-                            Boolean.toString(connected), Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
+                            Boolean.toString(connectedTwt), Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
@@ -1050,14 +1063,14 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                             String.format(Locale.getDefault(), "%g", rhoPreviousStep), String.format(Locale.getDefault(), "%g", rhoNextStep),
                             Integer.toString(tapPosition), Integer.toString(lowTapPosition), Integer.toString(highTapPosition),
                             String.format(Locale.getDefault(), "%g", twtTargetV), regulatedSide.name(), String.format(Locale.getDefault(), "%g", twtV),
-                            Boolean.toString(connected), Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS),
+                            Boolean.toString(connectedTwt), Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS),
                 String.join(";", twtId,
                             String.format(Locale.getDefault(), "%g", error), String.format(Locale.getDefault(), "%g", upIncrement),
                             String.format(Locale.getDefault(), "%g", downIncrement), String.format(Locale.getDefault(), "%g", rho),
                             String.format(Locale.getDefault(), "%g", rhoPreviousStep), String.format(Locale.getDefault(), "%g", rhoNextStep),
                             Integer.toString(tapPosition), Integer.toString(lowTapPosition), Integer.toString(highTapPosition),
                             String.format(Locale.getDefault(), "%g", twtTargetV), regulatedSide.name(), String.format(Locale.getDefault(), "%g", twtV),
-                            Boolean.toString(connected), Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
+                            Boolean.toString(connectedTwt), Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
                             "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""));
     }
 

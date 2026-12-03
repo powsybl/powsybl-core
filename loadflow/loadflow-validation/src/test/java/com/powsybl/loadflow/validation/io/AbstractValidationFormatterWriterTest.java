@@ -66,23 +66,16 @@ abstract class AbstractValidationFormatterWriterTest {
     protected final boolean mainComponent2 = true;
     protected final boolean validated = true;
 
-    protected final String generatorId = "generatorId";
-    protected final String otherGeneratorId = "otherGeneratorId";
-    protected final double p = -39.5056;
-    protected final double q = 3.72344;
-    protected final double v = 380;
-    protected final double targetP = 39.5056;
-    protected final double expectedP = 39.5056;
-    protected final double targetQ = -3.72344;
-    protected final double targetV = 380;
-    protected final boolean connected = true;
-    protected final String generatorRegulationMode = RegulationMode.VOLTAGE.name();
-    protected final boolean generatorRegulating = true;
-    protected final double minP = 25;
-    protected final double maxP = 45;
-    protected final double minQ = -10;
-    protected final double maxQ = 0;
+    // generator validation
+    protected static final String GENERATOR_ID = "generatorId";
+    protected static final String OTHER_GENERATOR_ID = "otherGeneratorId";
 
+    protected static GeneratorData generatorData(String id) {
+        return new GeneratorData(id, -39.5056, 3.72344, 380, 39.5056, -3.72344, 380, RegulationMode.VOLTAGE.name(), true,
+                25, 45, -10, 0, true, true, BalanceTypeGuesser.NO_BALANCING_GUESSER);
+    }
+
+    // Bus validation
     protected final String busId = "busId";
     protected final String otherBusId = "otherBusId";
     protected final double incomingP = -2056.23;
@@ -108,15 +101,16 @@ abstract class AbstractValidationFormatterWriterTest {
     protected final double tltP = 0;
     protected final double tltQ = 0;
 
-    protected final String svcId = "svcId";
-    protected final String otherSvcId = "otherSvcId";
-    protected final double reactivePowerSetpoint = -3.72344;
-    protected final double voltageSetpoint = 380;
-    protected final RegulationMode regulationMode = RegulationMode.VOLTAGE;
-    protected final boolean regulating = true;
-    protected final double bMin = -10;
-    protected final double bMax = 0;
+    // svc validation
+    protected static final String SVC_ID = "svcId";
+    protected static final String OTHER_SVC_ID = "otherSvcId";
 
+    protected static SvcData svcData(String id) {
+        return new SvcData(id, -39.5056, 3.72344, 380, 380, 380, -3.72344, 380, RegulationMode.VOLTAGE, true,
+                -10, 0, true, true);
+    }
+
+    // Shunt validation
     protected final String shuntId = "shuntId";
     protected final String otherShuntId = "otherShuntId";
     protected final double pShunt = 1.0;
@@ -128,7 +122,9 @@ abstract class AbstractValidationFormatterWriterTest {
     protected double bPerSection = -0.0010387811;
     protected double qMax = -150.0;
     protected final double nominalV = 380;
+    protected final boolean connectedShunt = true;
 
+    // TWT validation
     protected final String twtId = "twtId";
     protected final String otherTwtId = "otherTwtId";
     protected final double error = 0.0226000;
@@ -144,9 +140,14 @@ abstract class AbstractValidationFormatterWriterTest {
     protected final TwoSides regulatedSide = TwoSides.ONE;
     protected final double twtV = 92.8007;
     protected final boolean mainComponent = true;
+    protected final boolean connectedTwt = true;
 
     protected final String twt3wId = "twt3wId";
     protected final String otherTwt3wId = "otherTwt3wId";
+
+    protected static String format(double value) {
+        return String.format(Locale.getDefault(), "%g", value);
+    }
 
     @Test
     void testFlows() throws Exception {
@@ -222,42 +223,42 @@ abstract class AbstractValidationFormatterWriterTest {
 
     @Test
     void testGenerators() throws Exception {
-        testGenerators(getGeneratorsContent(), false, false, generatorId, null);
+        testGenerators(getGeneratorsContent(), false, false, GENERATOR_ID, null);
     }
 
     protected abstract String getGeneratorsContent();
 
     @Test
     void testGeneratorsVerbose() throws Exception {
-        testGenerators(getGeneratorsVerboseContent(), true, false, generatorId, null);
+        testGenerators(getGeneratorsVerboseContent(), true, false, GENERATOR_ID, null);
     }
 
     protected abstract String getGeneratorsVerboseContent();
 
     @Test
     void testGeneratorsCompare() throws Exception {
-        testGenerators(getGeneratorsCompareContent(), false, true, generatorId, generatorId);
+        testGenerators(getGeneratorsCompareContent(), false, true, GENERATOR_ID, GENERATOR_ID);
     }
 
     protected abstract String getGeneratorsCompareContent();
 
     @Test
     void testGeneratorsCompareDifferentIds() throws Exception {
-        testGenerators(getGeneratorsCompareDifferentIdsContent(), false, true, generatorId, otherGeneratorId);
+        testGenerators(getGeneratorsCompareDifferentIdsContent(), false, true, GENERATOR_ID, OTHER_GENERATOR_ID);
     }
 
     protected abstract String getGeneratorsCompareDifferentIdsContent();
 
     @Test
     void testGeneratorsCompareVerbose() throws Exception {
-        testGenerators(getGeneratorsCompareVerboseContent(), true, true, generatorId, generatorId);
+        testGenerators(getGeneratorsCompareVerboseContent(), true, true, GENERATOR_ID, GENERATOR_ID);
     }
 
     protected abstract String getGeneratorsCompareVerboseContent();
 
     @Test
     void testGeneratorsCompareDifferentIdsVerbose() throws Exception {
-        testGenerators(getGeneratorsCompareDifferentIdsVerboseContent(), true, true, generatorId, otherGeneratorId);
+        testGenerators(getGeneratorsCompareDifferentIdsVerboseContent(), true, true, GENERATOR_ID, OTHER_GENERATOR_ID);
     }
 
     protected abstract String getGeneratorsCompareDifferentIdsVerboseContent();
@@ -266,12 +267,10 @@ abstract class AbstractValidationFormatterWriterTest {
         Writer writer = new StringWriter();
         TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
         try (ValidationWriter generatorsWriter = getGeneratorsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            generatorsWriter.writeGenerator(new ValidationResult<>(new GeneratorData(generatorId1, p, q, v, targetP, targetQ, targetV, generatorRegulationMode, generatorRegulating,
-                    minP, maxP, minQ, maxQ, connected, mainComponent, BalanceTypeGuesser.NO_BALANCING_GUESSER), validated));
+            generatorsWriter.writeGenerator(new ValidationResult<>(generatorData(generatorId1), validated));
             generatorsWriter.setValidationCompleted();
             if (compareResults) {
-                generatorsWriter.writeGenerator(new ValidationResult<>(new GeneratorData(generatorId2, p, q, v, targetP, targetQ, targetV, generatorRegulationMode, generatorRegulating,
-                        minP, maxP, minQ, maxQ, connected, mainComponent, BalanceTypeGuesser.NO_BALANCING_GUESSER), validated));
+                generatorsWriter.writeGenerator(new ValidationResult<>(generatorData(generatorId2), validated));
                 generatorsWriter.setValidationCompleted();
             }
             assertEquals(generatorsContent, writer.toString().trim());
@@ -342,42 +341,42 @@ abstract class AbstractValidationFormatterWriterTest {
 
     @Test
     void testSvcs() throws Exception {
-        testSvcs(getSvcsContent(), false, false, svcId, null);
+        testSvcs(getSvcsContent(), false, false, SVC_ID, null);
     }
 
     protected abstract String getSvcsContent();
 
     @Test
     void testSvcsVerbose() throws Exception {
-        testSvcs(getSvcsVerboseContent(), true, false, svcId, null);
+        testSvcs(getSvcsVerboseContent(), true, false, SVC_ID, null);
     }
 
     protected abstract String getSvcsVerboseContent();
 
     @Test
     void testSvcsCompare() throws Exception {
-        testSvcs(getSvcsCompareContent(), false, true, svcId, svcId);
+        testSvcs(getSvcsCompareContent(), false, true, SVC_ID, SVC_ID);
     }
 
     protected abstract String getSvcsCompareContent();
 
     @Test
     void testSvcsCompareDifferentIds() throws Exception {
-        testSvcs(getSvcsCompareDifferentIdsContent(), false, true, svcId, otherSvcId);
+        testSvcs(getSvcsCompareDifferentIdsContent(), false, true, SVC_ID, OTHER_SVC_ID);
     }
 
     protected abstract String getSvcsCompareDifferentIdsContent();
 
     @Test
     void testSvcsCompareVerbose() throws Exception {
-        testSvcs(getSvcsCompareVerboseContent(), true, true, svcId, svcId);
+        testSvcs(getSvcsCompareVerboseContent(), true, true, SVC_ID, SVC_ID);
     }
 
     protected abstract String getSvcsCompareVerboseContent();
 
     @Test
     void testSvcsCompareDifferentIdsVerbose() throws Exception {
-        testSvcs(getSvcsCompareDifferentIdsVerboseContent(), true, true, svcId, otherSvcId);
+        testSvcs(getSvcsCompareDifferentIdsVerboseContent(), true, true, SVC_ID, OTHER_SVC_ID);
     }
 
     protected abstract String getSvcsCompareDifferentIdsVerboseContent();
@@ -386,12 +385,10 @@ abstract class AbstractValidationFormatterWriterTest {
         Writer writer = new StringWriter();
         TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
         try (ValidationWriter svcsWriter = getSvcsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            svcsWriter.writeSvc(new ValidationResult<>(new SvcData(svcId1, p, q, v, v, nominalV, reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax,
-                    connected, mainComponent), validated));
+            svcsWriter.writeSvc(new ValidationResult<>(svcData(svcId1), validated));
             svcsWriter.setValidationCompleted();
             if (compareResults) {
-                svcsWriter.writeSvc(new ValidationResult<>(new SvcData(svcId2, p, q, v, v, nominalV, reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax,
-                        connected, mainComponent), validated));
+                svcsWriter.writeSvc(new ValidationResult<>(svcData(svcId2), validated));
                 svcsWriter.setValidationCompleted();
             }
             assertEquals(svcsContent, writer.toString().trim());
@@ -446,11 +443,11 @@ abstract class AbstractValidationFormatterWriterTest {
         Writer writer = new StringWriter();
         TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
         try (ValidationWriter shuntsWriter = getShuntsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            shuntsWriter.writeShunt(new ValidationResult<>(new ShuntData(shuntId1, pShunt, qShunt, currentSectionCount, maximumSectionCount, bPerSection, qMax, vShunt, connected,
+            shuntsWriter.writeShunt(new ValidationResult<>(new ShuntData(shuntId1, pShunt, qShunt, currentSectionCount, maximumSectionCount, bPerSection, qMax, vShunt, connectedShunt,
                     nominalV, mainComponent), validated));
             shuntsWriter.setValidationCompleted();
             if (compareResults) {
-                shuntsWriter.writeShunt(new ValidationResult<>(new ShuntData(shuntId2, pShunt, qShunt, currentSectionCount, maximumSectionCount, bPerSection, qMax, vShunt, connected, nominalV,
+                shuntsWriter.writeShunt(new ValidationResult<>(new ShuntData(shuntId2, pShunt, qShunt, currentSectionCount, maximumSectionCount, bPerSection, qMax, vShunt, connectedShunt, nominalV,
                         mainComponent), validated));
                 shuntsWriter.setValidationCompleted();
             }
@@ -507,11 +504,11 @@ abstract class AbstractValidationFormatterWriterTest {
         TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
         try (ValidationWriter twtsWriter = getTwtsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
             twtsWriter.writeT2wt(new ValidationResult<>(new TransformerData(twtId1, rho, rhoPreviousStep, rhoNextStep, tapPosition,
-                             lowTapPosition, highTapPosition, twtTargetV, regulatedSide, twtV, connected, mainComponent), validated));
+                             lowTapPosition, highTapPosition, twtTargetV, regulatedSide, twtV, connectedTwt, mainComponent), validated));
             twtsWriter.setValidationCompleted();
             if (compareResults) {
                 twtsWriter.writeT2wt(new ValidationResult<>(new TransformerData(twtId2, rho, rhoPreviousStep, rhoNextStep, tapPosition,
-                                 lowTapPosition, highTapPosition, twtTargetV, regulatedSide, twtV, connected, mainComponent), validated));
+                                 lowTapPosition, highTapPosition, twtTargetV, regulatedSide, twtV, connectedTwt, mainComponent), validated));
                 twtsWriter.setValidationCompleted();
             }
             assertEquals(twtsContent, writer.toString().trim());
