@@ -16,6 +16,11 @@ import java.util.Objects;
  * The change of one CGMES object: the object before the change and the object after the change.
  * The two objects have the same subject and the same class. Each object contains all its properties.
  *
+ * <p>A change always has both sides. To support additions and removals, make one side optional
+ * (an addition has only {@code forward}, a removal only {@code reverse}), and write that side with its class,
+ * because the receiver must create or delete the object.
+ * Today, {@link CgmesDifferenceXmlWriter} writes no class, and the export rejects additions and removals as unsupported changes.</p>
+ *
  * @param reverse the object before the change
  * @param forward the object after the change
  *
