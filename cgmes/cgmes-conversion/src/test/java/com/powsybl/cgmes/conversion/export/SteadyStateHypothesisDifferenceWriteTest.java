@@ -26,7 +26,9 @@ import java.time.ZonedDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
@@ -100,10 +102,31 @@ class SteadyStateHypothesisDifferenceWriteTest {
         CgmesExportContext context = new CgmesExportContext(network)
             .setSshDifferenceEvents(recorder.getEvents(), SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL);
         CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, true);
+        model.addSupersedes("urn:uuid:base-ssh");
         ByteArrayOutputStream os = new ByteArrayOutputStream();
         XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
 
-        assertThrows(PowsyblException.class, () -> SteadyStateHypothesisExport.write(network, writer, context, model));
+        PowsyblException e = assertThrows(PowsyblException.class, () -> SteadyStateHypothesisExport.write(network, writer, context, model));
+        // The failure comes from the unsupported change, not from the header
+        assertFalse(e.getMessage().contains("superseded model"));
+        writer.flush();
+        assertEquals("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", os.toString(StandardCharsets.UTF_8).strip());
+    }
+
+    // A receiver applies a difference only on the model that it supersedes, so a difference without a superseded model is not written
+    @Test
+    void differenceWithoutSupersededModelIsNotWritten() throws XMLStreamException {
+        Network network = EurostagTutorialExample1Factory.create();
+        NetworkEventRecorder recorder = new NetworkEventRecorder();
+        network.addListener(recorder);
+        network.getLoad("LOAD").setP0(610);
+        CgmesExportContext context = new CgmesExportContext(network)
+            .setSshDifferenceEvents(recorder.getEvents(), SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL);
+        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> SteadyStateHypothesisExport.write(network, writer, context));
+        assertTrue(e.getMessage().contains("SSH difference export"));
         writer.flush();
         assertEquals("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", os.toString(StandardCharsets.UTF_8).strip());
     }
