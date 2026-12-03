@@ -194,6 +194,22 @@ class CounterNamingStrategyTest {
     }
 
     @Test
+    void testDisconnectedElementIds() {
+        network.getBranch("NGEN_NHV1").getTerminal1().disconnect();
+        network.getBranch("NHV1_NHV2_1").getTerminal2().disconnect();
+        network.getBoundaryLine("DL1").getTerminal().disconnect();
+
+        strategy.initializeNetwork(network, ReportNode.NO_OP);
+
+        // Disconnected elements are named after their connectable buses, as if connected
+        assertAll(
+                () -> assertEquals("F0000070 F0000110 0", strategy.getUcteElementId(network.getBranch("NGEN_NHV1")).toString()),
+                () -> assertEquals("F0000110 F0000210 0", strategy.getUcteElementId(network.getBranch("NHV1_NHV2_1")).toString()),
+                () -> assertEquals("F0000071 F0000670 0", strategy.getUcteElementId(network.getBoundaryLine("DL1")).toString())
+        );
+    }
+
+    @Test
     void testParallelLines() {
         strategy.initializeNetwork(network, ReportNode.NO_OP);
 
