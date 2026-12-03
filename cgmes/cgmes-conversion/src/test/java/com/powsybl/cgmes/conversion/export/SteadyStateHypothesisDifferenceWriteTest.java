@@ -13,6 +13,7 @@ import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.cgmes.model.statement.CgmesDifference;
 import com.powsybl.cgmes.model.statement.CgmesObject;
 import com.powsybl.cgmes.model.statement.CgmesObjectChange;
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
@@ -25,7 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
@@ -87,5 +88,24 @@ class SteadyStateHypothesisDifferenceWriteTest {
                     </dm:forwardDifferences>
                 </dm:DifferenceModel>
             </rdf:RDF>""", writeDifference(network, difference, context, model).replace("\r\n", "\n").strip());
+    }
+
+    // A receiver applies a difference only on the model that it supersedes, so a difference without a superseded model is not written
+    @Test
+    void differenceWithoutSupersededModelIsNotWritten() throws XMLStreamException {
+        Network network = EurostagTutorialExample1Factory.create();
+        CgmesExportContext context = new CgmesExportContext(network);
+        CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, true);
+        model.clearSupersedes();
+        CgmesDifference difference = new CgmesDifference(List.of(new CgmesObjectChange(terminal(true), terminal(false))));
+        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
+        writer.flush();
+        int xmlDeclarationSize = os.size();
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> SteadyStateHypothesisExport.writeDifference(network, difference, writer, context, model));
+        assertTrue(e.getMessage().contains("SSH difference export"));
+        writer.flush();
+        assertEquals(xmlDeclarationSize, os.size());
     }
 }
