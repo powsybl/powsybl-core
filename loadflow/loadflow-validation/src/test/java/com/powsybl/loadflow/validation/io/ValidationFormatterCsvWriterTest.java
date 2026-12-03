@@ -11,6 +11,7 @@ import com.powsybl.commons.io.table.CsvTableFormatterFactory;
 import com.powsybl.commons.io.table.TableFormatterConfig;
 import com.powsybl.loadflow.validation.ValidationType;
 import com.powsybl.loadflow.validation.data.GeneratorData;
+import com.powsybl.loadflow.validation.data.ShuntData;
 import com.powsybl.loadflow.validation.data.SvcData;
 import com.powsybl.loadflow.validation.util.TwtTestData;
 
@@ -814,56 +815,59 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
 
     @Override
     protected String getShuntsContent() {
+        ShuntData shuntData = shuntData(SHUNT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SHUNTS + " check",
                            String.join(";", "id", "q", "expectedQ"),
-                           String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ)));
+                           String.join(";", shuntData.shuntId(), format(shuntData.q()), format(shuntData.expectedQ())));
     }
 
     @Override
     protected String getShuntsVerboseContent() {
+        ShuntData shuntData = shuntData(SHUNT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SHUNTS + " check",
                            String.join(";", "id", "q", "expectedQ", "p", "currentSectionCount", "maximumSectionCount", "bPerSection", "v",
                                        AbstractValidationFormatterWriter.CONNECTED, "qMax", AbstractValidationFormatterWriter.NOMINAL_V,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT, AbstractValidationFormatterWriter.VALIDATION),
-                           String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
-                                       Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connectedShunt),
-                                       String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", shuntData.shuntId(),
+                                       format(shuntData.q()), format(shuntData.expectedQ()),
+                                       format(shuntData.p()), Integer.toString(shuntData.currentSectionCount()),
+                                       Integer.toString(shuntData.maximumSectionCount()), format(shuntData.bPerSection()),
+                                       format(shuntData.v()), Boolean.toString(shuntData.connected()),
+                                       format(shuntData.qMax()), format(shuntData.nominalV()),
+                                       Boolean.toString(shuntData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getShuntsCompareContent() {
+        ShuntData shuntData = shuntData(SHUNT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SHUNTS + " check",
                            String.join(";", "id", "q", "expectedQ",
                                        "q" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "expectedQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ)));
+                           String.join(";", shuntData.shuntId(),
+                                   format(shuntData.q()), format(shuntData.expectedQ()),
+                                   format(shuntData.q()), format(shuntData.expectedQ())));
     }
 
     @Override
     protected String getShuntsCompareDifferentIdsContent() {
+        ShuntData shuntData = shuntData(SHUNT_ID);
+        ShuntData otherShuntData = shuntData(OTHER_SHUNT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SHUNTS + " check",
                            String.join(";", "id", "q", "expectedQ",
-                                       "q" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
-                                       "expectedQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherShuntId,
-                                       "", "", String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ)),
-                           String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ), "", ""));
+                                   "q" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
+                                   "expectedQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
+                           String.join(";", otherShuntData.shuntId(), "", "", format(otherShuntData.q()), format(otherShuntData.expectedQ())),
+                           String.join(";", shuntData.shuntId(), format(shuntData.q()), format(shuntData.expectedQ()), "", ""));
     }
 
     @Override
     protected String getShuntsCompareVerboseContent() {
+        ShuntData shuntData = shuntData(SHUNT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SHUNTS + " check",
                            String.join(";", "id", "q", "expectedQ", "p", "currentSectionCount", "maximumSectionCount", "bPerSection", "v",
@@ -881,23 +885,25 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        AbstractValidationFormatterWriter.NOMINAL_V + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
-                                       Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connectedShunt),
-                                       String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
-                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
-                                       Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connectedShunt),
-                                       String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", shuntData.shuntId(),
+                                   format(shuntData.q()), format(shuntData.expectedQ()),
+                                   format(shuntData.p()), Integer.toString(shuntData.currentSectionCount()),
+                                   Integer.toString(shuntData.maximumSectionCount()), format(shuntData.bPerSection()),
+                                   format(shuntData.v()), Boolean.toString(shuntData.connected()),
+                                   format(shuntData.qMax()), format(shuntData.nominalV()),
+                                   Boolean.toString(shuntData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS,
+                                   format(shuntData.q()), format(shuntData.expectedQ()),
+                                   format(shuntData.p()), Integer.toString(shuntData.currentSectionCount()),
+                                   Integer.toString(shuntData.maximumSectionCount()), format(shuntData.bPerSection()),
+                                   format(shuntData.v()), Boolean.toString(shuntData.connected()),
+                                   format(shuntData.qMax()), format(shuntData.nominalV()),
+                                   Boolean.toString(shuntData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getShuntsCompareDifferentIdsVerboseContent() {
+        ShuntData shuntData = shuntData(SHUNT_ID);
+        ShuntData otherShuntData = shuntData(OTHER_SHUNT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SHUNTS + " check",
                            String.join(";", "id", "q", "expectedQ", "p", "currentSectionCount", "maximumSectionCount", "bPerSection", "v",
@@ -915,22 +921,22 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        AbstractValidationFormatterWriter.NOMINAL_V + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherShuntId,
-                                       "", "", "", "", "", "", "", "", "", "", "", "",
-                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
-                                       Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connectedShunt),
-                                       String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS),
-                           String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
-                                       Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connectedShunt),
-                                       String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
-                                       "", "", "", "", "", "", "", "", "", "", "", ""));
+                           String.join(";", otherShuntData.shuntId(),
+                                   String.join(";", Collections.nCopies(12, "")),
+                                   format(otherShuntData.q()), format(otherShuntData.expectedQ()),
+                                   format(otherShuntData.p()), Integer.toString(otherShuntData.currentSectionCount()),
+                                   Integer.toString(otherShuntData.maximumSectionCount()), format(otherShuntData.bPerSection()),
+                                   format(otherShuntData.v()), Boolean.toString(otherShuntData.connected()),
+                                   format(otherShuntData.qMax()), format(otherShuntData.nominalV()),
+                                   Boolean.toString(otherShuntData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS),
+                           String.join(";", shuntData.shuntId(),
+                                   format(shuntData.q()), format(shuntData.expectedQ()),
+                                   format(shuntData.p()), Integer.toString(shuntData.currentSectionCount()),
+                                   Integer.toString(shuntData.maximumSectionCount()), format(shuntData.bPerSection()),
+                                   format(shuntData.v()), Boolean.toString(shuntData.connected()),
+                                   format(shuntData.qMax()), format(shuntData.nominalV()),
+                                   Boolean.toString(shuntData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS,
+                                   String.join(";", Collections.nCopies(12, ""))));
     }
 
     @Override

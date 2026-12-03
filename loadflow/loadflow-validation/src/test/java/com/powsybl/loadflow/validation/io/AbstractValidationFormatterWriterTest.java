@@ -111,18 +111,13 @@ abstract class AbstractValidationFormatterWriterTest {
     }
 
     // Shunt validation
-    protected final String shuntId = "shuntId";
-    protected final String otherShuntId = "otherShuntId";
-    protected final double pShunt = 1.0;
-    protected final double qShunt = 170.50537;
-    protected final double vShunt = 405.14175;
-    protected final double expectedQ = 170.50537;
-    protected int currentSectionCount = 1;
-    protected int maximumSectionCount = 2;
-    protected double bPerSection = -0.0010387811;
-    protected double qMax = -150.0;
-    protected final double nominalV = 380;
-    protected final boolean connectedShunt = true;
+    protected static final String SHUNT_ID = "shuntId";
+    protected static final String OTHER_SHUNT_ID = "otherShuntId";
+
+    protected static ShuntData shuntData(String id) {
+        return new ShuntData(id, 1.0, 170.50537, 1, 2, -0.0010387811,
+                -150.0, 405.14175, true, 380, true);
+    }
 
     // TWT validation
     protected final String twtId = "twtId";
@@ -399,42 +394,42 @@ abstract class AbstractValidationFormatterWriterTest {
 
     @Test
     void testShunts() throws Exception {
-        testShunts(getShuntsContent(), false, false, shuntId, null);
+        testShunts(getShuntsContent(), false, false, SHUNT_ID, null);
     }
 
     protected abstract String getShuntsContent();
 
     @Test
     void testShuntsVerbose() throws Exception {
-        testShunts(getShuntsVerboseContent(), true, false, shuntId, null);
+        testShunts(getShuntsVerboseContent(), true, false, SHUNT_ID, null);
     }
 
     protected abstract String getShuntsVerboseContent();
 
     @Test
     void testShuntsCompare() throws Exception {
-        testShunts(getShuntsCompareContent(), false, true, shuntId, shuntId);
+        testShunts(getShuntsCompareContent(), false, true, SHUNT_ID, SHUNT_ID);
     }
 
     protected abstract String getShuntsCompareContent();
 
     @Test
     void testShuntsCompareDifferentIds() throws Exception {
-        testShunts(getShuntsCompareDifferentIdsContent(), false, true, shuntId, otherShuntId);
+        testShunts(getShuntsCompareDifferentIdsContent(), false, true, SHUNT_ID, OTHER_SHUNT_ID);
     }
 
     protected abstract String getShuntsCompareDifferentIdsContent();
 
     @Test
     void testShuntsCompareVerbose() throws Exception {
-        testShunts(getShuntsCompareVerboseContent(), true, true, shuntId, shuntId);
+        testShunts(getShuntsCompareVerboseContent(), true, true, SHUNT_ID, SHUNT_ID);
     }
 
     protected abstract String getShuntsCompareVerboseContent();
 
     @Test
     void testShuntsCompareDifferentIdsVerbose() throws Exception {
-        testShunts(getShuntsCompareDifferentIdsVerboseContent(), true, true, shuntId, otherShuntId);
+        testShunts(getShuntsCompareDifferentIdsVerboseContent(), true, true, SHUNT_ID, OTHER_SHUNT_ID);
     }
 
     protected abstract String getShuntsCompareDifferentIdsVerboseContent();
@@ -443,12 +438,10 @@ abstract class AbstractValidationFormatterWriterTest {
         Writer writer = new StringWriter();
         TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
         try (ValidationWriter shuntsWriter = getShuntsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            shuntsWriter.writeShunt(new ValidationResult<>(new ShuntData(shuntId1, pShunt, qShunt, currentSectionCount, maximumSectionCount, bPerSection, qMax, vShunt, connectedShunt,
-                    nominalV, mainComponent), validated));
+            shuntsWriter.writeShunt(new ValidationResult<>(shuntData(shuntId1), validated));
             shuntsWriter.setValidationCompleted();
             if (compareResults) {
-                shuntsWriter.writeShunt(new ValidationResult<>(new ShuntData(shuntId2, pShunt, qShunt, currentSectionCount, maximumSectionCount, bPerSection, qMax, vShunt, connectedShunt, nominalV,
-                        mainComponent), validated));
+                shuntsWriter.writeShunt(new ValidationResult<>(shuntData(shuntId2), validated));
                 shuntsWriter.setValidationCompleted();
             }
             assertEquals(shuntsContent, writer.toString().trim());
