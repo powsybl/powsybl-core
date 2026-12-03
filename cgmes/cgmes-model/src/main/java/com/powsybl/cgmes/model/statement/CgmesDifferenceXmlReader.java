@@ -11,6 +11,7 @@ import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesMetadataModelImpl;
 import com.powsybl.cgmes.model.CgmesModelException;
 import com.powsybl.cgmes.model.CgmesNames;
+import com.powsybl.cgmes.model.CgmesNamespace;
 import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
 import com.powsybl.commons.xml.XmlUtil;
@@ -41,19 +42,24 @@ import static com.powsybl.commons.xml.XmlUtil.getXMLInputFactory;
  *     ({@code Model.scenarioTime}, {@code Model.version}, ...);</li>
  *     <li>the containers {@code dm:reverseDifferences} and {@code dm:forwardDifferences}, with {@code rdf:parseType="Statements"};</li>
  *     <li>each object in a container: an {@code rdf:Description} without a class,
- *     or an element of a class that gives a {@link CgmesStatement#TYPE} statement;</li>
- *     <li>each property of an object: a literal or an {@code rdf:resource}.</li>
+ *     or an element of a CIM class that gives a {@link CgmesStatement#TYPE} statement.
+ *     The object has the attribute {@code rdf:ID} or {@code rdf:about}, and it can have {@code xml:} attributes;</li>
+ *     <li>each property of an object: a CIM property with a literal or an {@code rdf:resource}.
+ *     The property can also have the attribute {@code rdf:datatype} and {@code xml:} attributes.</li>
  * </ul>
  *
  * <p>The subject of a statement is the rdf:ID of the object: the value of {@code rdf:ID},
  * or the value of {@code rdf:about} without its first {@code #}.
- * The predicate is the local name of the property element.
+ * The predicate is the local name of the property element in the CIM namespace,
+ * and the class of a {@link CgmesStatement#TYPE} statement is the local name of the object element in the CIM namespace.
+ * A CIM namespace is a namespace that {@link CgmesNamespace#isValid} accepts.
  * The object is the value as it is written in the file.
  * The reader resolves nothing in a network.</p>
  *
  * <p>The reader refuses all other content with a {@link CgmesModelException}:
  * a second model, a {@code md:FullModel}, {@code dm:preconditions}, a nested object, another {@code rdf:parseType},
- * an object or a property in the {@code rdf:}, {@code md:} or {@code dm:} namespace, an attribute that it does not know,
+ * an object or a property in the {@code rdf:}, {@code md:} or {@code dm:} namespace,
+ * a class or a property in another namespace than CIM (for example {@code eu:}), an attribute that it does not know,
  * or a header value that is not valid.</p>
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
@@ -69,6 +75,7 @@ public final class CgmesDifferenceXmlReader {
     private static final String DATATYPE = "datatype";
     private static final String XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
     private static final Set<String> RDF_MD_DM_NAMESPACES = Set.of(RDF_NAMESPACE, MD_NAMESPACE, DM_NAMESPACE);
+    private static final String ONLY_CIM = "The reader reads only the classes and the properties of the CIM namespace";
 
     private CgmesDifferenceXmlReader() {
     }
@@ -247,6 +254,9 @@ public final class CgmesDifferenceXmlReader {
         if (!description && RDF_MD_DM_NAMESPACES.contains(reader.getNamespaceURI())) {
             throw new CgmesModelException("A container of a difference model contains " + name(reader) + ". The reader does not support it");
         }
+        if (!description && !CgmesNamespace.isValid(reader.getNamespaceURI())) {
+            throw new CgmesModelException("A container of a difference model contains the class " + name(reader) + ". " + ONLY_CIM);
+        }
         // A property can also be an attribute of the object element. The reader does not support this form.
         checkAttributes(reader, "The object " + subject, CgmesNames.ID, CgmesNames.ABOUT);
         if (!description) {
@@ -278,6 +288,9 @@ public final class CgmesDifferenceXmlReader {
         if (RDF_MD_DM_NAMESPACES.contains(reader.getNamespaceURI())) {
             throw new CgmesModelException("The object " + subject + " has the property " + name(reader)
                 + ". A property of a difference model must not be in the rdf, md or dm namespace");
+        }
+        if (!CgmesNamespace.isValid(reader.getNamespaceURI())) {
+            throw new CgmesModelException("The object " + subject + " has the property " + name(reader) + ". " + ONLY_CIM);
         }
         if (reader.getAttributeValue(RDF_NAMESPACE, PARSE_TYPE) != null) {
             throw nestedObject(subject, predicate);

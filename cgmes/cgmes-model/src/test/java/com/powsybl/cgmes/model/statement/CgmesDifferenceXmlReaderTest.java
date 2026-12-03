@@ -118,7 +118,7 @@ class CgmesDifferenceXmlReaderTest {
     }
 
     // All the header properties, two profiles, a version with leading zeros, untyped changed objects with only the changed properties,
-    // typed added and removed objects with rdf:ID, and a property in another namespace than CIM
+    // typed added and removed objects with rdf:ID
     @Test
     void typedAndUntypedObjectsAndFullHeader() {
         CgmesDifferenceModel model = read(START + """
@@ -147,7 +147,6 @@ class CgmesDifferenceXmlReaderTest {
                         </rdf:Description>
                         <cim:DiagramObjectPoint rdf:ID="_added">
                             <cim:DiagramObjectPoint.xPosition>1.0E2</cim:DiagramObjectPoint.xPosition>
-                            <eu:IdentifiedObject.shortName>P</eu:IdentifiedObject.shortName>
                         </cim:DiagramObjectPoint>
                     </dm:forwardDifferences>
                 </dm:DifferenceModel>
@@ -170,12 +169,43 @@ class CgmesDifferenceXmlReaderTest {
                 new CgmesStatement("_removed", "IdentifiedObject.name", "A", false),
                 new CgmesStatement("_removed", "Measurement.PowerSystemResource", "#_line1", true)),
             model.reverse());
-        // The literals keep their lexical form. The predicate is the local name, without the namespace.
+        // The literals keep their lexical form
         assertEquals(List.of(
                 new CgmesStatement("_point1", "TapChangerTablePoint.x", "5.6", false),
                 new CgmesStatement("_added", CgmesStatement.TYPE, "DiagramObjectPoint", true),
-                new CgmesStatement("_added", "DiagramObjectPoint.xPosition", "1.0E2", false),
-                new CgmesStatement("_added", "IdentifiedObject.shortName", "P", false)),
+                new CgmesStatement("_added", "DiagramObjectPoint.xPosition", "1.0E2", false)),
+            model.forward());
+    }
+
+    @Test
+    void propertyOutsideCimNamespaceIsRefused() {
+        CgmesModelException e = refused(withContainers("", """
+            <rdf:Description rdf:about="#_t1"><eu:IdentifiedObject.shortName>P</eu:IdentifiedObject.shortName></rdf:Description>
+            """));
+        assertEquals("The object _t1 has the property eu:IdentifiedObject.shortName. "
+            + "The reader reads only the classes and the properties of the CIM namespace", e.getMessage());
+    }
+
+    @Test
+    void classOutsideCimNamespaceIsRefused() {
+        CgmesModelException e = refused(withContainers("", """
+            <eu:BoundaryPoint rdf:about="#_bp1"><cim:IdentifiedObject.name>B</cim:IdentifiedObject.name></eu:BoundaryPoint>
+            """));
+        assertEquals("A container of a difference model contains the class eu:BoundaryPoint. "
+            + "The reader reads only the classes and the properties of the CIM namespace", e.getMessage());
+    }
+
+    // The CIM 16 namespace is also a CIM namespace
+    @Test
+    void cim16Namespace() {
+        CgmesDifferenceModel model = read(withContainers("", """
+            <cim16:Terminal xmlns:cim16="http://iec.ch/TC57/2013/CIM-schema-cim16#" rdf:about="#_t1">
+                <cim16:ACDCTerminal.connected>true</cim16:ACDCTerminal.connected>
+            </cim16:Terminal>
+            """));
+        assertEquals(List.of(
+                new CgmesStatement("_t1", CgmesStatement.TYPE, "Terminal", true),
+                new CgmesStatement("_t1", "ACDCTerminal.connected", "true", false)),
             model.forward());
     }
 
