@@ -420,6 +420,7 @@ The difference obeys these rules:
 
 The header of the difference is the header of the given model, with the same values as the header of a partial SSH file.
 Set its id, its superseded model and its dependencies before the call, as shown in the example.
+The export fails if the header has no superseded model, because a receiver applies a difference only on the model that it supersedes.
 
 `SteadyStateHypothesisExport.write` calculates the difference before it writes the header. If the export fails, it writes nothing.
 
