@@ -293,6 +293,6 @@ class CounterNamingStrategyTest {
         assertTrue(strategy.getExportedVoltageLevels().isExported(network.getVoltageLevel("VLHV1")));
         assertThrows(UcteException.class, () -> strategy.getUcteNodeCode("BUS_ISOLATED_1"));
         assertEquals("Voltage level VL_ISOLATED is connected to no substation and holds no equipment: it is not exported",
-                reportNode.getChildren().get(0).getChildren().get(0).getMessage());
+                reportNode.getChildren().getFirst().getChildren().getFirst().getMessage());
     }
 }
