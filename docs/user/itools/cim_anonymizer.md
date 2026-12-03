@@ -3,7 +3,7 @@
 The `cim-anonymizer` command is used to anonymize one or several CIM files. All the identifiers are replaced by new generated identifiers. The mapping between old and new identifiers is exported in a CSV file.
 
 ## Usage
-```
+```console
 $> itools cim-anonymizer --help
 usage: itools [OPTIONS] cim-anonymizer --cim-path <PATH> [--help] --mapping-file
        <FILE> --output-dir <DIR> [--skip-external-refs]

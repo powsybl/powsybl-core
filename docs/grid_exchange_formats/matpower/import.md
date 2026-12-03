@@ -13,7 +13,7 @@ Then, you can download and install Matpower toolbox, following the instructions 
 In this example, we'll use the `case6515rte.m` case file found on [Matpower GitHub](https://github.com/MATPOWER/matpower/blob/master/data/case6515rte.m).
 
 Run Octable in the `traditional` mode, meaning the mode with the maximal compatibility with Matlab especially for binary serializations.
-```shell
+```console
 $> octave --traditional
 ```
 
