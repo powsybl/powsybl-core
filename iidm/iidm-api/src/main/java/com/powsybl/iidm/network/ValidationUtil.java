@@ -325,7 +325,7 @@ public final class ValidationUtil {
                         localTargetQName,
                         "voltageRegulation is set with REACTIVE_POWER mode and regulating true and the terminal is unset",
                         actionOnError,
-                        id -> NetworkReports.invalidLocalTargetQLocalVoltageRegulationReactivePowerRegulatingOn(reportNode, id, localTargetV));
+                        id -> NetworkReports.invalidLocalTargetQLocalVoltageRegulationReactivePowerRegulatingOn(reportNode, id, localTargetQ));
                     return ValidationLevel.EQUIPMENT;
                 }
             }
@@ -367,6 +367,22 @@ public final class ValidationUtil {
                                                         VoltageRegulation voltageRegulation,
                                                         ValidationLevel validationLevel,
                                                         ReportNode reportNode) {
+        return checkLocalTargetQandV(validable,
+                classHolder,
+                localTargetV,
+                localTargetQ,
+                voltageRegulation,
+                checkValidationActionOnError(validationLevel),
+                reportNode);
+    }
+
+    private static ValidationLevel checkLocalTargetQandV(Validable validable,
+                                                         Class<? extends VoltageRegulationHolder<?>> classHolder,
+                                                         double localTargetV,
+                                                         double localTargetQ,
+                                                         VoltageRegulation voltageRegulation,
+                                                         ActionOnError actionOnError,
+                                                         ReportNode reportNode) {
         boolean regulating = false;
         boolean withTerminal = false;
         RegulationMode mode = null;
@@ -384,7 +400,7 @@ public final class ValidationUtil {
                 regulating,
                 withTerminal,
                 mode,
-                validationLevel,
+                actionOnError,
                 reportNode);
     }
 
@@ -1130,7 +1146,7 @@ public final class ValidationUtil {
                                                                                                        ActionOnError actionOnError, ReportNode reportNode) {
         ValidationLevel validationLevel = previous;
         validationLevel = ValidationLevel.min(validationLevel,
-                checkLocalTargetQandV(validable, holderClass, holder.getLocalTargetV(), holder.getLocalTargetQ(), holder.getVoltageRegulation(), validationLevel, reportNode));
+                checkLocalTargetQandV(validable, holderClass, holder.getLocalTargetV(), holder.getLocalTargetQ(), holder.getVoltageRegulation(), actionOnError, reportNode));
         validationLevel = ValidationLevel.min(validationLevel,
                 checkVoltageRegulation(validable, holder.getVoltageRegulation(), network, holderClass, actionOnError, reportNode));
         return validationLevel;
