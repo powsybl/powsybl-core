@@ -1,5 +1,9 @@
 # State estimation
 
+```{warning}
+State estimation is a **beta feature** under active development. Future releases may introduce breaking changes in the API without backward compatibility.
+```
+
 A state estimation finds the network state that best explains a set of meter readings. The
 readings carry noise and there are normally more of them than there are unknowns, so the
 estimator fits one state to all of them at once rather than solving any single reading exactly.
