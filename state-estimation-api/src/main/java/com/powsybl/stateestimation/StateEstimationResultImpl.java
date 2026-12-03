@@ -250,19 +250,8 @@ public class StateEstimationResultImpl extends AbstractExtendable<StateEstimatio
         private final double q;
 
         /**
-         * {@code v} is in kV and {@code angle} in degrees. The powers are left at {@code NaN}.
-         *
-         * @param busId the identifier of the bus
-         * @param voltageLevelId the identifier of the voltage level holding the bus
-         * @param v the voltage magnitude, in kV
-         * @param angle the voltage angle, in degrees
-         */
-        public BusResultImpl(String busId, String voltageLevelId, double v, double angle) {
-            this(busId, voltageLevelId, v, angle, Double.NaN, Double.NaN);
-        }
-
-        /**
-         * {@code v} is in kV, {@code angle} in degrees, {@code p} in MW and {@code q} in MVar.
+         * {@code v} is in kV, {@code angle} in degrees, {@code p} in MW and {@code q} in MVar. A
+         * power of {@code NaN} means the implementation does not produce one.
          *
          * @param busId the identifier of the bus
          * @param voltageLevelId the identifier of the voltage level holding the bus

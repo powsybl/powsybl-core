@@ -118,7 +118,7 @@ class StateEstimationResultImplTest {
     @Test
     void aBusCarriesTheStateInTheUnitsIidmUses() {
         StateEstimationResult.BusResult result =
-                new StateEstimationResultImpl.BusResultImpl("BUS", "VL", 398.5, -2.75);
+                new StateEstimationResultImpl.BusResultImpl("BUS", "VL", 398.5, -2.75, Double.NaN, Double.NaN);
 
         assertEquals("BUS", result.getBusId());
         assertEquals("VL", result.getVoltageLevelId());
@@ -135,34 +135,6 @@ class StateEstimationResultImplTest {
 
         assertEquals(120.0, result.getP());
         assertEquals(-35.5, result.getQ());
-    }
-
-    @Test
-    void anImplementationWithoutBusPowersReportsNaN() {
-        StateEstimationResult.BusResult result = new StateEstimationResult.BusResult() {
-            @Override
-            public String getBusId() {
-                return "BUS";
-            }
-
-            @Override
-            public String getVoltageLevelId() {
-                return "VL";
-            }
-
-            @Override
-            public double getV() {
-                return 398.5;
-            }
-
-            @Override
-            public double getAngle() {
-                return -2.75;
-            }
-        };
-
-        assertEquals(Double.NaN, result.getP());
-        assertEquals(Double.NaN, result.getQ());
     }
 
     @Test

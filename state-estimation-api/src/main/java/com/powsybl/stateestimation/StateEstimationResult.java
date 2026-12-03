@@ -161,18 +161,14 @@ public interface StateEstimationResult extends Extendable<StateEstimationResult>
          * scope of {@link com.powsybl.iidm.network.Bus#getP()}. {@code NaN} when the
          * implementation does not produce it.
          */
-        default double getP() {
-            return Double.NaN;
-        }
+        double getP();
 
         /**
          * The reactive power the equipment connected to the bus consumes, in MVar, with the sign
          * and scope of {@link com.powsybl.iidm.network.Bus#getQ()}. {@code NaN} when the
          * implementation does not produce it.
          */
-        default double getQ() {
-            return Double.NaN;
-        }
+        double getQ();
     }
 
     /**
