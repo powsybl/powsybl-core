@@ -105,7 +105,15 @@ public class UnaryOperation extends AbstractSingleChildNodeCalc {
         Operator operator;
     }
 
+    /**
+     * @deprecated Use {@link #parseFieldName(JsonParser, JsonToken, ParsingContext, int)} instead.
+     */
+    @Deprecated(forRemoval = true)
     static void parseFieldName(JsonParser parser, JsonToken token, ParsingContext context) throws IOException {
+        parseFieldName(parser, token, context, 0);
+    }
+
+    static void parseFieldName(JsonParser parser, JsonToken token, ParsingContext context, int depth) throws IOException {
         String fieldName = parser.currentName();
         if ("op".equals(fieldName)) {
             context.operator = Operator.valueOf(parser.nextTextValue());
@@ -113,11 +121,19 @@ public class UnaryOperation extends AbstractSingleChildNodeCalc {
             if (context.child != null) {
                 throw new TimeSeriesException("Only 1 operand expected for an unary operation");
             }
-            context.child = NodeCalc.parseJson(parser, token);
+            context.child = NodeCalc.parseJson(parser, token, depth);
         }
     }
 
+    /**
+     * @deprecated Use {@link #parseJson(JsonParser, int)} instead.
+     */
+    @Deprecated(forRemoval = true)
     static NodeCalc parseJson(JsonParser parser) throws IOException {
+        return parseJson(parser, 0);
+    }
+
+    static NodeCalc parseJson(JsonParser parser, int depth) throws IOException {
         ParsingContext context = new ParsingContext();
         JsonToken token;
         while ((token = parser.nextToken()) != null) {
@@ -131,7 +147,7 @@ public class UnaryOperation extends AbstractSingleChildNodeCalc {
                     }
                     return new UnaryOperation(context.child, context.operator);
                 }
-                case FIELD_NAME -> parseFieldName(parser, token, context);
+                case FIELD_NAME -> parseFieldName(parser, token, context, depth);
                 default -> throw NodeCalc.createUnexpectedToken(token);
             }
         }

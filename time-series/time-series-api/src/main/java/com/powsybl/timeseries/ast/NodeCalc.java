@@ -10,6 +10,7 @@ package com.powsybl.timeseries.ast;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
+import com.powsybl.commons.config.PlatformConfig;
 import com.powsybl.commons.json.JsonUtil;
 import com.powsybl.timeseries.TimeSeriesException;
 
@@ -51,6 +52,13 @@ import java.util.Objects;
  */
 public interface NodeCalc {
 
+    int DEFAULT_JSON_READ_NESTING_THRESHOLD = 500;
+    String JSON_READ_NESTING_THRESHOLD_PROPERTY = "json-read-nesting-threshold";
+    int JSON_READ_NESTING_THRESHOLD = PlatformConfig.defaultConfig()
+            .getOptionalModuleConfig("timeseries")
+            .map(moduleConfig -> moduleConfig.getIntProperty(JSON_READ_NESTING_THRESHOLD_PROPERTY, DEFAULT_JSON_READ_NESTING_THRESHOLD))
+            .orElse(DEFAULT_JSON_READ_NESTING_THRESHOLD);
+
     <R, A> R accept(NodeCalcVisitor<R, A> visitor, A arg, int depth);
 
     <R, A> void acceptIterate(NodeCalcVisitor<R, A> visitor, A arg, Deque<Object> nodesStack);
@@ -90,7 +98,7 @@ public interface NodeCalc {
                         // Do nothing
                     }
                     case END_OBJECT -> continueLoop = false;
-                    default -> nodeCalc = parseJson(parser, token);
+                    default -> nodeCalc = parseJson(parser, token, 0);
                 }
             }
             return nodeCalc;
@@ -104,8 +112,16 @@ public interface NodeCalc {
     }
 
     static NodeCalc parseJson(JsonParser parser, JsonToken token) throws IOException {
+        return parseJson(parser, token, 0);
+    }
+
+    static NodeCalc parseJson(JsonParser parser, JsonToken token, int depth) throws IOException {
         Objects.requireNonNull(parser);
         Objects.requireNonNull(token);
+        if (depth > JSON_READ_NESTING_THRESHOLD) {
+            throw new TimeSeriesException("JSON parsing: Too much nested objects. Expecting less than %d. Consider increasing parameter timeseries.%s"
+                    .formatted(JSON_READ_NESTING_THRESHOLD, JSON_READ_NESTING_THRESHOLD_PROPERTY));
+        }
         if (token == JsonToken.FIELD_NAME) {
             String fieldName = parser.currentName();
             switch (fieldName) {
@@ -122,28 +138,28 @@ public interface NodeCalc {
                     return BigDecimalNodeCalc.parseJson(parser);
                 }
                 case BinaryOperation.NAME -> {
-                    return BinaryOperation.parseJson(parser);
+                    return BinaryOperation.parseJson(parser, depth + 1);
                 }
                 case UnaryOperation.NAME -> {
-                    return UnaryOperation.parseJson(parser);
+                    return UnaryOperation.parseJson(parser, depth + 1);
                 }
                 case MinNodeCalc.NAME -> {
-                    return MinNodeCalc.parseJson(parser);
+                    return MinNodeCalc.parseJson(parser, depth + 1);
                 }
                 case MaxNodeCalc.NAME -> {
-                    return MaxNodeCalc.parseJson(parser);
+                    return MaxNodeCalc.parseJson(parser, depth + 1);
                 }
                 case TimeSeriesNameNodeCalc.NAME -> {
                     return TimeSeriesNameNodeCalc.parseJson(parser);
                 }
                 case TimeNodeCalc.NAME -> {
-                    return TimeNodeCalc.parseJson(parser);
+                    return TimeNodeCalc.parseJson(parser, depth + 1);
                 }
                 case BinaryMinCalc.NAME -> {
-                    return BinaryMinCalc.parseJson(parser);
+                    return BinaryMinCalc.parseJson(parser, depth + 1);
                 }
                 case BinaryMaxCalc.NAME -> {
-                    return BinaryMaxCalc.parseJson(parser);
+                    return BinaryMaxCalc.parseJson(parser, depth + 1);
                 }
                 default -> {
                     // Do nothing
