@@ -53,7 +53,8 @@ import static com.powsybl.commons.xml.XmlUtil.getXMLInputFactory;
  *
  * <p>The reader refuses all other content with a {@link CgmesModelException}:
  * a second model, a {@code md:FullModel}, {@code dm:preconditions}, a nested object, another {@code rdf:parseType},
- * a property in the {@code rdf:}, {@code md:} or {@code dm:} namespace, or a header value that is not valid.</p>
+ * an object or a property in the {@code rdf:}, {@code md:} or {@code dm:} namespace, an attribute that it does not know,
+ * or a header value that is not valid.</p>
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
@@ -65,7 +66,9 @@ public final class CgmesDifferenceXmlReader {
     private static final String PARSE_TYPE = "parseType";
     private static final String STATEMENTS = "Statements";
     private static final String RDF_DESCRIPTION = "Description";
-    private static final Set<String> NOT_PROPERTY_NAMESPACES = Set.of(RDF_NAMESPACE, MD_NAMESPACE, DM_NAMESPACE);
+    private static final String DATATYPE = "datatype";
+    private static final String XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+    private static final Set<String> RDF_MD_DM_NAMESPACES = Set.of(RDF_NAMESPACE, MD_NAMESPACE, DM_NAMESPACE);
 
     private CgmesDifferenceXmlReader() {
     }
@@ -241,9 +244,11 @@ public final class CgmesDifferenceXmlReader {
     private static void readObject(XMLStreamReader reader, List<CgmesStatement> statements) throws XMLStreamException {
         String subject = subject(reader);
         boolean description = isElement(reader, RDF_NAMESPACE, RDF_DESCRIPTION);
-        if (!description && RDF_NAMESPACE.equals(reader.getNamespaceURI())) {
+        if (!description && RDF_MD_DM_NAMESPACES.contains(reader.getNamespaceURI())) {
             throw new CgmesModelException("A container of a difference model contains " + name(reader) + ". The reader does not support it");
         }
+        // A property can also be an attribute of the object element. The reader does not support this form.
+        checkAttributes(reader, "The object " + subject, CgmesNames.ID, CgmesNames.ABOUT);
         if (!description) {
             statements.add(new CgmesStatement(subject, CgmesStatement.TYPE, reader.getLocalName(), true));
         }
@@ -270,13 +275,14 @@ public final class CgmesDifferenceXmlReader {
 
     private static void readProperty(XMLStreamReader reader, String subject, List<CgmesStatement> statements) throws XMLStreamException {
         String predicate = reader.getLocalName();
-        if (NOT_PROPERTY_NAMESPACES.contains(reader.getNamespaceURI())) {
+        if (RDF_MD_DM_NAMESPACES.contains(reader.getNamespaceURI())) {
             throw new CgmesModelException("The object " + subject + " has the property " + name(reader)
                 + ". A property of a difference model must not be in the rdf, md or dm namespace");
         }
         if (reader.getAttributeValue(RDF_NAMESPACE, PARSE_TYPE) != null) {
             throw nestedObject(subject, predicate);
         }
+        checkAttributes(reader, "The property " + predicate + " of the object " + subject, CgmesNames.RESOURCE, DATATYPE);
         String resource = reader.getAttributeValue(RDF_NAMESPACE, CgmesNames.RESOURCE);
         String text = readText(reader, () -> nestedObject(subject, predicate));
         if (resource == null) {
@@ -285,6 +291,23 @@ public final class CgmesDifferenceXmlReader {
             statements.add(new CgmesStatement(subject, predicate, resource, true));
         } else {
             throw new CgmesModelException("The property " + predicate + " of the object " + subject + " has an rdf:resource and a value");
+        }
+    }
+
+    /**
+     * Refuse each attribute of the current element that is not one of the given rdf: attributes, or an xml: attribute.
+     */
+    private static void checkAttributes(XMLStreamReader reader, String owner, String... rdfAttributes) {
+        Set<String> allowed = Set.of(rdfAttributes);
+        for (int i = 0; i < reader.getAttributeCount(); i++) {
+            String namespace = reader.getAttributeNamespace(i);
+            String localName = reader.getAttributeLocalName(i);
+            boolean known = XML_NAMESPACE.equals(namespace) || RDF_NAMESPACE.equals(namespace) && allowed.contains(localName);
+            if (!known) {
+                String prefix = reader.getAttributePrefix(i);
+                String attribute = prefix == null || prefix.isEmpty() ? localName : prefix + ":" + localName;
+                throw new CgmesModelException(owner + " has the attribute " + attribute + ". The reader does not support it");
+            }
         }
     }
 
@@ -301,8 +324,10 @@ public final class CgmesDifferenceXmlReader {
     private static String readResource(XMLStreamReader reader) throws XMLStreamException {
         String name = name(reader);
         String resource = reader.getAttributeValue(RDF_NAMESPACE, CgmesNames.RESOURCE);
-        if (resource == null || nextChild(reader)) {
-            throw new CgmesModelException("The element " + name + " of a difference model must be empty with an rdf:resource");
+        Supplier<CgmesModelException> notEmpty = () -> new CgmesModelException("The element " + name + " of a difference model must be empty with an rdf:resource");
+        String text = readText(reader, notEmpty);
+        if (resource == null || !text.isBlank()) {
+            throw notEmpty.get();
         }
         return resource;
     }

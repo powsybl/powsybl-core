@@ -81,7 +81,7 @@ class CgmesDifferenceXmlReaderTest {
             .build();
     }
 
-    // The writer of WP2 writes the containers, the reader gives back the statements of the difference
+    // The difference writer writes the containers. The reader gives back the statements of the difference.
     @Test
     void writtenContainersAreReadBack() throws XMLStreamException {
         CgmesDifference difference = new CgmesDifference(List.of(
@@ -339,6 +339,56 @@ class CgmesDifferenceXmlReaderTest {
             """));
         assertEquals("The object _t1 has the property md:Model.version. A property of a difference model must not be in the rdf, md or dm namespace",
             e.getMessage());
+        e = refused(withContainers("", """
+            <rdf:Description rdf:about="#_t1"><dm:x>2</dm:x></rdf:Description>
+            """));
+        assertEquals("The object _t1 has the property dm:x. A property of a difference model must not be in the rdf, md or dm namespace",
+            e.getMessage());
+    }
+
+    @Test
+    void objectInMdOrDmNamespaceIsRefused() {
+        assertEquals("A container of a difference model contains md:FullModel. The reader does not support it",
+            refused(withContainers("", "<md:FullModel rdf:about=\"urn:uuid:full\"/>")).getMessage());
+        assertEquals("A container of a difference model contains dm:DifferenceModel. The reader does not support it",
+            refused(withContainers("", "<dm:DifferenceModel rdf:about=\"urn:uuid:other\"/>")).getMessage());
+    }
+
+    // An rdf:datatype and an xml:lang are allowed. Other attributes are refused, because the reader would lose their statements.
+    @Test
+    void attributes() {
+        CgmesDifferenceModel model = read(withContainers("", """
+            <rdf:Description rdf:about="#_t1" xml:lang="en">
+                <cim:IdentifiedObject.name xml:lang="en" rdf:datatype="http://www.w3.org/2001/XMLSchema#string">T1</cim:IdentifiedObject.name>
+            </rdf:Description>
+            """));
+        assertEquals(List.of(new CgmesStatement("_t1", "IdentifiedObject.name", "T1", false)), model.forward());
+        assertEquals("The object _t1 has the attribute cim:ACDCTerminal.connected. The reader does not support it",
+            refused(withContainers("", "<rdf:Description rdf:about=\"#_t1\" cim:ACDCTerminal.connected=\"true\"/>")).getMessage());
+        assertEquals("The object _t1 has the attribute about. The reader does not support it",
+            refused(withContainers("", "<rdf:Description rdf:about=\"#_t1\" about=\"#_t2\"/>")).getMessage());
+        assertEquals("The property Terminal.ConnectivityNode of the object _t1 has the attribute rdf:nodeID. The reader does not support it",
+            refused(withContainers("", """
+                <rdf:Description rdf:about="#_t1"><cim:Terminal.ConnectivityNode rdf:nodeID="n1"/></rdf:Description>
+                """)).getMessage());
+        assertEquals("The property Terminal.ConnectivityNode of the object _t1 has the attribute cim:IdentifiedObject.name. The reader does not support it",
+            refused(withContainers("", """
+                <rdf:Description rdf:about="#_t1"><cim:Terminal.ConnectivityNode cim:IdentifiedObject.name="n"/></rdf:Description>
+                """)).getMessage());
+    }
+
+    // The reader does not close the stream: the caller closes it
+    @Test
+    void streamIsNotClosed() {
+        boolean[] closed = {false};
+        ByteArrayInputStream is = new ByteArrayInputStream((START + HEADER + END).getBytes(StandardCharsets.UTF_8)) {
+            @Override
+            public void close() {
+                closed[0] = true;
+            }
+        };
+        CgmesDifferenceXmlReader.read(is);
+        assertFalse(closed[0]);
     }
 
     @Test
@@ -367,6 +417,10 @@ class CgmesDifferenceXmlReaderTest {
             refused(START + HEADER + "<md:Model.other>x</md:Model.other>" + END).getMessage());
         assertEquals("The element md:Model.Supersedes of a difference model must be empty with an rdf:resource",
             refused(START + HEADER + "<md:Model.Supersedes>urn:uuid:base</md:Model.Supersedes>" + END).getMessage());
+        assertEquals("The element md:Model.Supersedes of a difference model must be empty with an rdf:resource",
+            refused(START + HEADER + "<md:Model.Supersedes rdf:resource=\"urn:uuid:base\">x</md:Model.Supersedes>" + END).getMessage());
+        assertEquals("The element md:Model.DependentOn of a difference model must be empty with an rdf:resource",
+            refused(START + HEADER + "<md:Model.DependentOn rdf:resource=\"urn:uuid:eq\"><md:x/></md:Model.DependentOn>" + END).getMessage());
         assertEquals("The element md:Model.description of a difference model must contain only text",
             refused(START + HEADER + "<md:Model.description><md:x/></md:Model.description>" + END).getMessage());
     }
