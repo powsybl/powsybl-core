@@ -7,6 +7,9 @@
  */
 package com.powsybl.iidm.network.impl;
 
+import com.powsybl.iidm.network.Terminal;
+
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -41,6 +44,16 @@ interface TopologyModel {
     boolean connect(TerminalExt terminal, Predicate<? super SwitchImpl> isTypeSwitchToOperate);
 
     boolean disconnect(TerminalExt terminal, Predicate<? super SwitchImpl> isSwitchOpenable);
+
+    /**
+     * Dry run of {@link #connect(TerminalExt, Predicate)}: the switches which would be closed are added to the set
+     */
+    boolean getConnectingSwitches(Terminal terminal, Predicate<? super SwitchImpl> isSwitchOperable, Set<SwitchImpl> switchForConnection);
+
+    /**
+     * Dry run of {@link #disconnect(TerminalExt, Predicate)}: the switches which would be opened are added to the set
+     */
+    boolean getDisconnectingSwitches(Terminal terminal, Predicate<? super SwitchImpl> isSwitchOpenable, Set<SwitchImpl> switchForDisconnection);
 
     default void updateBusId(String id, String newId) {
     }

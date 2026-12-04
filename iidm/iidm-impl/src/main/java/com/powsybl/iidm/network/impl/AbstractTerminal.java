@@ -13,7 +13,9 @@ import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.util.SwitchPredicates;
 import gnu.trove.list.array.TDoubleArrayList;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -194,6 +196,32 @@ abstract class AbstractTerminal implements TerminalExt {
      * @return true if terminal has been disconnected, false otherwise
      * @see VariantManager
      */
+    @Override
+    public boolean getConnectingSwitches(Predicate<Switch> isTypeSwitchToOperate, Set<Switch> switchesToClose) {
+        if (removed) {
+            throw new PowsyblException(UNMODIFIABLE_REMOVED_EQUIPMENT + connectable.id);
+        }
+        Set<SwitchImpl> switches = new HashSet<>();
+        boolean connectable = voltageLevel.getTopologyModel().getConnectingSwitches(this, isTypeSwitchToOperate, switches);
+        if (connectable) {
+            switchesToClose.addAll(switches);
+        }
+        return connectable;
+    }
+
+    @Override
+    public boolean getDisconnectingSwitches(Predicate<Switch> isSwitchOpenable, Set<Switch> switchesToOpen) {
+        if (removed) {
+            throw new PowsyblException(UNMODIFIABLE_REMOVED_EQUIPMENT + connectable.id);
+        }
+        Set<SwitchImpl> switches = new HashSet<>();
+        boolean disconnectable = voltageLevel.getTopologyModel().getDisconnectingSwitches(this, isSwitchOpenable, switches);
+        if (disconnectable) {
+            switchesToOpen.addAll(switches);
+        }
+        return disconnectable;
+    }
+
     @Override
     public boolean disconnect(Predicate<Switch> isSwitchOpenable) {
         if (removed) {

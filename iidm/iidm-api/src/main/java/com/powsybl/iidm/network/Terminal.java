@@ -14,6 +14,7 @@ import com.powsybl.math.graph.TraverseResult;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -198,6 +199,34 @@ public interface Terminal {
      * @see VariantManager
      */
     boolean disconnect(Predicate<Switch> isSwitchOpenable);
+
+    /**
+     * Dry run of {@link #connect(Predicate)}: tells whether the terminal could be connected and which switches would
+     * be closed to do so, <b>without modifying the network</b>. No switch is needed where the connection of a
+     * terminal is a mere attribute (bus/breaker topology).<br/>
+     * Depends on the working variant.
+     * @param isTypeSwitchToOperate predicate telling if a switch is considered operable
+     * @param switchesToClose the set in which the switches which would be closed are added
+     * @return true if the terminal could be connected, false otherwise
+     * @see VariantManager
+     */
+    default boolean getConnectingSwitches(Predicate<Switch> isTypeSwitchToOperate, Set<Switch> switchesToClose) {
+        throw new UnsupportedOperationException("Dry run of terminal connection is not supported by this implementation");
+    }
+
+    /**
+     * Dry run of {@link #disconnect(Predicate)}: tells whether the terminal could be disconnected and which switches
+     * would be opened to do so, <b>without modifying the network</b>. No switch is needed where the connection of a
+     * terminal is a mere attribute (bus/breaker topology).<br/>
+     * Depends on the working variant.
+     * @param isSwitchOpenable predicate telling if a switch is considered openable
+     * @param switchesToOpen the set in which the switches which would be opened are added
+     * @return true if the terminal could be disconnected, false otherwise
+     * @see VariantManager
+     */
+    default boolean getDisconnectingSwitches(Predicate<Switch> isSwitchOpenable, Set<Switch> switchesToOpen) {
+        throw new UnsupportedOperationException("Dry run of terminal disconnection is not supported by this implementation");
+    }
 
     /**
      * Test if the terminal is connected.

@@ -13,13 +13,13 @@ import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.ref.Ref;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.util.ShortIdDictionary;
-import com.powsybl.iidm.network.util.TopologyHypothesis;
 
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.Writer;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -178,9 +178,10 @@ class VoltageLevelImpl extends AbstractIdentifiable<VoltageLevel> implements Vol
     }
 
     @Override
-    public List<List<Terminal>> computeBusViewTopology(TopologyHypothesis hypothesis) {
-        Objects.requireNonNull(hypothesis);
-        return topologyModel.computeBusViewTopology(hypothesis);
+    public List<List<Terminal>> computeBusViewTopology(Predicate<Switch> isOpen, Predicate<Terminal> isConnected) {
+        Objects.requireNonNull(isOpen);
+        Objects.requireNonNull(isConnected);
+        return topologyModel.computeBusViewTopology(isOpen, isConnected);
     }
 
     @Override

@@ -26,6 +26,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -34,8 +35,11 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Bus view topology that a network would have under a {@link TopologyHypothesis} (other positions of switches, other
- * connection status of terminals), computed <b>without modifying the network</b>.
+ * Bus view topology that a network would have under a {@link TopologyHypothesis} (other positions of switches,
+ * connections and disconnections of terminals or equipments), computed <b>without modifying the network</b>.
+ * <p>
+ * The caller does not have to care about the kind of topology of the voltage levels: a connection or a disconnection
+ * is translated here into an attribute of the terminal or into the switches a real connection would operate.
  * <p>
  * It describes everything which otherwise requires to apply the changes on the network (or on a variant of it) and to
  * read it back:
@@ -164,6 +168,10 @@ public final class HypotheticalTopology {
     private final Map<String, HypotheticalBus> currentBusIdToBus = new HashMap<>();
     private final List<Terminal> newlyConnectedTerminals = new ArrayList<>();
     private final List<Terminal> newlyDisconnectedTerminals = new ArrayList<>();
+    // the hypothesis once translated: positions of switches (switch id -> open) and connection status of terminals
+    private final Map<String, Boolean> switchOpen = new LinkedHashMap<>();
+    private final Map<Terminal, Boolean> terminalConnected = new IdentityHashMap<>();
+    private final List<TopologyHypothesis.ConnectionChange> unfeasibleConnectionChanges = new ArrayList<>();
     private final Network network;
     private int[] componentNumber;
     private int[] componentSize;
@@ -181,22 +189,28 @@ public final class HypotheticalTopology {
         Objects.requireNonNull(hypothesis);
         HypotheticalTopology topology = new HypotheticalTopology(network);
 
-        // 1. voltage levels whose bus view topology has to be computed again
+        // 1. translation of the hypothesis into positions of switches and connection status of terminals
+        topology.resolve(hypothesis);
+
+        // 2. voltage levels whose bus view topology has to be computed again
         Set<VoltageLevel> voltageLevelsToRecompute = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (String switchId : hypothesis.getSwitchIds()) {
+        for (String switchId : topology.switchOpen.keySet()) {
             Switch aSwitch = network.getSwitch(switchId);
             if (aSwitch == null) {
                 throw new IllegalArgumentException("Switch '" + switchId + "' not found");
             }
             voltageLevelsToRecompute.add(aSwitch.getVoltageLevel());
         }
-        hypothesis.getTerminals().forEach(terminal -> voltageLevelsToRecompute.add(terminal.getVoltageLevel()));
+        topology.terminalConnected.keySet().forEach(terminal -> voltageLevelsToRecompute.add(terminal.getVoltageLevel()));
 
-        // 2. buses: hypothetical ones in these voltage levels, current ones elsewhere
+        // 3. buses: hypothetical ones in these voltage levels, current ones elsewhere
         for (VoltageLevel voltageLevel : network.getVoltageLevels()) {
             if (voltageLevelsToRecompute.contains(voltageLevel)) {
                 List<HypotheticalBus> voltageLevelBuses = new ArrayList<>();
-                for (List<Terminal> busTerminals : voltageLevel.computeBusViewTopology(hypothesis)) {
+                List<List<Terminal>> busesTerminals = voltageLevel.computeBusViewTopology(
+                    aSwitch -> topology.switchOpen.getOrDefault(aSwitch.getId(), aSwitch.isOpen()),
+                    terminal -> topology.terminalConnected.getOrDefault(terminal, terminal.isConnected()));
+                for (List<Terminal> busTerminals : busesTerminals) {
                     HypotheticalBus bus = topology.new HypotheticalBus(topology.buses.size(), voltageLevel, Collections.unmodifiableList(busTerminals), null);
                     topology.buses.add(bus);
                     voltageLevelBuses.add(bus);
@@ -214,7 +228,7 @@ public final class HypotheticalTopology {
             }
         }
 
-        // 3. links between buses, as the connected components manager of the network builds them
+        // 4. links between buses, as the connected components manager of the network builds them
         TIntArrayList[] adjacencyList = new TIntArrayList[topology.buses.size()];
         for (int i = 0; i < adjacencyList.length; i++) {
             adjacencyList[i] = new TIntArrayList(3);
@@ -240,11 +254,46 @@ public final class HypotheticalTopology {
             topology.addLink(hvdcLine.getConverterStation1().getTerminal(), hvdcLine.getConverterStation2().getTerminal(), adjacencyList);
         }
 
-        // 4. connected components (numbered by decreasing size, as the ones of the network)
+        // 5. connected components (numbered by decreasing size, as the ones of the network)
         GraphUtil.ConnectedComponentsComputationResult result = GraphUtil.computeConnectedComponents(adjacencyList);
         topology.componentNumber = result.getComponentNumber();
         topology.componentSize = result.getComponentSize();
         return topology;
+    }
+
+    /**
+     * Translates the hypothesis into positions of switches and connection status of terminals, with the same rules
+     * as the real connections and disconnections: a group of terminals is connected (or disconnected) only if it is
+     * possible for each of its terminals which is not already in the requested state; where the connection of a
+     * terminal results from the positions of switches, the switches to operate are the ones a real connection (or
+     * disconnection) would operate on the working variant.
+     */
+    private void resolve(TopologyHypothesis hypothesis) {
+        for (TopologyHypothesis.ConnectionChange change : hypothesis.getConnectionChanges()) {
+            Set<Switch> switchesToOperate = new LinkedHashSet<>();
+            List<Terminal> terminalsToChange = new ArrayList<>();
+            boolean feasible = true;
+            for (Terminal terminal : change.terminals()) {
+                if (terminal.isConnected() == change.connect()) {
+                    continue;
+                }
+                terminalsToChange.add(terminal);
+                feasible = change.connect()
+                    ? terminal.getConnectingSwitches(change.operableSwitches(), switchesToOperate)
+                    : terminal.getDisconnectingSwitches(change.operableSwitches(), switchesToOperate);
+                if (!feasible) {
+                    break;
+                }
+            }
+            if (feasible) {
+                terminalsToChange.forEach(terminal -> terminalConnected.put(terminal, change.connect()));
+                switchesToOperate.forEach(aSwitch -> switchOpen.put(aSwitch.getId(), !change.connect()));
+            } else {
+                unfeasibleConnectionChanges.add(change);
+            }
+        }
+        // the positions given explicitly prevail
+        switchOpen.putAll(hypothesis.getSwitchOpen());
     }
 
     /**
@@ -313,6 +362,25 @@ public final class HypotheticalTopology {
             adjacencyList[bus1.num].add(bus2.num);
             adjacencyList[bus2.num].add(bus1.num);
         }
+    }
+
+    // ----- translation of the hypothesis
+
+    /**
+     * The positions of all the switches which differ from the working variant or have been given explicitly (switch
+     * id -> open): the ones of the hypothesis, and the ones which would be operated to connect or disconnect
+     * terminals where their connection results from the positions of switches.
+     */
+    public Map<String, Boolean> getSwitchPositions() {
+        return Collections.unmodifiableMap(switchOpen);
+    }
+
+    /**
+     * The connections and disconnections of the hypothesis which are not possible (no switch to operate), and have
+     * therefore been ignored, as a real connection or disconnection would have failed.
+     */
+    public List<TopologyHypothesis.ConnectionChange> getUnfeasibleConnectionChanges() {
+        return Collections.unmodifiableList(unfeasibleConnectionChanges);
     }
 
     // ----- buses

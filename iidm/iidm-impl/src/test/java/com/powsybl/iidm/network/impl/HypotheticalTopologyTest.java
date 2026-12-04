@@ -445,22 +445,63 @@ class HypotheticalTopologyTest {
     }
 
     @Test
-    void testTerminalDetachedInNodeBreakerNetwork() {
+    void testEachEquipmentDisconnectedInNodeBreakerNetwork() {
+        Network network = FourSubstationsNodeBreakerFactory.create();
+        Set<Connectable<?>> connectables = new HashSet<>();
+        network.getVoltageLevelStream().forEach(voltageLevel -> voltageLevel.getConnectables().forEach(connectables::add));
+        for (Connectable<?> connectable : connectables) {
+            // the whole equipment: the same switches as a real disconnection are opened
+            assertSameAsRealModification(network, TopologyHypothesis.builder().withConnectableConnected(connectable, false).build(),
+                connectable::disconnect, "disconnection of " + connectable.getId());
+            // each of its terminals
+            for (Terminal terminal : connectable.getTerminals()) {
+                assertSameAsRealModification(network, TopologyHypothesis.builder().withTerminalConnected(terminal, false).build(),
+                    terminal::disconnect, "disconnection of a terminal of " + connectable.getId());
+            }
+        }
+    }
+
+    @Test
+    void testDisconnectionAndReconnectionOfALineInNodeBreakerNetwork() {
         Network network = FourSubstationsNodeBreakerFactory.create();
         Line line = network.getLines().iterator().next();
-        Terminal terminal = line.getTerminal1();
-        assertTrue(terminal.isConnected());
+        assertTrue(line.getTerminal1().isConnected());
 
-        HypotheticalTopology topology = HypotheticalTopology.compute(network, TopologyHypothesis.builder().withTerminalConnected(terminal, false).build());
-        assertFalse(topology.isConnected(terminal));
+        // the disconnection is translated into switches to open
+        HypotheticalTopology topology = HypotheticalTopology.compute(network, TopologyHypothesis.builder().withConnectableConnected(line, false).build());
         assertFalse(topology.isConnected(line));
-        assertTrue(topology.isConnected(line.getTerminal2()));
-        assertEquals(List.of(terminal), topology.getNewlyDisconnectedTerminals());
-        assertEquals(Set.of(terminal.getVoltageLevel()), topology.getRecomputedVoltageLevels());
-        // the other terminals of the voltage level stay connected
-        for (HypotheticalBus bus : topology.getBuses(terminal.getVoltageLevel())) {
-            assertFalse(bus.getConnectedTerminals().contains(terminal));
-        }
+        assertFalse(topology.getSwitchPositions().isEmpty());
+        assertTrue(topology.getSwitchPositions().values().stream().allMatch(open -> open));
+        assertTrue(topology.getUnfeasibleConnectionChanges().isEmpty());
+        assertTrue(topology.getNewlyDisconnectedConnectables().contains(line));
+        assertEquals(BusChangeType.NO_BUS, topology.getTerminalChange(line.getTerminal1()).getBusChangeType());
+
+        // the line is really disconnected, then its reconnection is evaluated and compared to a real one
+        assertTrue(line.disconnect());
+        assertFalse(line.getTerminal1().isConnected());
+        TopologyHypothesis reconnection = TopologyHypothesis.builder().withConnectableConnected(line, true).build();
+        assertSameAsRealModification(network, reconnection, line::connect, "reconnection of " + line.getId());
+        topology = HypotheticalTopology.compute(network, reconnection);
+        assertTrue(topology.isConnected(line));
+        assertFalse(topology.getSwitchPositions().isEmpty());
+        assertTrue(topology.getSwitchPositions().values().stream().noneMatch(open -> open));
+        assertEquals(Set.of(line), topology.getNewlyConnectedConnectables());
+        // one side only
+        assertSameAsRealModification(network, TopologyHypothesis.builder().withTerminalConnected(line.getTerminal1(), true).build(),
+            () -> line.getTerminal1().connect(), "reconnection of one side of " + line.getId());
+    }
+
+    @Test
+    void testUnfeasibleDisconnectionInNodeBreakerNetwork() {
+        Network network = FourSubstationsNodeBreakerFactory.create();
+        Line line = network.getLines().iterator().next();
+        // no switch may be operated: the disconnection is not possible and nothing changes, as for a real one
+        TopologyHypothesis hypothesis = TopologyHypothesis.builder().withConnectableConnected(line, false, aSwitch -> false).build();
+        assertSameAsRealModification(network, hypothesis, () -> line.disconnect(aSwitch -> false), "impossible disconnection of " + line.getId());
+        HypotheticalTopology topology = HypotheticalTopology.compute(network, hypothesis);
+        assertEquals(1, topology.getUnfeasibleConnectionChanges().size());
+        assertTrue(topology.isConnected(line));
+        assertTrue(topology.getTerminalChanges().isEmpty());
     }
 
     @Test

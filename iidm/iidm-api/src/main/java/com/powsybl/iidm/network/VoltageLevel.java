@@ -9,7 +9,6 @@ package com.powsybl.iidm.network;
 
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.iidm.network.util.ShortIdDictionary;
-import com.powsybl.iidm.network.util.TopologyHypothesis;
 import com.powsybl.math.graph.TraverseResult;
 
 import java.io.IOException;
@@ -17,6 +16,7 @@ import java.io.PrintStream;
 import java.io.Writer;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -944,19 +944,26 @@ public interface VoltageLevel extends Container<VoltageLevel> {
     Iterable<Area> getAreas();
 
     /**
-     * Computes the bus view topology that this voltage level would have under a topology hypothesis (other positions
-     * of switches, other connection status of terminals), <b>without modifying the network</b>: nothing is cached,
-     * and the calculated buses of the working variant are left untouched.
+     * Computes the bus view topology that this voltage level would have with other positions of its switches and
+     * another connection status of its terminals, <b>without modifying the network</b>: nothing is cached, and the
+     * calculated buses of the working variant are left untouched.
      * <p>
      * Each returned element describes a bus of this hypothetical bus view through the terminals connected to it. A
      * terminal which is in none of them would not be connected to the bus view.
      * <p>
+     * This is the low level computation used by {@link com.powsybl.iidm.network.util.HypotheticalTopology}, which
+     * should be preferred: it translates the connection or disconnection of equipments into positions of switches
+     * and connection status of terminals, whatever the kind of topology.
+     * <p>
      * Depends on the working variant.
      *
-     * @param hypothesis the topological changes to consider, see {@link TopologyHypothesis}
+     * @param isOpen      tells whether a switch of this voltage level is considered as open
+     * @param isConnected tells whether a terminal of this voltage level is considered as connected, where the
+     *                    connection of a terminal is an attribute of its own (bus/breaker topology). It is not used
+     *                    where the connection only results from the positions of the switches (node/breaker topology).
      * @return the terminals of each bus of the hypothetical bus view
      */
-    default List<List<Terminal>> computeBusViewTopology(TopologyHypothesis hypothesis) {
+    default List<List<Terminal>> computeBusViewTopology(Predicate<Switch> isOpen, Predicate<Terminal> isConnected) {
         throw new UnsupportedOperationException("Hypothetical bus view topology computation is not supported by this implementation");
     }
 
