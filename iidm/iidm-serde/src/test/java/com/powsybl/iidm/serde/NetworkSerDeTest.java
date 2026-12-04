@@ -457,6 +457,36 @@ class NetworkSerDeTest extends AbstractIidmSerDeTest {
         return network;
     }
 
+    @ParameterizedTest
+    @EnumSource(TreeDataFormat.class)
+    void networkNameRoundTripTest(TreeDataFormat format) {
+        Network n1 = Network.create("n1", "format");
+        n1.setName("Network 1");
+        Network n2 = Network.create("n2", "format");
+        n2.setName("Network 2");
+        Network n3 = Network.create("n3", "format");
+        Network merged = Network.merge("merged", n1, n2, n3);
+        merged.setName("Merged network");
+
+        Path file = tmpDir.resolve("networkName");
+        ImportOptions importOptions = new ImportOptions().setFormat(format);
+
+        // Names are written since IIDM 1.19, only when they differ from the id
+        NetworkSerDe.write(merged, new ExportOptions().setFormat(format).setVersion(IidmVersion.V_1_19.toString(".")), file);
+        Network read = format == TreeDataFormat.XML ? NetworkSerDe.validateAndRead(file) : NetworkSerDe.read(file, importOptions);
+        assertEquals("Merged network", read.getNameOrId());
+        assertEquals("Network 1", read.getSubnetwork("n1").getNameOrId());
+        assertEquals("Network 2", read.getSubnetwork("n2").getNameOrId());
+        assertEquals("n3", read.getSubnetwork("n3").getNameOrId());
+
+        // Names are not written in older versions: they default to the id
+        NetworkSerDe.write(merged, new ExportOptions().setFormat(format).setVersion(IidmVersion.V_1_18.toString(".")), file);
+        read = format == TreeDataFormat.XML ? NetworkSerDe.validateAndRead(file) : NetworkSerDe.read(file, importOptions);
+        assertEquals("merged", read.getNameOrId());
+        assertEquals("n1", read.getSubnetwork("n1").getNameOrId());
+        assertEquals("n2", read.getSubnetwork("n2").getNameOrId());
+    }
+
     @Test
     void emptySourceFormatTest() {
         Network network = Network.create("id", "");
