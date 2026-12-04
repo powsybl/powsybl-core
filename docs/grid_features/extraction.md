@@ -210,7 +210,7 @@ saveNetwork("XIIDM", network, null, args[1])
 ```
 
 Then, we run the [groovy-script](../user/itools/run-script.md) command to apply the previous script to the `network.xiidm` file, and then export the modified network to the `network2.xiidm` file.
-```shell
+```console
 $> ./itools run-script --file extraction.groovy network.xiidm network2.xiidm
 ```
 
@@ -239,8 +239,8 @@ groovy-post-processor:
 For more information about the configuration of the groovy post-processor, please refer to this [documentation page](import_post_processor.md#groovy-post-processor).
 
 Then, we run the [convert-network](../user/itools/convert_network.md) command:
-```shell
-$> ./itools convert-network --input-file /home/user/input.xiidm
+```console
+$> ./itools convert-network --input-file /home/user/input.xiidm \
 --output-file /home/user/output.xiidm --output-format XIIDM
 ```
 

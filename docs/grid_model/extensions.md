@@ -37,7 +37,7 @@ The participation status, the participation factor, the max targetP and the min 
 
 This extension is provided by the `com.powsybl:powsybl-iidm-extensions` module.
 
-##(manual-frequency-restoration-reserve)=
+(manual-frequency-restoration-reserve)=
 ## Manual frequency restoration reserve
 
 This extension models whether an injection is part of the manual frequency restoration reserve.
