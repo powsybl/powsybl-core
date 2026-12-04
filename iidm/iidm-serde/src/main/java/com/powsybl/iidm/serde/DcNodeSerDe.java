@@ -11,7 +11,6 @@ import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.stream.Stream;
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
 
 /**
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -34,10 +33,8 @@ public class DcNodeSerDe extends AbstractSimpleIdentifiableSerDe<DcNode, DcNodeA
     }
 
     @Override
-    public void writeVariantState(final DcNode dcNode, Network network, NetworkSerializerContext context, String variantId) {
-        writeVariantDiff(network, variantId, context, getRootElementName(), Stream.of(
-                TrackedAttribute.ofDouble("v", dcNode::getV)
-        ));
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcNode dcNode) {
+        return Stream.of(TrackedAttribute.ofDouble("v", dcNode::getV));
     }
 
     @Override

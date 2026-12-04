@@ -17,8 +17,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
-
 /**
  * @author Olivier Perrin {@literal <olivier.perrin at rte-france.com>}
  */
@@ -51,13 +49,8 @@ class OverloadManagementSystemSerDe extends AbstractComplexIdentifiableSerDe<Ove
     }
 
     @Override
-    public void writeVariantState(OverloadManagementSystem oms, Network network, NetworkSerializerContext context, String variantId) {
-        /**
-         <xs:attribute name="enabled" use="optional" type="xs:boolean"/>
-         */
-        writeVariantDiff(network, variantId, context, getRootElementName(), Stream.of(
-                TrackedAttribute.ofBoolean("v", oms::isEnabled)
-        ));
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final OverloadManagementSystem oms) {
+        return Stream.of(TrackedAttribute.ofBoolean("v", oms::isEnabled));
     }
 
     private void writeTripping(OverloadManagementSystem.Tripping tripping, NetworkSerializerContext context) {

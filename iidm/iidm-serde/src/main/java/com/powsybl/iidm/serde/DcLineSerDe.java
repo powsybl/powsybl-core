@@ -7,17 +7,14 @@
  */
 package com.powsybl.iidm.serde;
 
-import com.powsybl.iidm.network.DcLine;
-import com.powsybl.iidm.network.DcLineAdder;
-import com.powsybl.iidm.network.DcTerminal;
-import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
 
 /**
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -47,16 +44,7 @@ public class DcLineSerDe extends AbstractSimpleIdentifiableSerDe<DcLine, DcLineA
     }
 
     @Override
-    public void writeVariantState(DcLine dcLine, Network network, NetworkSerializerContext context, String variantId) {
-        /**
-         <xs:attribute name="connected1" use="required" type="xs:boolean"/>
-         <xs:attribute name="connected2" use="required" type="xs:boolean"/>
-         <xs:attribute name="dcP1" use="optional" type="xs:double"/>
-         <xs:attribute name="dcI1" use="optional" type="xs:double"/>
-         <xs:attribute name="dcP2" use="optional" type="xs:double"/>
-         <xs:attribute name="dcI2" use="optional" type="xs:double"/>
-         **/
-
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcLine dcLine) {
         DcTerminal dcTerminal1 = dcLine.getDcTerminal1();
         DcTerminal dcTerminal2 = dcLine.getDcTerminal2();
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
@@ -64,7 +52,7 @@ public class DcLineSerDe extends AbstractSimpleIdentifiableSerDe<DcLine, DcLineA
         trackedAttributes.add(TrackedAttribute.ofBoolean("connected2", dcTerminal1::isConnected));
         trackedAttributes.addAll(getTrackedAttributePI(dcTerminal1).toList());
         trackedAttributes.addAll(getTrackedAttributePI(dcTerminal2).toList());
-        writeVariantDiff(network, variantId, context, getRootElementName(), trackedAttributes.stream());
+        return trackedAttributes.stream();
     }
 
     @Override

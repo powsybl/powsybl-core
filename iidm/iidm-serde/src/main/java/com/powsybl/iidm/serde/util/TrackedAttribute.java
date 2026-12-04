@@ -14,6 +14,10 @@ public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWrit
         void write(TreeDataWriter writer, String name, T value);
     }
 
+    public void WriteAttribute(TreeDataWriter writer) {
+        this.writer().write(writer, this.name, this.getter().get());
+    }
+
     public static TrackedAttribute<Boolean> ofBoolean(String name, Supplier<Boolean> getter) {
         return new TrackedAttribute<>(name, getter, TreeDataWriter::writeBooleanAttribute);
     }
@@ -32,18 +36,5 @@ public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWrit
 
     public static TrackedAttribute<String> ofString(String name, Supplier<String> getter) {
         return new TrackedAttribute<>(name, getter, TreeDataWriter::writeStringAttribute);
-    }
-
-    public Snapshot<T> snapshot() {
-        return new Snapshot<>(this, getter.get());
-    }
-
-    public record Snapshot<T>(TrackedAttribute<T> trackedAttribute, T attribueValue) {
-        public Optional<Consumer<TreeDataWriter>> diff() {
-            T attribueValueAfter = trackedAttribute.getter().get();
-            return !Objects.equals(attribueValue, attribueValueAfter)
-                    ? Optional.of(writer -> trackedAttribute.writer().write(writer, trackedAttribute.name(), attribueValueAfter))
-                    : Optional.empty();
-        }
     }
 }

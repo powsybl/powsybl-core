@@ -9,6 +9,11 @@ package com.powsybl.iidm.serde;
 
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
 import static com.powsybl.iidm.serde.util.IidmSerDeUtil.readFormerlyMandatoryDoubleAttribute;
@@ -75,8 +80,14 @@ class TwoWindingsTransformerSerDe extends AbstractTransformerSerDe<TwoWindingsTr
     }
 
     @Override
-    public void writeVariantState(TwoWindingsTransformer identifiable, Network network, NetworkSerializerContext context, String variantId) {
-        /** FIXME use the method from ThreeWindingsTransformerSerDe when the function is completed */
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final TwoWindingsTransformer twt) {
+        List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
+        ///FIXME add bus and connectableBus
+        trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getTerminal1()::getP));
+        trackedAttributes.add(TrackedAttribute.ofDouble("q1", twt.getTerminal1()::getQ));
+        trackedAttributes.add(TrackedAttribute.ofDouble("p2", twt.getTerminal2()::getP));
+        trackedAttributes.add(TrackedAttribute.ofDouble("q2", twt.getTerminal2()::getQ));
+        return trackedAttributes.stream();
     }
 
     @Override

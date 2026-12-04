@@ -532,61 +532,29 @@ public final class NetworkSerDe {
     }
 
     private static void writeVariantAttributes(Network network, NetworkSerializerContext context, String variantId) {
-        writeEquipmentVariantAttributes(network.getDcNodeStream(), DcNodeSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getDcSwitchStream(), DcSwitchSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getDcGroundStream(), DcGroundSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getDcLineStream(), DcLineSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getVoltageLevelStream(), VoltageLevelSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getGeneratorStream(), GeneratorSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getBatteryStream(), BatterySerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getLoadStream(), LoadSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getShuntCompensatorStream(), ShuntCompensatorSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getBoundaryLineStream(), BoundaryLineSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getStaticVarCompensatorStream(), StaticVarCompensatorSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getVscConverterStationStream(), VscConverterStationSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getVoltageSourceConverterStream(), VoltageSourceConverterSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getTwoWindingsTransformerStream(), TwoWindingsTransformerSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getThreeWindingsTransformerStream(), ThreeWindingsTransformerSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getOverloadManagementSystemStream(), OverloadManagementSystemSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getHvdcLineStream(), HvdcLineSerDe.INSTANCE::writeVariantState, network, context, variantId);
-        writeEquipmentVariantAttributes(network.getAreaStream(), AreaSerDe.INSTANCE::writeVariantState, network, context, variantId);
-    }
-
-    @FunctionalInterface
-    interface VariantStateWriter<T> {
-        void write(T element, Network network, NetworkSerializerContext context, String variantId);
-    }
-
-    private static <T extends Identifiable<T>> void writeEquipmentVariantAttributes(
-            Stream<T> equipments, VariantStateWriter<T> variantStateWriter, Network network, NetworkSerializerContext context, String variantId) {
-        IidmSerDeUtil.sorted(network, equipments, context.getOptions())
-                .filter(context::isExportedEquipment)
-                .forEach(equipment -> variantStateWriter.write(equipment, network, context, variantId));
-    }
-
-    public static void writeVariantDiff(Network network, String variantId,
-                                        NetworkSerializerContext context, String rootElementName,
-                                        Stream<TrackedAttribute<?>> attributes) {
-        VariantManager variantManager = network.getVariantManager();
-        String workingVariant = variantManager.getWorkingVariantId();
-
-        // Snapshot the working variant
-        List<TrackedAttribute.Snapshot<?>> snapshots = attributes.<TrackedAttribute.Snapshot<?>>map(TrackedAttribute::snapshot).toList();
-
-        // Compute changes with the variant
-        List<Consumer<TreeDataWriter>> changes;
-        variantManager.setWorkingVariant(variantId);
-        changes = snapshots.stream().map(TrackedAttribute.Snapshot::diff)
-                .flatMap(Optional::stream)
-                .toList();
-        variantManager.setWorkingVariant(workingVariant);
-
-        if (!changes.isEmpty()) {
-            TreeDataWriter writer = context.getWriter();
-            writer.writeStartNode(context.getNamespaceURI(), rootElementName);
-            changes.forEach(change -> change.accept(writer));
-            writer.writeEndNode();
+        for (Map.Entry<String, List<Stream<TrackedAttribute<?>>>> variant : context.getExportedVariant().entrySet()) {
+            for (Stream<TrackedAttribute<?>> attributes : variant.getValue()) {
+                List<TrackedAttribute<?>> changed = attributes
+                        .filter(a -> variantDiff(a, network, context, variantId))
+                        .toList();
+                if (!changed.isEmpty()) {
+                    TreeDataWriter writer = context.getWriter();
+                    writer.writeStartNode(context.getNamespaceURI(), variant.getKey());
+                    // FIXME - we need to add the 'id'
+                    changed.forEach(change -> change.WriteAttribute(writer));
+                    writer.writeEndNode();
+                }
+            }
         }
+    }
+
+    private static boolean variantDiff(TrackedAttribute<?> attribute, Network network, NetworkSerializerContext context, String variantId) {
+        String workingVariant = network.getVariantManager().getWorkingVariantId();
+        var originalAttributeValue = attribute.getter().get();
+        network.getVariantManager().setWorkingVariant(variantId);
+        var variantAttributeValue = attribute.getter().get();
+        network.getVariantManager().setWorkingVariant(workingVariant);
+        return !Objects.equals(originalAttributeValue, variantAttributeValue);
     }
 
     private static boolean ignoreEquipmentAtExport(Identifiable<?> identifiable, NetworkSerializerContext context) {

@@ -18,9 +18,9 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
 
 /**
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
@@ -115,15 +115,7 @@ class BoundaryLineSerDe extends AbstractSimpleIdentifiableSerDe<BoundaryLine, Bo
     }
 
     @Override
-    public void writeVariantState(BoundaryLine boundaryLine, Network network, NetworkSerializerContext context, String variantId) {
-        /**
-         <xs:attribute name="p0" use="required" type="xs:double"/>
-         <xs:attribute name="q0" use="required" type="xs:double"/>
-         <xs:attribute name="generationVoltageRegulationOn" use="optional" type="xs:boolean"/>
-         <xs:attribute name="generationTargetP" use="optional" type="xs:double"/>
-         <xs:attribute name="generationTargetV" use="optional" type="xs:double"/>
-         <xs:attribute name="generationTargetQ" use="optional" type="xs:double"/>
-         */
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final BoundaryLine boundaryLine) {
         Generation generation = boundaryLine.getGeneration();
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
         trackedAttributes.add(TrackedAttribute.ofDouble("p0", boundaryLine::getP0));
@@ -132,7 +124,7 @@ class BoundaryLineSerDe extends AbstractSimpleIdentifiableSerDe<BoundaryLine, Bo
         trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_P, generation::getTargetP));
         trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_V, generation::getTargetV));
         trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_Q, generation::getTargetQ));
-        writeVariantDiff(network, variantId, context, getRootElementName(), trackedAttributes.stream());
+        return trackedAttributes.stream();
     }
 
     @Override

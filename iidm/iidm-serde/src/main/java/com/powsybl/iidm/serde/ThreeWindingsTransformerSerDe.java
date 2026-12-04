@@ -14,9 +14,9 @@ import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
 import static com.powsybl.iidm.serde.util.IidmSerDeUtil.readFormerlyMandatoryDoubleAttribute;
 import static com.powsybl.iidm.serde.util.IidmSerDeUtil.writeFormerlyMandatoryDoubleAttribute;
 
@@ -126,21 +126,7 @@ class ThreeWindingsTransformerSerDe extends AbstractTransformerSerDe<ThreeWindin
     }
 
     @Override
-    public void writeVariantState(ThreeWindingsTransformer twt, Network network, NetworkSerializerContext context, String variantId) {
-        /**
-         <xs:attribute name="bus1" use="optional" type="iidm:nonEmptyString"/>
-         <xs:attribute name="connectableBus1" use="optional" type="iidm:nonEmptyString"/>
-         <xs:attribute name="bus2" use="optional" type="iidm:nonEmptyString"/>
-         <xs:attribute name="connectableBus2" use="optional" type="iidm:nonEmptyString"/>
-         <xs:attribute name="bus3" use="optional" type="iidm:nonEmptyString"/>
-         <xs:attribute name="connectableBus3" use="optional" type="iidm:nonEmptyString"/>
-         <xs:attribute name="p1" use="optional" type="xs:double"/>
-         <xs:attribute name="q1" use="optional" type="xs:double"/>
-         <xs:attribute name="p2" use="optional" type="xs:double"/>
-         <xs:attribute name="q2" use="optional" type="xs:double"/>
-         <xs:attribute name="p3" use="optional" type="xs:double"/>
-         <xs:attribute name="q3" use="optional" type="xs:double"/>
-         */
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final ThreeWindingsTransformer twt) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
         ///FIXME add bus and connectableBus
         trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getLeg1().getTerminal()::getP));
@@ -149,7 +135,7 @@ class ThreeWindingsTransformerSerDe extends AbstractTransformerSerDe<ThreeWindin
         trackedAttributes.add(TrackedAttribute.ofDouble("q2", twt.getLeg2().getTerminal()::getQ));
         trackedAttributes.add(TrackedAttribute.ofDouble("p3", twt.getLeg3().getTerminal()::getP));
         trackedAttributes.add(TrackedAttribute.ofDouble("q3", twt.getLeg3().getTerminal()::getQ));
-        writeVariantDiff(network, variantId, context, getRootElementName(), trackedAttributes.stream());
+        return trackedAttributes.stream();
     }
 
     private static void writeRatioTapChanger(RatioTapChanger rtc, int index, NetworkSerializerContext context) {

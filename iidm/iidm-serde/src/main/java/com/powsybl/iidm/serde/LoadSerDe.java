@@ -10,13 +10,13 @@ package com.powsybl.iidm.serde;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
 
 /**
  *
@@ -56,15 +56,11 @@ class LoadSerDe extends AbstractComplexIdentifiableSerDe<Load, LoadAdder, Voltag
     }
 
     @Override
-    public void writeVariantState(Load load, Network network, NetworkSerializerContext context, String variantId) {
-        /**
-         <xs:attribute name="p0" use="required" type="xs:double"/>
-         <xs:attribute name="q0" use="required" type="xs:double"/>
-         */
-        writeVariantDiff(network, variantId, context, getRootElementName(), Stream.concat(
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final Load load) {
+        return Stream.concat(
                 Stream.of(TrackedAttribute.ofDouble("p0", load::getP0)),
                 Stream.of(TrackedAttribute.ofDouble("q0", load::getQ0))
-        ));
+        );
     }
 
     private void writeModel(LoadModel model, NetworkSerializerContext context) {

@@ -11,8 +11,10 @@ import com.powsybl.commons.extensions.Extension;
 import com.powsybl.commons.io.SerializerContext;
 import com.powsybl.commons.io.TreeDataWriter;
 import com.powsybl.iidm.network.Identifiable;
+import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TopologyLevel;
 import com.powsybl.iidm.serde.anonymizer.Anonymizer;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.*;
 import java.util.stream.Stream;
@@ -26,6 +28,7 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
     private final ExportOptions options;
     private final BusFilter filter;
     private final boolean valid;
+    private final Map<String, List<Stream<TrackedAttribute<?>>>> exportedVariants;
     private final Set<Identifiable> exportedEquipments;
     private final Map<String, TopologyLevel> voltageLevelExportTopologyLevel;
     private final Map<String, List<Extension<? extends Identifiable<?>>>> extinctExtensionsToSerializeByIdentifiable;
@@ -37,6 +40,7 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
         this.filter = filter;
         this.valid = valid;
         this.exportedEquipments = new HashSet<>();
+        this.exportedVariants = new LinkedHashMap<>();
         this.voltageLevelExportTopologyLevel = new HashMap<>();
         this.extinctExtensionsToSerializeByIdentifiable = new HashMap<>();
     }
@@ -69,6 +73,21 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
 
     public boolean isExportedEquipment(Identifiable<?> equipment) {
         return exportedEquipments.contains(equipment);
+    }
+
+    public Map<String, List<Stream<TrackedAttribute<?>>>> getExportedVariant() {
+        return exportedVariants;
+    }
+
+    @FunctionalInterface
+    interface VariantStateWriter<T> {
+        void write(T element, Network network, NetworkSerializerContext context, String variantId);
+    }
+
+    record VariantCandidate<T extends Identifiable<T>>(T identifiable) { }
+
+    <T extends Identifiable<T>> void registerVariantCandidate(String elementName, Stream<TrackedAttribute<?>> trackedAttributes) {
+        exportedVariants.computeIfAbsent(elementName, k -> new ArrayList<>()).add(trackedAttributes);
     }
 
     public Optional<String> getExtensionVersion(String extensionName) {

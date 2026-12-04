@@ -19,9 +19,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
 
 /**
  * Abstract class for serializing/deserializing shunt compensator
@@ -127,17 +127,12 @@ abstract class AbstractShuntCompensatorSerDe extends AbstractComplexIdentifiable
     }
 
     @Override
-    public void writeVariantState(ShuntCompensator shuntCompensator, Network network, NetworkSerializerContext context, String variantId) {
-        /**
-         <xs:attribute name="sectionCount" use="required" type="xs:int"/>
-         <xs:attribute name="solvedSectionCount" type="xs:int"/>
-         <xs:attribute name="localTargetV" use="optional" type="xs:double"/>
-         */
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final ShuntCompensator shuntCompensator) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(3) { };
         trackedAttributes.add(TrackedAttribute.ofInt(SECTION_COUNT, shuntCompensator::getSectionCount));
         trackedAttributes.add(TrackedAttribute.ofInt("solvedSectionCount", shuntCompensator::getSolvedSectionCount));
         trackedAttributes.add(TrackedAttribute.ofDouble(LOCAL_TARGET_V, shuntCompensator::getLocalTargetV));
-        writeVariantDiff(network, variantId, context, getRootElementName(), trackedAttributes.stream());
+        return trackedAttributes.stream();
     }
 
     private static void assertModelCompatibility(String rootElementName, ShuntCompensator sc, NetworkSerializerContext context) {

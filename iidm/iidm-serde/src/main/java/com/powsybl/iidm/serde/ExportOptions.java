@@ -289,6 +289,10 @@ public class ExportOptions extends AbstractOptions<ExportOptions> {
         return exportedVariants;
     }
 
+    public boolean hasExportedVariants() {
+        return !exportedVariants.isEmpty();
+    }
+
     public boolean isSorted() {
         return sorted;
     }

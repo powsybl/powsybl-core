@@ -11,6 +11,9 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.IdentifiableAdder;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TrackedAttribute;
+
+import java.util.stream.Stream;
 
 /**
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
@@ -53,9 +56,13 @@ abstract class AbstractIdentifiableSerDe<T extends Identifiable<T>, A extends Id
         context.getWriter().writeEndNode();
 
         context.addExportedEquipment(identifiable);
+        if (context.getOptions().hasExportedVariants()) {
+            context.registerVariantCandidate(getRootElementName(), this.getVariantAttributes(identifiable));
+        }
     }
 
-    protected void writeVariantState(T identifiable, Network network, NetworkSerializerContext context, String variantId) {
+    protected Stream<TrackedAttribute<?>> getVariantAttributes(T identifiable) {
+        return Stream.empty();
     }
 
     protected abstract A createAdder(P parent);

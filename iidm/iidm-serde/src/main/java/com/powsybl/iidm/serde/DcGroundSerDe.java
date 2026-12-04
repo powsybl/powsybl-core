@@ -13,7 +13,6 @@ import com.powsybl.iidm.serde.util.TrackedAttribute;
 import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
 
 /**
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -39,11 +38,11 @@ public class DcGroundSerDe extends AbstractSimpleIdentifiableSerDe<DcGround, DcG
     }
 
     @Override
-    public void writeVariantState(final DcGround dcGround, Network network, NetworkSerializerContext context, String variantId) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcGround dcGround) {
         DcTerminal dcTerminal = dcGround.getDcTerminal();
-        writeVariantDiff(network, variantId, context, getRootElementName(), Stream.concat(
+        return Stream.concat(
                         Stream.of(TrackedAttribute.ofBoolean("connected", dcTerminal::isConnected)),
-                        getTrackedAttributePI(dcTerminal)));
+                        getTrackedAttributePI(dcTerminal));
     }
 
     @Override

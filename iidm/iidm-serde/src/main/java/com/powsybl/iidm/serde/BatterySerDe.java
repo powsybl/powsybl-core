@@ -16,9 +16,9 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
 import static com.powsybl.iidm.serde.ReactiveLimitsSerDe.ELEM_MIN_MAX_REACTIVE_LIMITS;
 import static com.powsybl.iidm.serde.ReactiveLimitsSerDe.ELEM_REACTIVE_CAPABILITY_CURVE;
 
@@ -70,17 +70,12 @@ class BatterySerDe extends AbstractSimpleIdentifiableSerDe<Battery, BatteryAdder
     }
 
     @Override
-    public void writeVariantState(Battery battery, Network network, NetworkSerializerContext context, String variantId) {
-        /**
-         <xs:attribute name="targetP" use="required" type="xs:double"/>
-         <xs:attribute name="localTargetV" use="optional" type="xs:double"/>
-         <xs:attribute name="localTargetQ" use="required" type="xs:double"/>
-         **/
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final Battery battery) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(3) { };
         trackedAttributes.add(TrackedAttribute.ofDouble("targetP", battery::getTargetP));
         trackedAttributes.add(TrackedAttribute.ofDouble("localTargetQ", battery::getLocalTargetQ));
         trackedAttributes.add(TrackedAttribute.ofDouble("localTargetV", battery::getLocalTargetV));
-        writeVariantDiff(network, variantId, context, getRootElementName(), trackedAttributes.stream());
+        return trackedAttributes.stream();
     }
 
     @Override

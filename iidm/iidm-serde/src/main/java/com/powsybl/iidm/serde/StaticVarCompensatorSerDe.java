@@ -21,7 +21,6 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
 
 /**
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
@@ -118,14 +117,10 @@ public class StaticVarCompensatorSerDe extends AbstractComplexIdentifiableSerDe<
     }
 
     @Override
-    public void writeVariantState(StaticVarCompensator svc, Network network, NetworkSerializerContext context, String variantId) {
-        /**
-         <xs:attribute name="localTargetV" use="optional" type="xs:double"/>
-         <xs:attribute name="localTargetQ" use="optional" type="xs:double"/>
-         */
-        writeVariantDiff(network, variantId, context, getRootElementName(), Stream.concat(
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final StaticVarCompensator svc) {
+        return Stream.concat(
                 Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_V, svc::getLocalTargetV)),
-                Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_Q, svc::getLocalTargetQ))));
+                Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_Q, svc::getLocalTargetQ)));
     }
 
     @Override

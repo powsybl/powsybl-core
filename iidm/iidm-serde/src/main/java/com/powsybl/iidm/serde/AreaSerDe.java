@@ -14,8 +14,6 @@ import com.powsybl.iidm.serde.util.TrackedAttribute;
 import java.util.OptionalDouble;
 import java.util.stream.Stream;
 
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
-
 /**
  * @author Marine Guibert {@literal <marine.guibert at artelys.com>}
  * @author Valentin Mouradian {@literal <valentin.mouradian at artelys.com>}
@@ -48,13 +46,8 @@ public class AreaSerDe extends AbstractSimpleIdentifiableSerDe<Area, AreaAdder, 
     }
 
     @Override
-    public void writeVariantState(Area area, Network network, NetworkSerializerContext context, String variantId) {
-        /**
-         <xs:attribute name="interchangeTarget" use="optional" type="xs:double"/>
-         */
-        writeVariantDiff(network, variantId, context, getRootElementName(), Stream.of(
-                TrackedAttribute.ofDouble("interchangeTarget", area.getInterchangeTarget()::getAsDouble)
-        ));
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final Area area) {
+        return Stream.of(TrackedAttribute.ofDouble("interchangeTarget", area.getInterchangeTarget()::getAsDouble));
     }
 
     private void writeVoltageLevels(Area area, NetworkSerializerContext context) {

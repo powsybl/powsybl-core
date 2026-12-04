@@ -19,10 +19,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static com.powsybl.iidm.network.util.VoltageRegulationUtils.createGeneratorVoltageRegulationBackwardCompatibility;
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
-import static com.powsybl.iidm.serde.NetworkSerDe.writeVariantDiff;
 
 /**
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
@@ -118,17 +118,12 @@ class GeneratorSerDe extends AbstractComplexIdentifiableSerDe<Generator, Generat
     }
 
     @Override
-    public void writeVariantState(Generator generator, Network network, NetworkSerializerContext context, String variantId) {
-        /**
-         <xs:attribute name="targetP" use="required" type="xs:double"/>
-         <xs:attribute name="localTargetQ" use="optional" type="xs:double"/>
-         <xs:attribute name="localTargetV" use="optional" type="xs:double"/>
-         */
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final Generator generator) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(3) { };
         trackedAttributes.add(TrackedAttribute.ofDouble("targetP", generator::getTargetP));
         trackedAttributes.add(TrackedAttribute.ofDouble("localTargetQ", generator::getLocalTargetQ));
         trackedAttributes.add(TrackedAttribute.ofDouble("localTargetV", generator::getLocalTargetV));
-        writeVariantDiff(network, variantId, context, getRootElementName(), trackedAttributes.stream());
+        return trackedAttributes.stream();
     }
 
     @Override
