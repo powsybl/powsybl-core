@@ -32,8 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 abstract class AbstractValidationFormatterWriterTest {
 
-    protected static final boolean VALIDATED = true;
-    protected static final TableFormatterConfig FORMATTER_CONFIG = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
+    private static final boolean VALIDATED = true;
+    private static final TableFormatterConfig FORMATTER_CONFIG = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
 
     // Flow validation
     protected static final String BRANCH_ID = "branchId";

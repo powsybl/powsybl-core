@@ -659,7 +659,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                            String.join(";", "id", "p", "q", "vControlled", "vController", AbstractValidationFormatterWriter.NOMINAL_V, "reactivePowerSetpoint", "voltageSetpoint"),
                            String.join(";", SVC_ID,
                                    format(-svcData.p()), format(-svcData.q()),
-                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.vControlled()), format(svcData.vController()),
                                    format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
                                    format(svcData.voltageSetpoint())));
     }
@@ -674,7 +674,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        AbstractValidationFormatterWriter.VALIDATION),
                            String.join(";", SVC_ID,
                                    format(-svcData.p()), format(-svcData.q()),
-                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.vControlled()), format(svcData.vController()),
                                    format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
                                    format(svcData.voltageSetpoint()), Boolean.toString(svcData.connected()),
                                    svcData.regulationMode().name(), Boolean.toString(svcData.regulating()),
@@ -697,19 +697,19 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "voltageSetpoint" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
                            String.join(";", SVC_ID,
                                    format(-svcData.p()), format(-svcData.q()),
-                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.vControlled()), format(svcData.vController()),
                                    format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
                                    format(svcData.voltageSetpoint()),
                                    format(-svcData.p()), format(-svcData.q()),
-                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.vControlled()), format(svcData.vController()),
                                    format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
                                    format(svcData.voltageSetpoint())));
     }
 
     @Override
     protected String getSvcsCompareDifferentIdsContent() {
-        SvcData svc = svcData(SVC_ID);
-        SvcData otherSvc = svcData(OTHER_SVC_ID);
+        SvcData svcData = svcData(SVC_ID);
+        SvcData otherSvcData = svcData(OTHER_SVC_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.SVCS + " check",
                            String.join(";", "id", "p", "q", "vControlled", "vController", AbstractValidationFormatterWriter.NOMINAL_V, "reactivePowerSetpoint", "voltageSetpoint",
@@ -722,15 +722,15 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "voltageSetpoint" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
                         String.join(";", OTHER_SVC_ID,
                                 String.join(";", Collections.nCopies(7, "")),
-                                format(-otherSvc.p()), format(-otherSvc.q()),
-                                format(otherSvc.vControlled()), format(otherSvc.vControlled()),
-                                format(otherSvc.nominalVcontroller()), format(otherSvc.reactivePowerSetpoint()),
-                                format(otherSvc.voltageSetpoint())),
+                                format(-otherSvcData.p()), format(-otherSvcData.q()),
+                                format(otherSvcData.vControlled()), format(otherSvcData.vController()),
+                                format(otherSvcData.nominalVcontroller()), format(otherSvcData.reactivePowerSetpoint()),
+                                format(otherSvcData.voltageSetpoint())),
                         String.join(";", SVC_ID,
-                                format(-svc.p()), format(-svc.q()),
-                                format(svc.vControlled()), format(svc.vControlled()),
-                                format(svc.nominalVcontroller()), format(svc.reactivePowerSetpoint()),
-                                format(svc.voltageSetpoint()),
+                                format(-svcData.p()), format(-svcData.q()),
+                                format(svcData.vControlled()), format(svcData.vController()),
+                                format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
+                                format(svcData.voltageSetpoint()),
                                 String.join(";", Collections.nCopies(7, ""))));
     }
 
@@ -758,14 +758,14 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
                            String.join(";", SVC_ID,
                                    format(-svcData.p()), format(-svcData.q()),
-                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.vControlled()), format(svcData.vController()),
                                    format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
                                    format(svcData.voltageSetpoint()), Boolean.toString(svcData.connected()),
                                    svcData.regulationMode().name(), Boolean.toString(svcData.regulating()),
                                    format(svcData.bMin()), format(svcData.bMax()),
                                    Boolean.toString(svcData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS,
                                    format(-svcData.p()), format(-svcData.q()),
-                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.vControlled()), format(svcData.vController()),
                                    format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
                                    format(svcData.voltageSetpoint()), Boolean.toString(svcData.connected()),
                                    svcData.regulationMode().name(), Boolean.toString(svcData.regulating()),
@@ -799,7 +799,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                            String.join(";", OTHER_SVC_ID,
                                    String.join(";", Collections.nCopies(14, "")),
                                    format(-otherSvcData.p()), format(-otherSvcData.q()),
-                                   format(otherSvcData.vControlled()), format(otherSvcData.vControlled()),
+                                   format(otherSvcData.vControlled()), format(otherSvcData.vController()),
                                    format(otherSvcData.nominalVcontroller()), format(otherSvcData.reactivePowerSetpoint()),
                                    format(otherSvcData.voltageSetpoint()), Boolean.toString(otherSvcData.connected()),
                                    svcData.regulationMode().name(), Boolean.toString(otherSvcData.regulating()),
@@ -807,7 +807,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                    Boolean.toString(otherSvcData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS),
                            String.join(";", SVC_ID,
                                    format(-svcData.p()), format(-svcData.q()),
-                                   format(svcData.vControlled()), format(svcData.vControlled()),
+                                   format(svcData.vControlled()), format(svcData.vController()),
                                    format(svcData.nominalVcontroller()), format(svcData.reactivePowerSetpoint()),
                                    format(svcData.voltageSetpoint()), Boolean.toString(svcData.connected()),
                                    svcData.regulationMode().name(), Boolean.toString(svcData.regulating()),
