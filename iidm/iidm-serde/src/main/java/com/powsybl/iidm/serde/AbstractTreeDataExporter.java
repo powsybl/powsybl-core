@@ -193,8 +193,6 @@ public abstract class AbstractTreeDataExporter implements Exporter {
 
     protected abstract TreeDataFormat getTreeDataFormat();
 
-    protected abstract String getExtension();
-
     @Override
     public void export(Network network, Properties parameters, DataSource dataSource) {
         if (network == null) {
@@ -203,11 +201,16 @@ public abstract class AbstractTreeDataExporter implements Exporter {
         ExportOptions options = createExportOptions(parameters);
         try {
             long startTime = System.currentTimeMillis();
-            NetworkSerDe.write(network, options, dataSource, getExtension());
+            NetworkSerDe.write(network, options, dataSource, getExtension(dataSource));
             LOGGER.debug("{} export done in {} ms", getFormat(), System.currentTimeMillis() - startTime);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private String getExtension(DataSource dataSource) {
+        String dataExtension = dataSource.getDataExtension();
+        return dataExtension != null && getSupportedExtensions().contains(dataExtension) ? dataExtension : getExtension();
     }
 
     @Override

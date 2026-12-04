@@ -38,11 +38,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Properties;
 
 import static com.powsybl.commons.test.ComparisonUtils.assertTxtEquals;
 import static com.powsybl.psse.model.PsseVersion.fromRevision;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Luma Zamarreño {@literal <zamarrenolm at aia.es>}
@@ -307,6 +310,17 @@ class PsseExporterTest extends AbstractSerDeTest {
         assertEquals(2, psseExporter.getParameters().size());
         assertEquals("psse.export.update", psseExporter.getParameters().get(0).getName());
         assertEquals("psse.export.raw-format", psseExporter.getParameters().get(1).getName());
+        assertEquals(List.of("raw", "RAW", "rawx", "RAWX"), psseExporter.getSupportedExtensions());
+    }
+
+    @Test
+    void upperCaseExtensionIsNotPartOfTheBaseNameTest() {
+        Network network = importTest("IEEE_14_bus", "IEEE_14_bus.raw", false);
+
+        network.write("PSS/E", new Properties(), tmpDir.resolve("case.RAW"));
+
+        assertTrue(Files.exists(tmpDir.resolve("case.raw")));
+        assertFalse(Files.exists(tmpDir.resolve("case.RAW.raw")));
     }
 
     @Test

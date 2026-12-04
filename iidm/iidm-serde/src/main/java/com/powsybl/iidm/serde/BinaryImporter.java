@@ -28,16 +28,14 @@ import static com.powsybl.iidm.serde.IidmSerDeConstants.CURRENT_IIDM_VERSION;
 @AutoService(Importer.class)
 public class BinaryImporter extends AbstractTreeDataImporter {
 
-    private static final String[] EXTENSIONS = {"biidm", "bin"};
-
     @Override
     protected String[] getExtensions() {
-        return EXTENSIONS;
+        return TreeDataConstants.BINARY_EXTENSIONS;
     }
 
     @Override
     public String getFormat() {
-        return "BIIDM";
+        return TreeDataConstants.BINARY_FORMAT;
     }
 
     @Override

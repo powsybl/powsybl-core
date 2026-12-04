@@ -7,10 +7,24 @@
  */
 package com.powsybl.commons.datasource;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
+ * A data source whose files are the entries of an archive.
+ *
+ * <p>An archive owns all its entries, so the name of the archive is only a hint to find the main file. The entry
+ * designated by {@code (suffix, ext)} is resolved by {@link #resolveEntryName(String, String)}: the entry
+ * {@code <baseName><suffix>.<ext>} if it exists, else the only entry whose name ends with {@code <suffix>.<ext>}.
+ * For the same reason, any extension is accepted by {@link #isDataExtension(String)}.</p>
+ *
  * @author Nicolas Rol {@literal <nicolas.rol at rte-france.com>}
  */
 public abstract class AbstractArchiveDataSource extends AbstractFileSystemDataSource {
@@ -25,20 +39,80 @@ public abstract class AbstractArchiveDataSource extends AbstractFileSystemDataSo
         this.archiveFormat = archiveFormat;
     }
 
-    protected Path getArchiveFilePath() {
-        return directory.resolve(archiveFileName);
+    protected Path getArchiveFilePath() throws IOException {
+        Path archiveFilePath = directory.resolve(archiveFileName);
+        // Same containment rule as DirectoryDataSource: the archive cannot be located outside the data source directory
+        if (!archiveFilePath.toAbsolutePath().normalize().startsWith(directory.toAbsolutePath().normalize())) {
+            throw new IOException("Archive file name '" + archiveFileName + "' is not located inside the data source directory '" + directory.getFileName() + "'");
+        }
+        return archiveFilePath;
+    }
+
+    /**
+     * Rejects the names of entries that would be extracted outside the destination by a naive extractor (zip-slip).
+     */
+    static void checkEntryName(String entryName) throws IOException {
+        if (entryName.startsWith("/") || entryName.startsWith("\\") || Arrays.asList(entryName.split("[/\\\\]")).contains("..")) {
+            throw new IOException("'" + entryName + "' is not a valid archive entry name");
+        }
     }
 
     protected ArchiveFormat getArchiveFormat() {
         return archiveFormat;
     }
 
-    protected abstract boolean entryExists(Path archiveFilePath, String fileName);
+    protected abstract boolean entryExists(Path archiveFilePath, String fileName) throws IOException;
 
     @Override
-    public boolean exists(String fileName) {
+    public boolean exists(String fileName) throws IOException {
         Objects.requireNonNull(fileName);
         Path archiveFilePath = getArchiveFilePath();
         return entryExists(archiveFilePath, fileName);
+    }
+
+    /**
+     * Any extension is accepted: the data extension parsed from the name of an archive is not a filter on its content.
+     */
+    @Override
+    public boolean isDataExtension(String ext) {
+        return true;
+    }
+
+    /**
+     * Resolves the name of the entry designated by {@code <baseName><suffix>.<ext>}:
+     * <ol>
+     *     <li>the entry {@code <baseName><suffix>.<ext>}, if it exists;</li>
+     *     <li>else, if {@code ext} is not empty, the only entry whose name ends with {@code <suffix>.<ext>};</li>
+     *     <li>else {@code <baseName><suffix>.<ext>}, which is the name to create when writing.</li>
+     * </ol>
+     * Ambiguity is never guessed: with several candidates, the second rule does not apply.
+     */
+    String resolveEntryName(String suffix, String ext) throws IOException {
+        String entryName = DataSourceUtil.getFileName(baseName, suffix, ext);
+        if (ext == null || ext.isEmpty() || !Files.exists(getArchiveFilePath())) {
+            return entryName;
+        }
+        Set<String> names = listNames(".*");
+        if (names.contains(entryName)) {
+            return entryName;
+        }
+        String entryNameEnd = DataSourceUtil.getFileName("", suffix, ext);
+        List<String> candidates = names.stream().filter(name -> name.endsWith(entryNameEnd)).toList();
+        return candidates.size() == 1 ? candidates.get(0) : entryName;
+    }
+
+    @Override
+    public boolean exists(String suffix, String ext) throws IOException {
+        return exists(resolveEntryName(suffix, ext));
+    }
+
+    @Override
+    public InputStream newInputStream(String suffix, String ext) throws IOException {
+        return newInputStream(resolveEntryName(suffix, ext));
+    }
+
+    @Override
+    public OutputStream newOutputStream(String suffix, String ext, boolean append) throws IOException {
+        return newOutputStream(resolveEntryName(suffix, ext), append);
     }
 }

@@ -22,6 +22,7 @@ class FileInformationTest {
     void tests() {
         unitTest("dummy", "dummy", null, null, "");
         unitTest("dummy.iidm", "dummy", null, null, "iidm");
+        unitTest("a.b", "a", null, null, "b");
         unitTest("dummy.tar.gz", "dummy", CompressionFormat.GZIP, ArchiveFormat.TAR, "");
         unitTest("dummy.xml.xz", "dummy", CompressionFormat.XZ, null, "xml");
 

@@ -29,8 +29,11 @@ To export a network using the default parameters, use:
 ```java
 Network n = ...;
 String FORMAT = "XIIDM"; // or "BIIDM" or "JIIDM"
-n.write(FORMAT, new Properties(), Path.of("/path/to/output.format"));
+n.write(FORMAT, new Properties(), Path.of("/path/to/output"));
 ```
+The name of the produced file is derived from the requested path and the exporter: for example, `output` gives
+`output.xiidm` with the XIIDM format, `output.biidm` with the BIIDM format and `output.jiidm` with the JIIDM format.
+See [Exporting a network](../going_further/datasources.md#exporting-a-network).
 
 ## Custom export
 You can configure your export either with `ExportOptions` or with `Properties`.
@@ -52,7 +55,7 @@ Network n = ...;
 Properties prop = new Properties();
 prop.load(new FileInputStream("/path/to/powsybl_config.yaml"));
 String FORMAT = "XIIDM"; // or "BIIDM" or "JIIDM"
-n.write(FORMAT, prop, Path.of("/path/to/output.format"));
+n.write(FORMAT, prop, Path.of("/path/to/output"));
 ```
 With the config file containing at least:
 ```yaml

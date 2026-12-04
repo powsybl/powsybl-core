@@ -1844,11 +1844,7 @@ public interface Network extends Container<Network> {
      * @param reportNode the reportNode used for functional logs
      */
     default void write(ExportersLoader loader, String format, Properties parameters, DataSource dataSource, ReportNode reportNode) {
-        Exporter exporter = Exporter.find(loader, format);
-        if (exporter == null) {
-            throw new PowsyblException("Export format " + format + " not supported");
-        }
-        exporter.export(this, parameters, dataSource, reportNode);
+        newWriter(dataSource).setExportersLoader(loader).setFormat(format).setParameters(parameters).setReportNode(reportNode).write();
     }
 
     default void write(ExportersLoader loader, String format, Properties parameters, DataSource dataSource) {
@@ -1862,14 +1858,20 @@ public interface Network extends Container<Network> {
     /**
      * Write the network to a given format.
      *
+     * <p>The name of the produced file is the requested one if the exporter declares the extension of the requested
+     * file in {@link Exporter#getSupportedExtensions()}, and the exporter appends its own extension otherwise, so that
+     * for instance <code>out</code> gives <code>out.xiidm</code>, <code>out.xiidm</code> gives <code>out.xiidm</code>,
+     * and <code>out.v2</code> gives <code>out.v2.xiidm</code>. A trailing compression or archive extension is kept:
+     * <code>out.v2.zip</code> is a ZIP archive containing <code>out.v2.xiidm</code>.
+     * See {@link Writer} to write to a directory and a base name.
+     *
      * @param format the export format
      * @param parameters some properties to configure the export
      * @param file the network file
      * @param reportNode the reportNode used for functional logs
      */
     default void write(ExportersLoader loader, String format, Properties parameters, Path file, ReportNode reportNode) {
-        DataSource dataSource = Exporters.createDataSource(file);
-        write(loader, format, parameters, dataSource, reportNode);
+        newWriter(file).setExportersLoader(loader).setFormat(format).setParameters(parameters).setReportNode(reportNode).write();
     }
 
     default void write(ExportersLoader loader, String format, Properties parameters, Path file) {
@@ -1890,7 +1892,12 @@ public interface Network extends Container<Network> {
      * @param reportNode the reportNode used for functional logs
      */
     default void write(ExportersLoader loader, String format, Properties parameters, String directory, String baseName, ReportNode reportNode) {
-        write(loader, format, parameters, new DirectoryDataSource(Paths.get(directory), baseName), reportNode);
+        newWriter(Paths.get(directory), baseName)
+            .setExportersLoader(loader)
+            .setFormat(format)
+            .setParameters(parameters)
+            .setReportNode(reportNode)
+            .write();
     }
 
     default void write(ExportersLoader loader, String format, Properties parameters, String directory, String basename) {
@@ -1899,6 +1906,27 @@ public interface Network extends Container<Network> {
 
     default void write(String format, Properties parameters, String directory, String baseName) {
         write(new ExportersServiceLoader(), format, parameters, directory, baseName);
+    }
+
+    /**
+     * Create a writer to export this network to the given file, see {@link #write(ExportersLoader, String, Properties, Path, ReportNode)}.
+     */
+    default Writer newWriter(Path file) {
+        return new Writer(this, file);
+    }
+
+    /**
+     * Create a writer to export this network to the given directory with the given base name, which is used as given.
+     */
+    default Writer newWriter(Path directory, String baseName) {
+        return new Writer(this, directory, baseName);
+    }
+
+    /**
+     * Create a writer to export this network to the given data source, which is used as it is.
+     */
+    default Writer newWriter(DataSource dataSource) {
+        return new Writer(this, dataSource);
     }
 
     static Reader newReader(Path file) {
@@ -1987,6 +2015,108 @@ public interface Network extends Container<Network> {
             } else {
                 throw new PowsyblException("No valid source specified for network import");
             }
+        }
+    }
+
+    /**
+     * Fluent builder to export a network, symmetric to {@link Reader}. The output is given by
+     * <ul>
+     *     <li>{@link Network#newWriter(Path)}: the requested file, whose name is interpreted as described in
+     *     {@link Network#write(ExportersLoader, String, Properties, Path, ReportNode)}</li>
+     *     <li>{@link Network#newWriter(Path, String)}: a directory and a base name which is used as given; the archive
+     *     and compression formats can then be set</li>
+     *     <li>{@link Network#newWriter(DataSource)}: a data source used as it is</li>
+     * </ul>
+     */
+    class Writer {
+        private final Network network;
+        private final Path file;
+        private final Path directory;
+        private final String baseName;
+        private final DataSource dataSource;
+        private String format = null;
+        private Properties parameters = new Properties();
+        private ArchiveFormat archiveFormat = null;
+        private CompressionFormat compressionFormat = null;
+        private ExportersLoader loader = new ExportersServiceLoader();
+        private ReportNode reportNode = ReportNode.NO_OP;
+
+        Writer(Network network, Path file) {
+            this(network, Objects.requireNonNull(file, "file must not be null"), null, null, null);
+        }
+
+        Writer(Network network, Path directory, String baseName) {
+            this(network, null, Objects.requireNonNull(directory, "directory must not be null"),
+                Objects.requireNonNull(baseName, "baseName must not be null"), null);
+        }
+
+        Writer(Network network, DataSource dataSource) {
+            this(network, null, null, null, Objects.requireNonNull(dataSource, "dataSource must not be null"));
+        }
+
+        private Writer(Network network, Path file, Path directory, String baseName, DataSource dataSource) {
+            this.network = Objects.requireNonNull(network);
+            this.file = file;
+            this.directory = directory;
+            this.baseName = baseName;
+            this.dataSource = dataSource;
+        }
+
+        public Writer setFormat(String format) {
+            this.format = format;
+            return this;
+        }
+
+        public Writer setParameters(Properties p) {
+            this.parameters = p;
+            return this;
+        }
+
+        /**
+         * Only for a writer created with a directory and a base name.
+         */
+        public Writer setArchiveFormat(ArchiveFormat archiveFormat) {
+            this.archiveFormat = archiveFormat;
+            return this;
+        }
+
+        /**
+         * Only for a writer created with a directory and a base name.
+         */
+        public Writer setCompressionFormat(CompressionFormat compressionFormat) {
+            this.compressionFormat = compressionFormat;
+            return this;
+        }
+
+        public Writer setExportersLoader(ExportersLoader l) {
+            this.loader = l;
+            return this;
+        }
+
+        public Writer setReportNode(ReportNode rn) {
+            this.reportNode = rn;
+            return this;
+        }
+
+        public void write() {
+            if (format == null) {
+                throw new PowsyblException("No export format specified for network export");
+            }
+            Exporter exporter = Exporter.find(loader, format);
+            if (exporter == null) {
+                throw new PowsyblException("Export format " + format + " not supported");
+            }
+            exporter.export(network, parameters, createDataSource(exporter), reportNode);
+        }
+
+        private DataSource createDataSource(Exporter exporter) {
+            if (directory != null) {
+                return DataSourceUtil.createDataSource(directory, baseName, null, archiveFormat, compressionFormat, null);
+            }
+            if (archiveFormat != null || compressionFormat != null) {
+                throw new PowsyblException("Archive and compression formats can only be set when writing to a directory and a base name");
+            }
+            return file != null ? Exporters.createDataSource(file, exporter.getSupportedExtensions(), exporter.getExtension(), null) : dataSource;
         }
     }
 }

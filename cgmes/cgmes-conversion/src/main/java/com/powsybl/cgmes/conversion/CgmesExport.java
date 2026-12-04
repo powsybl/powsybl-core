@@ -652,6 +652,11 @@ public class CgmesExport implements Exporter {
     }
 
     @Override
+    public List<String> getSupportedExtensions() {
+        return List.of("xml");
+    }
+
+    @Override
     public String getFormat() {
         return "CGMES";
     }

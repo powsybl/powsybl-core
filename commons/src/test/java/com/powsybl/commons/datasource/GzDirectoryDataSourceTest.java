@@ -11,6 +11,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.provider.Arguments;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -38,6 +40,14 @@ class GzDirectoryDataSourceTest extends DirectoryDataSourceTest {
 
         // Check constructors
         checkDataSource(new GzDirectoryDataSource(testDir, "foo_bar", "iidm", false, observer), observer);
+    }
+
+    @Test
+    void testListNamesStripsOnlyTheTrailingCompressionExtension() throws IOException {
+        Files.createFile(testDir.resolve("foo.gz.v2.iidm.gz"));
+        Files.createFile(testDir.resolve("foo.gz.txt"));
+
+        assertEquals(Set.of("foo.gz.v2.iidm", "foo.gz.txt"), new GzDirectoryDataSource(testDir, "foo", "iidm", false, null).listNames(".*"));
     }
 
     private void checkDataSource(DirectoryDataSource dataSource, DataSourceObserver observer) {

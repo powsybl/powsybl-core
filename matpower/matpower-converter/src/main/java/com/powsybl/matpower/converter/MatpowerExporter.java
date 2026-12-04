@@ -100,6 +100,11 @@ public class MatpowerExporter implements Exporter {
     }
 
     @Override
+    public List<String> getSupportedExtensions() {
+        return List.of(MatpowerConstants.EXT);
+    }
+
+    @Override
     public List<Parameter> getParameters() {
         return ConfiguredParameter.load(PARAMETERS, getFormat(), defaultValueConfig);
     }

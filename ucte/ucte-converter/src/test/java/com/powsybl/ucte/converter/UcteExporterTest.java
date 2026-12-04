@@ -30,9 +30,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
 
 import static com.powsybl.commons.test.ComparisonUtils.assertTxtEquals;
@@ -137,6 +139,17 @@ class UcteExporterTest extends AbstractSerDeTest {
         assertEquals("IIDM to UCTE converter", exporter.getComment());
         assertNotEquals("UCTE to IIDM converter", exporter.getComment());
         assertEquals(3, exporter.getParameters().size());
+        assertEquals(List.of("uct", "UCT"), exporter.getSupportedExtensions());
+    }
+
+    @Test
+    void testUpperCaseExtensionIsNotPartOfTheBaseName() {
+        Network network = loadNetworkFromResourceFile("/couplerToXnodeExample.uct");
+
+        network.write("UCTE", new Properties(), tmpDir.resolve("case.UCT"));
+
+        assertTrue(Files.exists(tmpDir.resolve("case.uct")));
+        assertFalse(Files.exists(tmpDir.resolve("case.UCT.uct")));
     }
 
     @Test

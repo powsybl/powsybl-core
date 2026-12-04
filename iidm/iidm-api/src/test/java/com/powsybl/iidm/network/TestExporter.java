@@ -39,4 +39,9 @@ public class TestExporter implements Exporter {
             throw new UncheckedIOException(e);
         }
     }
+
+    @Override
+    public String getExtension() {
+        return "tst";
+    }
 }
