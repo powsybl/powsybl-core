@@ -10,10 +10,7 @@ package com.powsybl.loadflow.validation.io;
 import com.powsybl.commons.io.table.CsvTableFormatterFactory;
 import com.powsybl.commons.io.table.TableFormatterConfig;
 import com.powsybl.loadflow.validation.ValidationType;
-import com.powsybl.loadflow.validation.data.BusData;
-import com.powsybl.loadflow.validation.data.GeneratorData;
-import com.powsybl.loadflow.validation.data.ShuntData;
-import com.powsybl.loadflow.validation.data.SvcData;
+import com.powsybl.loadflow.validation.data.*;
 import com.powsybl.loadflow.validation.util.TwtTestData;
 
 import java.io.Writer;
@@ -341,7 +338,8 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", genData.generatorId(), "maxP", format(genData.maxP()), format(genData.maxP())),
                            String.join(";", genData.generatorId(), "minQ", format(genData.minQ()), format(genData.minQ())),
                            String.join(";", genData.generatorId(), "maxQ", format(genData.maxQ()), format(genData.maxQ())),
-                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), Boolean.toString(mainComponent)),
+                           String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.MAIN_COMPONENT,
+                                   Boolean.toString(genData.mainComponent()), Boolean.toString(genData.mainComponent())),
                            String.join(";", genData.generatorId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, AbstractValidationFormatterWriter.SUCCESS));
     }
 
@@ -591,7 +589,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", svcData.svcId(), "regulating", Boolean.toString(svcData.regulating())),
                            String.join(";", svcData.svcId(), "bMin", format(svcData.bMin())),
                            String.join(";", svcData.svcId(), "bMax", format(svcData.bMax())),
-                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent)),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(svcData.mainComponent())),
                            String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS));
     }
 
@@ -654,7 +652,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", svcData.svcId(), "regulating", Boolean.toString(svcData.regulating()), Boolean.toString(svcData.regulating())),
                            String.join(";", svcData.svcId(), "bMin", format(svcData.bMin()), format(svcData.bMin())),
                            String.join(";", svcData.svcId(), "bMax", format(svcData.bMax()), format(svcData.bMax())),
-                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), Boolean.toString(mainComponent)),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(svcData.mainComponent()), Boolean.toString(svcData.mainComponent())),
                            String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, AbstractValidationFormatterWriter.SUCCESS));
     }
 
@@ -691,7 +689,7 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", svcData.svcId(), "regulating", Boolean.toString(otherSvcData.regulating()), ""),
                            String.join(";", svcData.svcId(), "bMin", format(svcData.bMin()), ""),
                            String.join(";", svcData.svcId(), "bMax", format(svcData.bMax()), ""),
-                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), ""),
+                           String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(svcData.mainComponent()), ""),
                            String.join(";", svcData.svcId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, ""));
     }
 
@@ -769,7 +767,8 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
                            String.join(";", shuntData.shuntId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(shuntData.connected()), Boolean.toString(shuntData.connected())),
                            String.join(";", shuntData.shuntId(), "qMax", format(shuntData.qMax()), format(shuntData.qMax())),
                            String.join(";", shuntData.shuntId(), AbstractValidationFormatterWriter.NOMINAL_V, format(shuntData.nominalV()), format(shuntData.nominalV())),
-                           String.join(";", shuntData.shuntId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), Boolean.toString(mainComponent)),
+                           String.join(";", shuntData.shuntId(), AbstractValidationFormatterWriter.MAIN_COMPONENT,
+                                   Boolean.toString(shuntData.mainComponent()), Boolean.toString(shuntData.mainComponent())),
                            String.join(";", shuntData.shuntId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, AbstractValidationFormatterWriter.SUCCESS));
     }
 
@@ -813,116 +812,124 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
 
     @Override
     protected String getTwtsContent() {
+        TransformerData twtData = twtData(TWT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.TWTS + " check",
                            String.join(";", "id", "characteristic", "value"),
-                           String.join(";", twtId, "error", String.format(Locale.getDefault(), "%g", error)),
-                           String.join(";", twtId, "upIncrement", String.format(Locale.getDefault(), "%g", upIncrement)),
-                           String.join(";", twtId, "downIncrement", String.format(Locale.getDefault(), "%g", downIncrement)));
+                           String.join(";", twtData.twtId(), "error", format(twtData.error())),
+                           String.join(";", twtData.twtId(), "upIncrement", format(twtData.upIncrement())),
+                           String.join(";", twtData.twtId(), "downIncrement", format(twtData.downIncrement())));
     }
 
     @Override
     protected String getTwtsVerboseContent() {
+        TransformerData twtData = twtData(TWT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.TWTS + " check",
                            String.join(";", "id", "characteristic", "value"),
-                           String.join(";", twtId, "error", String.format(Locale.getDefault(), "%g", error)),
-                           String.join(";", twtId, "upIncrement", String.format(Locale.getDefault(), "%g", upIncrement)),
-                           String.join(";", twtId, "downIncrement", String.format(Locale.getDefault(), "%g", downIncrement)),
-                           String.join(";", twtId, "rho", String.format(Locale.getDefault(), "%g", rho)),
-                           String.join(";", twtId, "rhoPreviousStep", String.format(Locale.getDefault(), "%g", rhoPreviousStep)),
-                           String.join(";", twtId, "rhoNextStep", String.format(Locale.getDefault(), "%g", rhoNextStep)),
-                           String.join(";", twtId, "tapPosition", Integer.toString(tapPosition)),
-                           String.join(";", twtId, "lowTapPosition", Integer.toString(lowTapPosition)),
-                           String.join(";", twtId, "highTapPosition", Integer.toString(highTapPosition)),
-                           String.join(";", twtId, "tapChangerTargetV", String.format(Locale.getDefault(), "%g", twtTargetV)),
-                           String.join(";", twtId, "regulatedSide", regulatedSide.name()),
-                           String.join(";", twtId, "v", String.format(Locale.getDefault(), "%g", twtV)),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connectedTwt)),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent)),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", twtData.twtId(), "error", format(twtData.error())),
+                           String.join(";", twtData.twtId(), "upIncrement", format(twtData.upIncrement())),
+                           String.join(";", twtData.twtId(), "downIncrement", format(twtData.downIncrement())),
+                           String.join(";", twtData.twtId(), "rho", format(twtData.rho())),
+                           String.join(";", twtData.twtId(), "rhoPreviousStep", format(twtData.rhoPreviousStep())),
+                           String.join(";", twtData.twtId(), "rhoNextStep", format(twtData.rhoNextStep())),
+                           String.join(";", twtData.twtId(), "tapPosition", Integer.toString(twtData.tapPosition())),
+                           String.join(";", twtData.twtId(), "lowTapPosition", Integer.toString(twtData.lowTapPosition())),
+                           String.join(";", twtData.twtId(), "highTapPosition", Integer.toString(twtData.highTapPosition())),
+                           String.join(";", twtData.twtId(), "tapChangerTargetV", format(twtData.targetV())),
+                           String.join(";", twtData.twtId(), "regulatedSide", twtData.regulatedSide().name()),
+                           String.join(";", twtData.twtId(), "v", format(twtData.v())),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(twtData.connected())),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(twtData.mainComponent())),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getTwtsCompareContent() {
+        TransformerData twtData = twtData(TWT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.TWTS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", twtId, "error", String.format(Locale.getDefault(), "%g", error), String.format(Locale.getDefault(), "%g", error)),
-                           String.join(";", twtId, "upIncrement", String.format(Locale.getDefault(), "%g", upIncrement), String.format(Locale.getDefault(), "%g", upIncrement)),
-                           String.join(";", twtId, "downIncrement", String.format(Locale.getDefault(), "%g", downIncrement), String.format(Locale.getDefault(), "%g", downIncrement)));
+                           String.join(";", twtData.twtId(), "error", format(twtData.error()), format(twtData.error())),
+                           String.join(";", twtData.twtId(), "upIncrement", format(twtData.upIncrement()), format(twtData.upIncrement())),
+                           String.join(";", twtData.twtId(), "downIncrement", format(twtData.downIncrement()), format(twtData.downIncrement())));
     }
 
     @Override
     protected String getTwtsCompareDifferentIdsContent() {
+        TransformerData twtData = twtData(TWT_ID);
+        TransformerData otherTwtData = twtData(OTHER_TWT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.TWTS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherTwtId, "error", "", String.format(Locale.getDefault(), "%g", error)),
-                           String.join(";", otherTwtId, "upIncrement", "", String.format(Locale.getDefault(), "%g", upIncrement)),
-                           String.join(";", otherTwtId, "downIncrement", "", String.format(Locale.getDefault(), "%g", downIncrement)),
-                           String.join(";", twtId, "error", String.format(Locale.getDefault(), "%g", error), ""),
-                           String.join(";", twtId, "upIncrement", String.format(Locale.getDefault(), "%g", upIncrement), ""),
-                           String.join(";", twtId, "downIncrement", String.format(Locale.getDefault(), "%g", downIncrement), ""));
+                           String.join(";", otherTwtData.twtId(), "error", "", format(otherTwtData.error())),
+                           String.join(";", otherTwtData.twtId(), "upIncrement", "", format(otherTwtData.upIncrement())),
+                           String.join(";", otherTwtData.twtId(), "downIncrement", "", format(otherTwtData.downIncrement())),
+                           String.join(";", twtData.twtId(), "error", format(twtData.error()), ""),
+                           String.join(";", twtData.twtId(), "upIncrement", format(twtData.upIncrement()), ""),
+                           String.join(";", twtData.twtId(), "downIncrement", format(twtData.downIncrement()), ""));
     }
 
     @Override
     protected String getTwtsCompareVerboseContent() {
+        TransformerData twtData = twtData(TWT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.TWTS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", twtId, "error", String.format(Locale.getDefault(), "%g", error), String.format(Locale.getDefault(), "%g", error)),
-                           String.join(";", twtId, "upIncrement", String.format(Locale.getDefault(), "%g", upIncrement), String.format(Locale.getDefault(), "%g", upIncrement)),
-                           String.join(";", twtId, "downIncrement", String.format(Locale.getDefault(), "%g", downIncrement), String.format(Locale.getDefault(), "%g", downIncrement)),
-                           String.join(";", twtId, "rho", String.format(Locale.getDefault(), "%g", rho), String.format(Locale.getDefault(), "%g", rho)),
-                           String.join(";", twtId, "rhoPreviousStep", String.format(Locale.getDefault(), "%g", rhoPreviousStep), String.format(Locale.getDefault(), "%g", rhoPreviousStep)),
-                           String.join(";", twtId, "rhoNextStep", String.format(Locale.getDefault(), "%g", rhoNextStep), String.format(Locale.getDefault(), "%g", rhoNextStep)),
-                           String.join(";", twtId, "tapPosition", Integer.toString(tapPosition), Integer.toString(tapPosition)),
-                           String.join(";", twtId, "lowTapPosition", Integer.toString(lowTapPosition), Integer.toString(lowTapPosition)),
-                           String.join(";", twtId, "highTapPosition", Integer.toString(highTapPosition), Integer.toString(highTapPosition)),
-                           String.join(";", twtId, "tapChangerTargetV", String.format(Locale.getDefault(), "%g", twtTargetV), String.format(Locale.getDefault(), "%g", twtTargetV)),
-                           String.join(";", twtId, "regulatedSide", regulatedSide.name(), regulatedSide.name()),
-                           String.join(";", twtId, "v", String.format(Locale.getDefault(), "%g", twtV), String.format(Locale.getDefault(), "%g", twtV)),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connectedTwt), Boolean.toString(connectedTwt)),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), Boolean.toString(mainComponent)),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", twtData.twtId(), "error", format(twtData.error()), format(twtData.error())),
+                           String.join(";", twtData.twtId(), "upIncrement", format(twtData.upIncrement()), format(twtData.upIncrement())),
+                           String.join(";", twtData.twtId(), "downIncrement", format(twtData.downIncrement()), format(twtData.downIncrement())),
+                           String.join(";", twtData.twtId(), "rho", format(twtData.rho()), format(twtData.rho())),
+                           String.join(";", twtData.twtId(), "rhoPreviousStep", format(twtData.rhoPreviousStep()), format(twtData.rhoPreviousStep())),
+                           String.join(";", twtData.twtId(), "rhoNextStep", format(twtData.rhoNextStep()), format(twtData.rhoNextStep())),
+                           String.join(";", twtData.twtId(), "tapPosition", Integer.toString(twtData.tapPosition()), Integer.toString(twtData.tapPosition())),
+                           String.join(";", twtData.twtId(), "lowTapPosition", Integer.toString(twtData.lowTapPosition()), Integer.toString(twtData.lowTapPosition())),
+                           String.join(";", twtData.twtId(), "highTapPosition", Integer.toString(twtData.highTapPosition()), Integer.toString(twtData.highTapPosition())),
+                           String.join(";", twtData.twtId(), "tapChangerTargetV", format(twtData.targetV()), format(twtData.targetV())),
+                           String.join(";", twtData.twtId(), "regulatedSide", twtData.regulatedSide().name(), twtData.regulatedSide().name()),
+                           String.join(";", twtData.twtId(), "v", format(twtData.v()), format(twtData.v())),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(twtData.connected()), Boolean.toString(twtData.connected())),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(twtData.mainComponent()), Boolean.toString(twtData.mainComponent())),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getTwtsCompareDifferentIdsVerboseContent() {
+        TransformerData twtData = twtData(TWT_ID);
+        TransformerData otherTwtData = twtData(OTHER_TWT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.TWTS + " check",
                            String.join(";", "id", "characteristic", "value", "value" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherTwtId, "error", "", String.format(Locale.getDefault(), "%g", error)),
-                           String.join(";", otherTwtId, "upIncrement", "", String.format(Locale.getDefault(), "%g", upIncrement)),
-                           String.join(";", otherTwtId, "downIncrement", "", String.format(Locale.getDefault(), "%g", downIncrement)),
-                           String.join(";", otherTwtId, "rho", "", String.format(Locale.getDefault(), "%g", rho)),
-                           String.join(";", otherTwtId, "rhoPreviousStep", "", String.format(Locale.getDefault(), "%g", rhoPreviousStep)),
-                           String.join(";", otherTwtId, "rhoNextStep", "", String.format(Locale.getDefault(), "%g", rhoNextStep)),
-                           String.join(";", otherTwtId, "tapPosition", "", Integer.toString(tapPosition)),
-                           String.join(";", otherTwtId, "lowTapPosition", "", Integer.toString(lowTapPosition)),
-                           String.join(";", otherTwtId, "highTapPosition", "", Integer.toString(highTapPosition)),
-                           String.join(";", otherTwtId, "tapChangerTargetV", "", String.format(Locale.getDefault(), "%g", twtTargetV)),
-                           String.join(";", otherTwtId, "regulatedSide", "", regulatedSide.name()),
-                           String.join(";", otherTwtId, "v", "", String.format(Locale.getDefault(), "%g", twtV)),
-                           String.join(";", otherTwtId, AbstractValidationFormatterWriter.CONNECTED, "", Boolean.toString(connectedTwt)),
-                           String.join(";", otherTwtId, AbstractValidationFormatterWriter.MAIN_COMPONENT, "", Boolean.toString(mainComponent)),
-                           String.join(";", otherTwtId, AbstractValidationFormatterWriter.VALIDATION, "", AbstractValidationFormatterWriter.SUCCESS),
-                           String.join(";", twtId, "error", String.format(Locale.getDefault(), "%g", error), ""),
-                           String.join(";", twtId, "upIncrement", String.format(Locale.getDefault(), "%g", upIncrement), ""),
-                           String.join(";", twtId, "downIncrement", String.format(Locale.getDefault(), "%g", downIncrement), ""),
-                           String.join(";", twtId, "rho", String.format(Locale.getDefault(), "%g", rho), ""),
-                           String.join(";", twtId, "rhoPreviousStep", String.format(Locale.getDefault(), "%g", rhoPreviousStep), ""),
-                           String.join(";", twtId, "rhoNextStep", String.format(Locale.getDefault(), "%g", rhoNextStep), ""),
-                           String.join(";", twtId, "tapPosition", Integer.toString(tapPosition), ""),
-                           String.join(";", twtId, "lowTapPosition", Integer.toString(lowTapPosition), ""),
-                           String.join(";", twtId, "highTapPosition", Integer.toString(highTapPosition), ""),
-                           String.join(";", twtId, "tapChangerTargetV", String.format(Locale.getDefault(), "%g", twtTargetV), ""),
-                           String.join(";", twtId, "regulatedSide", regulatedSide.name(), ""),
-                           String.join(";", twtId, "v", String.format(Locale.getDefault(), "%g", twtV), ""),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(connectedTwt), ""),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(mainComponent), ""),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, ""));
+                           String.join(";", otherTwtData.twtId(), "error", "", format(otherTwtData.error())),
+                           String.join(";", otherTwtData.twtId(), "upIncrement", "", format(otherTwtData.upIncrement())),
+                           String.join(";", otherTwtData.twtId(), "downIncrement", "", format(otherTwtData.downIncrement())),
+                           String.join(";", otherTwtData.twtId(), "rho", "", format(otherTwtData.rho())),
+                           String.join(";", otherTwtData.twtId(), "rhoPreviousStep", "", format(otherTwtData.rhoPreviousStep())),
+                           String.join(";", otherTwtData.twtId(), "rhoNextStep", "", format(otherTwtData.rhoNextStep())),
+                           String.join(";", otherTwtData.twtId(), "tapPosition", "", Integer.toString(otherTwtData.tapPosition())),
+                           String.join(";", otherTwtData.twtId(), "lowTapPosition", "", Integer.toString(otherTwtData.lowTapPosition())),
+                           String.join(";", otherTwtData.twtId(), "highTapPosition", "", Integer.toString(otherTwtData.highTapPosition())),
+                           String.join(";", otherTwtData.twtId(), "tapChangerTargetV", "", format(otherTwtData.targetV())),
+                           String.join(";", otherTwtData.twtId(), "regulatedSide", "", otherTwtData.regulatedSide().name()),
+                           String.join(";", otherTwtData.twtId(), "v", "", format(otherTwtData.v())),
+                           String.join(";", otherTwtData.twtId(), AbstractValidationFormatterWriter.CONNECTED, "", Boolean.toString(otherTwtData.connected())),
+                           String.join(";", otherTwtData.twtId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, "", Boolean.toString(otherTwtData.mainComponent())),
+                           String.join(";", otherTwtData.twtId(), AbstractValidationFormatterWriter.VALIDATION, "", AbstractValidationFormatterWriter.SUCCESS),
+                           String.join(";", twtData.twtId(), "error", format(twtData.error()), ""),
+                           String.join(";", twtData.twtId(), "upIncrement", format(twtData.upIncrement()), ""),
+                           String.join(";", twtData.twtId(), "downIncrement", format(twtData.downIncrement()), ""),
+                           String.join(";", twtData.twtId(), "rho", format(twtData.rho()), ""),
+                           String.join(";", twtData.twtId(), "rhoPreviousStep", format(twtData.rhoPreviousStep()), ""),
+                           String.join(";", twtData.twtId(), "rhoNextStep", format(twtData.rhoNextStep()), ""),
+                           String.join(";", twtData.twtId(), "tapPosition", Integer.toString(twtData.tapPosition()), ""),
+                           String.join(";", twtData.twtId(), "lowTapPosition", Integer.toString(twtData.lowTapPosition()), ""),
+                           String.join(";", twtData.twtId(), "highTapPosition", Integer.toString(twtData.highTapPosition()), ""),
+                           String.join(";", twtData.twtId(), "tapChangerTargetV", format(twtData.targetV()), ""),
+                           String.join(";", twtData.twtId(), "regulatedSide", twtData.regulatedSide().name(), ""),
+                           String.join(";", twtData.twtId(), "v", format(twtData.v()), ""),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(twtData.connected()), ""),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(twtData.mainComponent()), ""),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS, ""));
     }
 
     @Override
@@ -932,24 +939,25 @@ class ValidationFormatterCsvMultilineWriterTest extends AbstractValidationFormat
 
     @Override
     protected String getTwtsMissingSideContent() {
+        TransformerData twtData = twtData(TWT_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.TWTS + " check",
                            String.join(";", "id", "characteristic", "value"),
-                           String.join(";", twtId, "error", "inv"),
-                           String.join(";", twtId, "upIncrement", "inv"),
-                           String.join(";", twtId, "downIncrement", "inv"),
-                           String.join(";", twtId, "rho", String.format(Locale.getDefault(), "%g", rho)),
-                           String.join(";", twtId, "rhoPreviousStep", String.format(Locale.getDefault(), "%g", rhoPreviousStep)),
-                           String.join(";", twtId, "rhoNextStep", String.format(Locale.getDefault(), "%g", rhoNextStep)),
-                           String.join(";", twtId, "tapPosition", Integer.toString(tapPosition)),
-                           String.join(";", twtId, "lowTapPosition", Integer.toString(lowTapPosition)),
-                           String.join(";", twtId, "highTapPosition", Integer.toString(highTapPosition)),
-                           String.join(";", twtId, "tapChangerTargetV", String.format(Locale.getDefault(), "%g", twtTargetV)),
-                           String.join(";", twtId, "regulatedSide", "inv"),
-                           String.join(";", twtId, "v", "inv"),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(false)),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(false)),
-                           String.join(";", twtId, AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", twtData.twtId(), "error", "inv"),
+                           String.join(";", twtData.twtId(), "upIncrement", "inv"),
+                           String.join(";", twtData.twtId(), "downIncrement", "inv"),
+                           String.join(";", twtData.twtId(), "rho", format(twtData.rho())),
+                           String.join(";", twtData.twtId(), "rhoPreviousStep", format(twtData.rhoPreviousStep())),
+                           String.join(";", twtData.twtId(), "rhoNextStep", format(twtData.rhoNextStep())),
+                           String.join(";", twtData.twtId(), "tapPosition", Integer.toString(twtData.tapPosition())),
+                           String.join(";", twtData.twtId(), "lowTapPosition", Integer.toString(twtData.lowTapPosition())),
+                           String.join(";", twtData.twtId(), "highTapPosition", Integer.toString(twtData.highTapPosition())),
+                           String.join(";", twtData.twtId(), "tapChangerTargetV", format(twtData.targetV())),
+                           String.join(";", twtData.twtId(), "regulatedSide", "inv"),
+                           String.join(";", twtData.twtId(), "v", "inv"),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.CONNECTED, Boolean.toString(false)),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.MAIN_COMPONENT, Boolean.toString(false)),
+                           String.join(";", twtData.twtId(), AbstractValidationFormatterWriter.VALIDATION, AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override

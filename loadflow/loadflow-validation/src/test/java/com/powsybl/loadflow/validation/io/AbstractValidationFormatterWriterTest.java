@@ -103,22 +103,13 @@ abstract class AbstractValidationFormatterWriterTest {
     }
 
     // TWT validation
-    protected final String twtId = "twtId";
-    protected final String otherTwtId = "otherTwtId";
-    protected final double error = 0.0226000;
-    protected final double upIncrement = 0.906257;
-    protected final double downIncrement = -0.800773;
-    protected final double rho = 1.034;
-    protected final double rhoPreviousStep = 1.043;
-    protected final double rhoNextStep = 1.024;
-    protected final int tapPosition = 8;
-    protected final int lowTapPosition = 0;
-    protected final int highTapPosition = 30;
-    protected final double twtTargetV = 92.7781;
-    protected final TwoSides regulatedSide = TwoSides.ONE;
-    protected final double twtV = 92.8007;
-    protected final boolean mainComponent = true;
-    protected final boolean connectedTwt = true;
+    protected static final String TWT_ID = "twtId";
+    protected static final String OTHER_TWT_ID = "otherTwtId";
+
+    protected static TransformerData twtData(String id) {
+        return new TransformerData(id, 1.034, 1.043, 1.024, 8, 0, 30,
+                92.7781, TwoSides.ONE, 92.8007, true, true);
+    }
 
     protected final String twt3wId = "twt3wId";
     protected final String otherTwt3wId = "otherTwt3wId";
@@ -433,42 +424,42 @@ abstract class AbstractValidationFormatterWriterTest {
 
     @Test
     void testTwts() throws Exception {
-        testTwts(getTwtsContent(), false, false, twtId, null);
+        testTwts(getTwtsContent(), false, false, TWT_ID, null);
     }
 
     protected abstract String getTwtsContent();
 
     @Test
     void testTwtsVerbose() throws Exception {
-        testTwts(getTwtsVerboseContent(), true, false, twtId, null);
+        testTwts(getTwtsVerboseContent(), true, false, TWT_ID, null);
     }
 
     protected abstract String getTwtsVerboseContent();
 
     @Test
     void testTwtsCompare() throws Exception {
-        testTwts(getTwtsCompareContent(), false, true, twtId, twtId);
+        testTwts(getTwtsCompareContent(), false, true, TWT_ID, TWT_ID);
     }
 
     protected abstract String getTwtsCompareContent();
 
     @Test
     void testTwtsCompareDifferentIds() throws Exception {
-        testTwts(getTwtsCompareDifferentIdsContent(), false, true, twtId, otherTwtId);
+        testTwts(getTwtsCompareDifferentIdsContent(), false, true, TWT_ID, OTHER_TWT_ID);
     }
 
     protected abstract String getTwtsCompareDifferentIdsContent();
 
     @Test
     void testTwtsCompareVerbose() throws Exception {
-        testTwts(getTwtsCompareVerboseContent(), true, true, twtId, twtId);
+        testTwts(getTwtsCompareVerboseContent(), true, true, TWT_ID, TWT_ID);
     }
 
     protected abstract String getTwtsCompareVerboseContent();
 
     @Test
     void testTwtsCompareDifferentIdsVerbose() throws Exception {
-        testTwts(getTwtsCompareDifferentIdsVerboseContent(), true, true, twtId, otherTwtId);
+        testTwts(getTwtsCompareDifferentIdsVerboseContent(), true, true, TWT_ID, OTHER_TWT_ID);
     }
 
     protected abstract String getTwtsCompareDifferentIdsVerboseContent();
@@ -477,12 +468,10 @@ abstract class AbstractValidationFormatterWriterTest {
         Writer writer = new StringWriter();
         TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
         try (ValidationWriter twtsWriter = getTwtsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            twtsWriter.writeT2wt(new ValidationResult<>(new TransformerData(twtId1, rho, rhoPreviousStep, rhoNextStep, tapPosition,
-                             lowTapPosition, highTapPosition, twtTargetV, regulatedSide, twtV, connectedTwt, mainComponent), validated));
+            twtsWriter.writeT2wt(new ValidationResult<>(twtData(twtId1), validated));
             twtsWriter.setValidationCompleted();
             if (compareResults) {
-                twtsWriter.writeT2wt(new ValidationResult<>(new TransformerData(twtId2, rho, rhoPreviousStep, rhoNextStep, tapPosition,
-                                 lowTapPosition, highTapPosition, twtTargetV, regulatedSide, twtV, connectedTwt, mainComponent), validated));
+                twtsWriter.writeT2wt(new ValidationResult<>(twtData(twtId2), validated));
                 twtsWriter.setValidationCompleted();
             }
             assertEquals(twtsContent, writer.toString().trim());
@@ -496,8 +485,11 @@ abstract class AbstractValidationFormatterWriterTest {
         Writer writer = new StringWriter();
         TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
         try (ValidationWriter twtsWriter = getTwtsValidationFormatterCsvWriter(config, writer, true, false)) {
-            twtsWriter.writeT2wt(new ValidationResult<>(new TransformerData(twtId, rho, rhoPreviousStep, rhoNextStep, tapPosition,
-                             lowTapPosition, highTapPosition, twtTargetV, null, Float.NaN, false, false), true));
+            TransformerData twtData = twtData(TWT_ID);
+            TransformerData twtDataMissingSide = new TransformerData(TWT_ID, twtData.rho(), twtData.rhoPreviousStep(), twtData.rhoNextStep(),
+                    twtData.tapPosition(), twtData.lowTapPosition(), twtData.highTapPosition(), twtData.targetV(),
+                    null, Double.NaN, false, false);
+            twtsWriter.writeT2wt(new ValidationResult<>(twtDataMissingSide, true));
             assertEquals(getTwtsMissingSideContent(), writer.toString().trim());
         }
     }
