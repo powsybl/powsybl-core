@@ -32,39 +32,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 abstract class AbstractValidationFormatterWriterTest {
 
-    protected final String branchId = "branchId";
-    protected final String otherBranchId = "otherBranchId";
-    protected final double p1 = 39.5056;
-    protected final double p1Calc = 40.0756;
-    protected final double q1 = -3.72344;
-    protected final double q1Calc = 2.32396;
-    protected final double p2 = -39.5122;
-    protected final double p2Calc = -40.0744;
-    protected final double q2 = 3.7746;
-    protected final double q2Calc = -2.31181;
-    protected final double r = 0.04;
-    protected final double x = 0.423;
-    protected final double g1 = 0.0;
-    protected final double g2 = 0.0;
-    protected final double b1 = 0.0;
-    protected final double b2 = 0.0;
-    protected final double rho1 = 1;
-    protected final double rho2 = 11.249999728;
-    protected final double alpha1 = 0.0;
-    protected final double alpha2 = 0.0;
-    protected final double u1 = 236.80258178710938;
-    protected final double u2 = 21.04814910888672;
-    protected final double theta1 = 0.1257718437996544;
-    protected final double theta2 = 0.12547118123496284;
-    protected final double z = Math.hypot(r, x);
-    protected final double y = 1 / z;
-    protected final double ksi = Math.atan2(r, x);
-    protected final int phaseAngleClock = 0;
-    protected final boolean connected1 = true;
-    protected final boolean connected2 = true;
-    protected final boolean mainComponent1 = true;
-    protected final boolean mainComponent2 = true;
     protected final boolean validated = true;
+
+    // Flow validation
+    protected static final String BRANCH_ID = "branchId";
+    protected static final String OTHER_BRANCH_ID = "otherBranchId";
+
+    protected static BranchData branchData(String id) {
+        return new BranchData(id,
+                0.04, 0.423, // r, x
+                1, 11.249999728, // rho1, rho2
+                236.80258178710938, 21.04814910888672, // u1, u2
+                0.1257718437996544, 0.12547118123496284, // theta1, theta2
+                0.0, 0.0, // alpha1, alpha2
+                0.0, 0.0, 0.0, 0.0, // g1, g2, b1, b2
+                39.5056, -3.72344, -39.5122, 3.7746, // p1, q1, p2, q2
+                true, true, true, true, // connected1, connected2, mainComponent1, mainComponent2
+                0, 0, false); // phaseAngleClock, epsilonX, applyReactanceCorrection
+    }
 
     // generator validation
     protected static final String GENERATOR_ID = "generatorId";
@@ -120,42 +105,42 @@ abstract class AbstractValidationFormatterWriterTest {
 
     @Test
     void testFlows() throws Exception {
-        testFlows(getFlowsContent(), false, false, branchId, null);
+        testFlows(getFlowsContent(), false, false, BRANCH_ID, null);
     }
 
     protected abstract String getFlowsContent();
 
     @Test
     void testFlowsVerbose() throws Exception {
-        testFlows(getFlowsVerboseContent(), true, false, branchId, null);
+        testFlows(getFlowsVerboseContent(), true, false, BRANCH_ID, null);
     }
 
     protected abstract String getFlowsVerboseContent();
 
     @Test
     void testFlowsCompare() throws Exception {
-        testFlows(getFlowsCompareContent(), false, true, branchId, branchId);
+        testFlows(getFlowsCompareContent(), false, true, BRANCH_ID, BRANCH_ID);
     }
 
     protected abstract String getFlowsCompareContent();
 
     @Test
     void testFlowsCompareDifferentIds() throws Exception {
-        testFlows(getFlowsCompareDifferentIdsContent(), false, true, branchId, otherBranchId);
+        testFlows(getFlowsCompareDifferentIdsContent(), false, true, BRANCH_ID, OTHER_BRANCH_ID);
     }
 
     protected abstract String getFlowsCompareDifferentIdsContent();
 
     @Test
     void testFlowsCompareVerbose() throws Exception {
-        testFlows(getFlowsCompareVerboseContent(), true, true, branchId, branchId);
+        testFlows(getFlowsCompareVerboseContent(), true, true, BRANCH_ID, BRANCH_ID);
     }
 
     protected abstract String getFlowsCompareVerboseContent();
 
     @Test
     void testFlowsCompareDifferentIdsVerbose() throws Exception {
-        testFlows(getFlowsCompareDifferentIdsVerboseContent(), true, true, branchId, otherBranchId);
+        testFlows(getFlowsCompareDifferentIdsVerboseContent(), true, true, BRANCH_ID, OTHER_BRANCH_ID);
     }
 
     protected abstract String getFlowsCompareDifferentIdsVerboseContent();
@@ -164,24 +149,10 @@ abstract class AbstractValidationFormatterWriterTest {
         Writer writer = new StringWriter();
         TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
         try (ValidationWriter flowsWriter = getFlowsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            flowsWriter.writeBranch(new ValidationResult<>(new BranchData(branchId1,
-                    r, x,
-                    rho1, rho2, u1, u2,
-                    theta1, theta2, alpha1, alpha2,
-                    g1, g2, b1, b2,
-                    p1, q1, p2, q2,
-                    connected1, connected2, mainComponent1, mainComponent2,
-                    phaseAngleClock, 0, false), validated));
+            flowsWriter.writeBranch(new ValidationResult<>(branchData(branchId1), validated));
             flowsWriter.setValidationCompleted();
             if (compareResults) {
-                flowsWriter.writeBranch(new ValidationResult<>(new BranchData(branchId2,
-                        r, x,
-                        rho1, rho2, u1, u2,
-                        theta1, theta2, alpha1, alpha2,
-                        g1, g2, b1, b2,
-                        p1, q1, p2, q2,
-                        connected1, connected2, mainComponent1, mainComponent2,
-                        phaseAngleClock, 0, false), validated));
+                flowsWriter.writeBranch(new ValidationResult<>(branchData(branchId2), validated));
                 flowsWriter.setValidationCompleted();
             }
             assertEquals(flowsContent, writer.toString().trim());
