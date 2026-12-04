@@ -69,7 +69,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ForkJoinPool;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -541,7 +540,7 @@ public final class NetworkSerDe {
                     TreeDataWriter writer = context.getWriter();
                     writer.writeStartNode(context.getNamespaceURI(), variant.getKey());
                     // FIXME - we need to add the 'id'
-                    changed.forEach(change -> change.WriteAttribute(writer));
+                    changed.forEach(change -> change.writeAttribute(writer));
                     writer.writeEndNode();
                 }
             }

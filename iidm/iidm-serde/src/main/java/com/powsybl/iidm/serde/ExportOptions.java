@@ -272,14 +272,14 @@ public class ExportOptions extends AbstractOptions<ExportOptions> {
     }
 
     public void addExportedVariant(String variantId) {
-        if(this.exportedVariants.isEmpty()) {
+        if (this.exportedVariants.isEmpty()) {
             this.exportedVariants = new HashSet<>();
         }
         exportedVariants.add(variantId);
     }
 
     public void addExportedVariant(Collection<String> variantIds) {
-        if(this.exportedVariants.isEmpty()) {
+        if (this.exportedVariants.isEmpty()) {
             this.exportedVariants = new HashSet<>();
         }
         exportedVariants.addAll(variantIds);
@@ -296,7 +296,6 @@ public class ExportOptions extends AbstractOptions<ExportOptions> {
     public boolean isSorted() {
         return sorted;
     }
-
 
     public ExportOptions setSorted(boolean sorted) {
         this.sorted = sorted;

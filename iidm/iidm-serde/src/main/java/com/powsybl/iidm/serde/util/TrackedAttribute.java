@@ -1,11 +1,7 @@
 package com.powsybl.iidm.serde.util;
 
-
 import com.powsybl.commons.io.TreeDataWriter;
 
-import java.util.Objects;
-import java.util.Optional;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWriter<T> writer) {
@@ -14,7 +10,7 @@ public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWrit
         void write(TreeDataWriter writer, String name, T value);
     }
 
-    public void WriteAttribute(TreeDataWriter writer) {
+    public void writeAttribute(TreeDataWriter writer) {
         this.writer().write(writer, this.name, this.getter().get());
     }
 

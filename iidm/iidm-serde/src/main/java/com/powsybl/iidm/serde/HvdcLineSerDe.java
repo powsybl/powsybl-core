@@ -9,7 +9,6 @@ package com.powsybl.iidm.serde;
 
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.HvdcLineAdder;
-import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.serde.util.TrackedAttribute;
 
