@@ -112,8 +112,8 @@ public class CounterNamingStrategy extends AbstractNamingStrategy {
         if (ucteElementIds.containsKey(branch.getId())) {
             return ucteElementIds.get(branch.getId());
         }
-        UcteNodeCode node1 = ucteNodeIds.get(branch.getTerminal1().getBusBreakerView().getBus().getId());
-        UcteNodeCode node2 = ucteNodeIds.get(branch.getTerminal2().getBusBreakerView().getBus().getId());
+        UcteNodeCode node1 = ucteNodeIds.get(branch.getTerminal1().getBusBreakerView().getConnectableBus().getId());
+        UcteNodeCode node2 = ucteNodeIds.get(branch.getTerminal2().getBusBreakerView().getConnectableBus().getId());
 
         return generateUcteElementId(branch.getId(), node1, node2);
     }
@@ -126,7 +126,7 @@ public class CounterNamingStrategy extends AbstractNamingStrategy {
         UcteNodeCode code1;
         UcteNodeCode code2;
 
-        code1 = getUcteNodeCode(boundaryLine.getTerminal().getBusBreakerView().getBus());
+        code1 = getUcteNodeCode(boundaryLine.getTerminal().getBusBreakerView().getConnectableBus());
 
         if (boundaryLine.getPairingKey() != null && UcteNodeCode.isUcteNodeId(boundaryLine.getPairingKey())) {
             code2 = UcteNodeCode.parseUcteNodeCode(boundaryLine.getPairingKey()).orElseThrow();
