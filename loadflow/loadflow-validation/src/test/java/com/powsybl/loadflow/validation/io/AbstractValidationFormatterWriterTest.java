@@ -32,7 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 abstract class AbstractValidationFormatterWriterTest {
 
-    protected final boolean validated = true;
+    protected static final boolean VALIDATED = true;
+    protected static final TableFormatterConfig FORMATTER_CONFIG = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
 
     // Flow validation
     protected static final String BRANCH_ID = "branchId";
@@ -51,7 +52,7 @@ abstract class AbstractValidationFormatterWriterTest {
                 0, 0, false); // phaseAngleClock, epsilonX, applyReactanceCorrection
     }
 
-    // generator validation
+    // Generator validation
     protected static final String GENERATOR_ID = "generatorId";
     protected static final String OTHER_GENERATOR_ID = "otherGeneratorId";
 
@@ -69,7 +70,7 @@ abstract class AbstractValidationFormatterWriterTest {
                 0, 0, 0, 0, 1982.7713, -441.7662, 0, 0, 0, 0, 0, 0, true);
     }
 
-    // svc validation
+    // SVC validation
     protected static final String SVC_ID = "svcId";
     protected static final String OTHER_SVC_ID = "otherSvcId";
 
@@ -96,6 +97,7 @@ abstract class AbstractValidationFormatterWriterTest {
                 92.7781, TwoSides.ONE, 92.8007, true, true);
     }
 
+    // ThreeWindingsTransformer validation data (see TwtTestData)
     protected static final String TWT3W_ID = "twt3wId";
     protected static final String OTHER_TWT3W_ID = "otherTwt3wId";
 
@@ -147,12 +149,11 @@ abstract class AbstractValidationFormatterWriterTest {
 
     protected void testFlows(String flowsContent, boolean verbose, boolean compareResults, String branchId1, String branchId2) throws IOException {
         Writer writer = new StringWriter();
-        TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
-        try (ValidationWriter flowsWriter = getFlowsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            flowsWriter.writeBranch(new ValidationResult<>(branchData(branchId1), validated));
+        try (ValidationWriter flowsWriter = getFlowsValidationFormatterCsvWriter(FORMATTER_CONFIG, writer, verbose, compareResults)) {
+            flowsWriter.writeBranch(new ValidationResult<>(branchData(branchId1), VALIDATED));
             flowsWriter.setValidationCompleted();
             if (compareResults) {
-                flowsWriter.writeBranch(new ValidationResult<>(branchData(branchId2), validated));
+                flowsWriter.writeBranch(new ValidationResult<>(branchData(branchId2), VALIDATED));
                 flowsWriter.setValidationCompleted();
             }
             assertEquals(flowsContent, writer.toString().trim());
@@ -205,12 +206,11 @@ abstract class AbstractValidationFormatterWriterTest {
 
     protected void testGenerators(String generatorsContent, boolean verbose, boolean compareResults, String generatorId1, String generatorId2) throws IOException {
         Writer writer = new StringWriter();
-        TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
-        try (ValidationWriter generatorsWriter = getGeneratorsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            generatorsWriter.writeGenerator(new ValidationResult<>(generatorData(generatorId1), validated));
+        try (ValidationWriter generatorsWriter = getGeneratorsValidationFormatterCsvWriter(FORMATTER_CONFIG, writer, verbose, compareResults)) {
+            generatorsWriter.writeGenerator(new ValidationResult<>(generatorData(generatorId1), VALIDATED));
             generatorsWriter.setValidationCompleted();
             if (compareResults) {
-                generatorsWriter.writeGenerator(new ValidationResult<>(generatorData(generatorId2), validated));
+                generatorsWriter.writeGenerator(new ValidationResult<>(generatorData(generatorId2), VALIDATED));
                 generatorsWriter.setValidationCompleted();
             }
             assertEquals(generatorsContent, writer.toString().trim());
@@ -263,12 +263,11 @@ abstract class AbstractValidationFormatterWriterTest {
 
     private void testBuses(String busesContent, boolean verbose, boolean compareResults, String busId1, String busId2) throws IOException {
         Writer writer = new StringWriter();
-        TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
-        try (ValidationWriter busesWriter = getBusesValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            busesWriter.writeBus(new ValidationResult<>(busData(busId1), validated));
+        try (ValidationWriter busesWriter = getBusesValidationFormatterCsvWriter(FORMATTER_CONFIG, writer, verbose, compareResults)) {
+            busesWriter.writeBus(new ValidationResult<>(busData(busId1), VALIDATED));
             busesWriter.setValidationCompleted();
             if (compareResults) {
-                busesWriter.writeBus(new ValidationResult<>(busData(busId2), validated));
+                busesWriter.writeBus(new ValidationResult<>(busData(busId2), VALIDATED));
                 busesWriter.setValidationCompleted();
             }
             assertEquals(busesContent, writer.toString().trim());
@@ -321,12 +320,11 @@ abstract class AbstractValidationFormatterWriterTest {
 
     protected void testSvcs(String svcsContent, boolean verbose, boolean compareResults, String svcId1, String svcId2) throws IOException {
         Writer writer = new StringWriter();
-        TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
-        try (ValidationWriter svcsWriter = getSvcsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            svcsWriter.writeSvc(new ValidationResult<>(svcData(svcId1), validated));
+        try (ValidationWriter svcsWriter = getSvcsValidationFormatterCsvWriter(FORMATTER_CONFIG, writer, verbose, compareResults)) {
+            svcsWriter.writeSvc(new ValidationResult<>(svcData(svcId1), VALIDATED));
             svcsWriter.setValidationCompleted();
             if (compareResults) {
-                svcsWriter.writeSvc(new ValidationResult<>(svcData(svcId2), validated));
+                svcsWriter.writeSvc(new ValidationResult<>(svcData(svcId2), VALIDATED));
                 svcsWriter.setValidationCompleted();
             }
             assertEquals(svcsContent, writer.toString().trim());
@@ -379,12 +377,11 @@ abstract class AbstractValidationFormatterWriterTest {
 
     protected void testShunts(String shuntsContent, boolean verbose, boolean compareResults, String shuntId1, String shuntId2) throws IOException {
         Writer writer = new StringWriter();
-        TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
-        try (ValidationWriter shuntsWriter = getShuntsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            shuntsWriter.writeShunt(new ValidationResult<>(shuntData(shuntId1), validated));
+        try (ValidationWriter shuntsWriter = getShuntsValidationFormatterCsvWriter(FORMATTER_CONFIG, writer, verbose, compareResults)) {
+            shuntsWriter.writeShunt(new ValidationResult<>(shuntData(shuntId1), VALIDATED));
             shuntsWriter.setValidationCompleted();
             if (compareResults) {
-                shuntsWriter.writeShunt(new ValidationResult<>(shuntData(shuntId2), validated));
+                shuntsWriter.writeShunt(new ValidationResult<>(shuntData(shuntId2), VALIDATED));
                 shuntsWriter.setValidationCompleted();
             }
             assertEquals(shuntsContent, writer.toString().trim());
@@ -437,12 +434,11 @@ abstract class AbstractValidationFormatterWriterTest {
 
     protected void testTwts(String twtsContent, boolean verbose, boolean compareResults, String twtId1, String twtId2) throws IOException {
         Writer writer = new StringWriter();
-        TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
-        try (ValidationWriter twtsWriter = getTwtsValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            twtsWriter.writeT2wt(new ValidationResult<>(twtData(twtId1), validated));
+        try (ValidationWriter twtsWriter = getTwtsValidationFormatterCsvWriter(FORMATTER_CONFIG, writer, verbose, compareResults)) {
+            twtsWriter.writeT2wt(new ValidationResult<>(twtData(twtId1), VALIDATED));
             twtsWriter.setValidationCompleted();
             if (compareResults) {
-                twtsWriter.writeT2wt(new ValidationResult<>(twtData(twtId2), validated));
+                twtsWriter.writeT2wt(new ValidationResult<>(twtData(twtId2), VALIDATED));
                 twtsWriter.setValidationCompleted();
             }
             assertEquals(twtsContent, writer.toString().trim());
@@ -454,8 +450,7 @@ abstract class AbstractValidationFormatterWriterTest {
     @Test
     void testTwtsMissingSide() throws Exception {
         Writer writer = new StringWriter();
-        TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
-        try (ValidationWriter twtsWriter = getTwtsValidationFormatterCsvWriter(config, writer, true, false)) {
+        try (ValidationWriter twtsWriter = getTwtsValidationFormatterCsvWriter(FORMATTER_CONFIG, writer, true, false)) {
             TransformerData twtData = twtData(TWT_ID);
             TransformerData twtDataMissingSide = new TransformerData(TWT_ID, twtData.rho(), twtData.rhoPreviousStep(), twtData.rhoNextStep(),
                     twtData.tapPosition(), twtData.lowTapPosition(), twtData.highTapPosition(), twtData.targetV(),
@@ -511,12 +506,11 @@ abstract class AbstractValidationFormatterWriterTest {
 
     protected void testTwts3w(String twts3wContent, boolean verbose, boolean compareResults, String twt3wId1, String twt3wId2) throws IOException {
         Writer writer = new StringWriter();
-        TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
-        try (ValidationWriter twts3wWriter = getTwts3wValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            twts3wWriter.writeT3wt(new ValidationResult<>(createTwtData(twt3wId1), validated));
+        try (ValidationWriter twts3wWriter = getTwts3wValidationFormatterCsvWriter(FORMATTER_CONFIG, writer, verbose, compareResults)) {
+            twts3wWriter.writeT3wt(new ValidationResult<>(createTwtData(twt3wId1), VALIDATED));
             twts3wWriter.setValidationCompleted();
             if (compareResults) {
-                twts3wWriter.writeT3wt(new ValidationResult<>(createTwtData(twt3wId2), validated));
+                twts3wWriter.writeT3wt(new ValidationResult<>(createTwtData(twt3wId2), VALIDATED));
                 twts3wWriter.setValidationCompleted();
             }
             assertEquals(twts3wContent, writer.toString().trim());
