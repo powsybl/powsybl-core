@@ -10,6 +10,7 @@ package com.powsybl.loadflow.validation.io;
 import com.powsybl.commons.io.table.CsvTableFormatterFactory;
 import com.powsybl.commons.io.table.TableFormatterConfig;
 import com.powsybl.loadflow.validation.ValidationType;
+import com.powsybl.loadflow.validation.data.BusData;
 import com.powsybl.loadflow.validation.data.GeneratorData;
 import com.powsybl.loadflow.validation.data.ShuntData;
 import com.powsybl.loadflow.validation.data.SvcData;
@@ -476,38 +477,39 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
 
     @Override
     protected String getBusesContent() {
+        BusData busData = busData(BUS_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.BUSES + " check",
                            String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ"),
-                           String.join(";", busId,
-                                       String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
-                                       String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ)));
+                           String.join(";", busData.busId(), format(busData.incomingP()), format(busData.incomingQ()), format(busData.loadP()), format(busData.loadQ())));
     }
 
     @Override
     protected String getBusesVerboseContent() {
+        BusData busData = busData(BUS_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.BUSES + " check",
                            String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ", "genP", "genQ", "batP", "batQ", "shuntP", "shuntQ", "svcP", "svcQ",
                                        "vscCSP", "vscCSQ", "lineP", "lineQ", "boundaryLineP", "boundaryLineQ", "twtP", "twtQ", "tltP", "tltQ",
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT, AbstractValidationFormatterWriter.VALIDATION),
-                           String.join(";", busId,
-                                       String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
-                                       String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
-                                       String.format(Locale.getDefault(), "%g", genP), String.format(Locale.getDefault(), "%g", genQ),
-                                       String.format(Locale.getDefault(), "%g", batP), String.format(Locale.getDefault(), "%g", batQ),
-                                       String.format(Locale.getDefault(), "%g", shuntP), String.format(Locale.getDefault(), "%g", shuntQ),
-                                       String.format(Locale.getDefault(), "%g", svcP), String.format(Locale.getDefault(), "%g", svcQ),
-                                       String.format(Locale.getDefault(), "%g", vscCSP), String.format(Locale.getDefault(), "%g", vscCSQ),
-                                       String.format(Locale.getDefault(), "%g", lineP), String.format(Locale.getDefault(), "%g", lineQ),
-                                       String.format(Locale.getDefault(), "%g", boundaryLineP), String.format(Locale.getDefault(), "%g", boundaryLineQ),
-                                       String.format(Locale.getDefault(), "%g", twtP), String.format(Locale.getDefault(), "%g", twtQ),
-                                       String.format(Locale.getDefault(), "%g", tltP), String.format(Locale.getDefault(), "%g", tltQ),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", busData.busId(),
+                                   format(busData.incomingP()), format(busData.incomingQ()),
+                                   format(busData.loadP()), format(busData.loadQ()),
+                                   format(busData.genP()), format(busData.genQ()),
+                                   format(busData.batP()), format(busData.batQ()),
+                                   format(busData.shuntP()), format(busData.shuntQ()),
+                                   format(busData.svcP()), format(busData.svcQ()),
+                                   format(busData.vscCSP()), format(busData.vscCSQ()),
+                                   format(busData.lineP()), format(busData.lineQ()),
+                                   format(busData.boundaryLineP()), format(busData.boundaryLineQ()),
+                                   format(busData.twtP()), format(busData.twtQ()),
+                                   format(busData.tltP()), format(busData.tltQ()),
+                                   Boolean.toString(busData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getBusesCompareContent() {
+        BusData busData = busData(BUS_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.BUSES + " check",
                            String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ",
@@ -515,15 +517,17 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "incomingQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "loadP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "loadQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", busId,
-                                       String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
-                                       String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
-                                       String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
-                                       String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ)));
+                           String.join(";", busData.busId(),
+                                   format(busData.incomingP()), format(busData.incomingQ()),
+                                   format(busData.loadP()), format(busData.loadQ()),
+                                   format(busData.incomingP()), format(busData.incomingQ()),
+                                   format(busData.loadP()), format(busData.loadQ())));
     }
 
     @Override
     protected String getBusesCompareDifferentIdsContent() {
+        BusData busData = busData(BUS_ID);
+        BusData otherBusData = busData(OTHER_BUS_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.BUSES + " check",
                            String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ",
@@ -531,18 +535,17 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "incomingQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "loadP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "loadQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherBusId,
-                                       "", "", "", "",
-                                       String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
-                                       String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ)),
-                           String.join(";", busId,
-                                       String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
-                                       String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
-                                       "", "", "", ""));
+                           String.join(";", otherBusData.busId(),
+                                      String.join(";", Collections.nCopies(4, "")),
+                                      format(otherBusData.incomingP()), format(otherBusData.incomingQ()), format(otherBusData.loadP()), format(otherBusData.loadQ())),
+                           String.join(";", busData.busId(),
+                                      format(busData.incomingP()), format(busData.incomingQ()), format(busData.loadP()), format(busData.loadQ()),
+                                      String.join(";", Collections.nCopies(4, ""))));
     }
 
     @Override
     protected String getBusesCompareVerboseContent() {
+        BusData busData = busData(BUS_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.BUSES + " check",
                            String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ", "genP", "genQ", "batP", "batQ", "shuntP", "shuntQ", "svcP", "svcQ",
@@ -561,35 +564,37 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "tltP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "tltQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", busId,
-                                       String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
-                                       String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
-                                       String.format(Locale.getDefault(), "%g", genP), String.format(Locale.getDefault(), "%g", genQ),
-                                       String.format(Locale.getDefault(), "%g", batP), String.format(Locale.getDefault(), "%g", batQ),
-                                       String.format(Locale.getDefault(), "%g", shuntP), String.format(Locale.getDefault(), "%g", shuntQ),
-                                       String.format(Locale.getDefault(), "%g", svcP), String.format(Locale.getDefault(), "%g", svcQ),
-                                       String.format(Locale.getDefault(), "%g", vscCSP), String.format(Locale.getDefault(), "%g", vscCSQ),
-                                       String.format(Locale.getDefault(), "%g", lineP), String.format(Locale.getDefault(), "%g", lineQ),
-                                       String.format(Locale.getDefault(), "%g", boundaryLineP), String.format(Locale.getDefault(), "%g", boundaryLineQ),
-                                       String.format(Locale.getDefault(), "%g", twtP), String.format(Locale.getDefault(), "%g", twtQ),
-                                       String.format(Locale.getDefault(), "%g", tltP), String.format(Locale.getDefault(), "%g", tltQ),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
-                                       String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
-                                       String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
-                                       String.format(Locale.getDefault(), "%g", genP), String.format(Locale.getDefault(), "%g", genQ),
-                                       String.format(Locale.getDefault(), "%g", batP), String.format(Locale.getDefault(), "%g", batQ),
-                                       String.format(Locale.getDefault(), "%g", shuntP), String.format(Locale.getDefault(), "%g", shuntQ),
-                                       String.format(Locale.getDefault(), "%g", svcP), String.format(Locale.getDefault(), "%g", svcQ),
-                                       String.format(Locale.getDefault(), "%g", vscCSP), String.format(Locale.getDefault(), "%g", vscCSQ),
-                                       String.format(Locale.getDefault(), "%g", lineP), String.format(Locale.getDefault(), "%g", lineQ),
-                                       String.format(Locale.getDefault(), "%g", boundaryLineP), String.format(Locale.getDefault(), "%g", boundaryLineQ),
-                                       String.format(Locale.getDefault(), "%g", twtP), String.format(Locale.getDefault(), "%g", twtQ),
-                                       String.format(Locale.getDefault(), "%g", tltP), String.format(Locale.getDefault(), "%g", tltQ),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
+                           String.join(";", busData.busId(),
+                                       format(busData.incomingP()), format(busData.incomingQ()),
+                                       format(busData.loadP()), format(busData.loadQ()),
+                                       format(busData.genP()), format(busData.genQ()),
+                                       format(busData.batP()), format(busData.batQ()),
+                                       format(busData.shuntP()), format(busData.shuntQ()),
+                                       format(busData.svcP()), format(busData.svcQ()),
+                                       format(busData.vscCSP()), format(busData.vscCSQ()),
+                                       format(busData.lineP()), format(busData.lineQ()),
+                                       format(busData.boundaryLineP()), format(busData.boundaryLineQ()),
+                                       format(busData.twtP()), format(busData.twtQ()),
+                                       format(busData.tltP()), format(busData.tltQ()),
+                                       Boolean.toString(busData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS,
+                                       format(busData.incomingP()), format(busData.incomingQ()),
+                                       format(busData.loadP()), format(busData.loadQ()),
+                                       format(busData.genP()), format(busData.genQ()),
+                                       format(busData.batP()), format(busData.batQ()),
+                                       format(busData.shuntP()), format(busData.shuntQ()),
+                                       format(busData.svcP()), format(busData.svcQ()),
+                                       format(busData.vscCSP()), format(busData.vscCSQ()),
+                                       format(busData.lineP()), format(busData.lineQ()),
+                                       format(busData.boundaryLineP()), format(busData.boundaryLineQ()),
+                                       format(busData.twtP()), format(busData.twtQ()),
+                                       format(busData.tltP()), format(busData.tltQ()),
+                                       Boolean.toString(busData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS));
     }
 
     @Override
     protected String getBusesCompareDifferentIdsVerboseContent() {
+        BusData busData = busData(BUS_ID);
+        BusData otherBusData = busData(OTHER_BUS_ID);
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.BUSES + " check",
                            String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ", "genP", "genQ", "batP", "batQ", "shuntP", "shuntQ", "svcP", "svcQ",
@@ -608,34 +613,34 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "tltP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "tltQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherBusId,
-                                       "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
-                                       String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
-                                       String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
-                                       String.format(Locale.getDefault(), "%g", genP), String.format(Locale.getDefault(), "%g", genQ),
-                                       String.format(Locale.getDefault(), "%g", batP), String.format(Locale.getDefault(), "%g", batQ),
-                                       String.format(Locale.getDefault(), "%g", shuntP), String.format(Locale.getDefault(), "%g", shuntQ),
-                                       String.format(Locale.getDefault(), "%g", svcP), String.format(Locale.getDefault(), "%g", svcQ),
-                                       String.format(Locale.getDefault(), "%g", vscCSP), String.format(Locale.getDefault(), "%g", vscCSQ),
-                                       String.format(Locale.getDefault(), "%g", lineP), String.format(Locale.getDefault(), "%g", lineQ),
-                                       String.format(Locale.getDefault(), "%g", boundaryLineP), String.format(Locale.getDefault(), "%g", boundaryLineQ),
-                                       String.format(Locale.getDefault(), "%g", twtP), String.format(Locale.getDefault(), "%g", twtQ),
-                                       String.format(Locale.getDefault(), "%g", tltP), String.format(Locale.getDefault(), "%g", tltQ),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS),
-                           String.join(";", busId,
-                                       String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
-                                       String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
-                                       String.format(Locale.getDefault(), "%g", genP), String.format(Locale.getDefault(), "%g", genQ),
-                                       String.format(Locale.getDefault(), "%g", batP), String.format(Locale.getDefault(), "%g", batQ),
-                                       String.format(Locale.getDefault(), "%g", shuntP), String.format(Locale.getDefault(), "%g", shuntQ),
-                                       String.format(Locale.getDefault(), "%g", svcP), String.format(Locale.getDefault(), "%g", svcQ),
-                                       String.format(Locale.getDefault(), "%g", vscCSP), String.format(Locale.getDefault(), "%g", vscCSQ),
-                                       String.format(Locale.getDefault(), "%g", lineP), String.format(Locale.getDefault(), "%g", lineQ),
-                                       String.format(Locale.getDefault(), "%g", boundaryLineP), String.format(Locale.getDefault(), "%g", boundaryLineQ),
-                                       String.format(Locale.getDefault(), "%g", twtP), String.format(Locale.getDefault(), "%g", twtQ),
-                                       String.format(Locale.getDefault(), "%g", tltP), String.format(Locale.getDefault(), "%g", tltQ),
-                                       Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
-                                       "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""));
+                           String.join(";", otherBusData.busId(),
+                                       String.join(";", Collections.nCopies(24, "")),
+                                       format(otherBusData.incomingP()), format(otherBusData.incomingQ()),
+                                       format(otherBusData.loadP()), format(otherBusData.loadQ()),
+                                       format(otherBusData.genP()), format(otherBusData.genQ()),
+                                       format(otherBusData.batP()), format(otherBusData.batQ()),
+                                       format(otherBusData.shuntP()), format(otherBusData.shuntQ()),
+                                       format(otherBusData.svcP()), format(otherBusData.svcQ()),
+                                       format(otherBusData.vscCSP()), format(otherBusData.vscCSQ()),
+                                       format(otherBusData.lineP()), format(otherBusData.lineQ()),
+                                       format(otherBusData.boundaryLineP()), format(otherBusData.boundaryLineQ()),
+                                       format(otherBusData.twtP()), format(otherBusData.twtQ()),
+                                       format(otherBusData.tltP()), format(otherBusData.tltQ()),
+                                       Boolean.toString(otherBusData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS),
+                           String.join(";", busData.busId(),
+                                       format(busData.incomingP()), format(busData.incomingQ()),
+                                       format(busData.loadP()), format(busData.loadQ()),
+                                       format(busData.genP()), format(busData.genQ()),
+                                       format(busData.batP()), format(busData.batQ()),
+                                       format(busData.shuntP()), format(busData.shuntQ()),
+                                       format(busData.svcP()), format(busData.svcQ()),
+                                       format(busData.vscCSP()), format(busData.vscCSQ()),
+                                       format(busData.lineP()), format(busData.lineQ()),
+                                       format(busData.boundaryLineP()), format(busData.boundaryLineQ()),
+                                       format(busData.twtP()), format(busData.twtQ()),
+                                       format(busData.tltP()), format(busData.tltQ()),
+                                       Boolean.toString(busData.mainComponent()), AbstractValidationFormatterWriter.SUCCESS,
+                                       String.join(";", Collections.nCopies(24, ""))));
     }
 
     @Override

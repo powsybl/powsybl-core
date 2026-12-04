@@ -76,30 +76,13 @@ abstract class AbstractValidationFormatterWriterTest {
     }
 
     // Bus validation
-    protected final String busId = "busId";
-    protected final String otherBusId = "otherBusId";
-    protected final double incomingP = -2056.23;
-    protected final double incomingQ = -81.8425;
-    protected final double loadP = 37.2286;
-    protected final double loadQ = 174.38244;
-    protected final double genP = -2020;
-    protected final double genQ = 91.54;
-    protected final double batP = -2019;
-    protected final double batQ = 92.54;
-    protected final double shuntP = 0;
-    protected final double shuntQ = 175.8437;
-    protected final double svcP = 0;
-    protected final double svcQ = 0;
-    protected final double vscCSP = 0;
-    protected final double vscCSQ = 0;
-    protected final double lineP = 1982.7713;
-    protected final double lineQ = -441.7662;
-    protected final double boundaryLineP = 0;
-    protected final double boundaryLineQ = 0;
-    protected final double twtP = 0;
-    protected final double twtQ = 0;
-    protected final double tltP = 0;
-    protected final double tltQ = 0;
+    protected static final String BUS_ID = "busId";
+    protected static final String OTHER_BUS_ID = "otherBusId";
+
+    protected static BusData busData(String id) {
+        return new BusData(id, 37.2286, 174.38244, -2020, 91.54, -2019, 92.54, 0, 175.8437,
+                0, 0, 0, 0, 1982.7713, -441.7662, 0, 0, 0, 0, 0, 0, true);
+    }
 
     // svc validation
     protected static final String SVC_ID = "svcId";
@@ -276,42 +259,42 @@ abstract class AbstractValidationFormatterWriterTest {
 
     @Test
     void testBuses() throws Exception {
-        testBuses(getBusesContent(), false, false, busId, null);
+        testBuses(getBusesContent(), false, false, BUS_ID, null);
     }
 
     protected abstract String getBusesContent();
 
     @Test
     void testBusesVerbose() throws Exception {
-        testBuses(getBusesVerboseContent(), true, false, busId, null);
+        testBuses(getBusesVerboseContent(), true, false, BUS_ID, null);
     }
 
     protected abstract String getBusesVerboseContent();
 
     @Test
     void testBusesCompare() throws Exception {
-        testBuses(getBusesCompareContent(), false, true, busId, busId);
+        testBuses(getBusesCompareContent(), false, true, BUS_ID, BUS_ID);
     }
 
     protected abstract String getBusesCompareContent();
 
     @Test
     void testBusesCompareDifferentIds() throws Exception {
-        testBuses(getBusesCompareDifferentIdsContent(), false, true, busId, otherBusId);
+        testBuses(getBusesCompareDifferentIdsContent(), false, true, BUS_ID, OTHER_BUS_ID);
     }
 
     protected abstract String getBusesCompareDifferentIdsContent();
 
     @Test
     void testBusesCompareVerbose() throws Exception {
-        testBuses(getBusesCompareVerboseContent(), true, true, busId, busId);
+        testBuses(getBusesCompareVerboseContent(), true, true, BUS_ID, BUS_ID);
     }
 
     protected abstract String getBusesCompareVerboseContent();
 
     @Test
     void testBusesCompareDifferentIdsVerbose() throws Exception {
-        testBuses(getBusesCompareDifferentIdsVerboseContent(), true, true, busId, otherBusId);
+        testBuses(getBusesCompareDifferentIdsVerboseContent(), true, true, BUS_ID, OTHER_BUS_ID);
     }
 
     protected abstract String getBusesCompareDifferentIdsVerboseContent();
@@ -320,12 +303,10 @@ abstract class AbstractValidationFormatterWriterTest {
         Writer writer = new StringWriter();
         TableFormatterConfig config = new TableFormatterConfig(Locale.getDefault(), ';', "inv", true, true);
         try (ValidationWriter busesWriter = getBusesValidationFormatterCsvWriter(config, writer, verbose, compareResults)) {
-            busesWriter.writeBus(new ValidationResult<>(new BusData(busId1, loadP, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                              lineP, lineQ, boundaryLineP, boundaryLineQ, twtP, twtQ, tltP, tltQ, mainComponent), validated));
+            busesWriter.writeBus(new ValidationResult<>(busData(busId1), validated));
             busesWriter.setValidationCompleted();
             if (compareResults) {
-                busesWriter.writeBus(new ValidationResult<>(new BusData(busId2, loadP, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                                  lineP, lineQ, boundaryLineP, boundaryLineQ, twtP, twtQ, tltP, tltQ, mainComponent), validated));
+                busesWriter.writeBus(new ValidationResult<>(busData(busId2), validated));
                 busesWriter.setValidationCompleted();
             }
             assertEquals(busesContent, writer.toString().trim());
