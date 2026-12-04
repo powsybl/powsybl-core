@@ -111,8 +111,8 @@ abstract class AbstractValidationFormatterWriterTest {
                 92.7781, TwoSides.ONE, 92.8007, true, true);
     }
 
-    protected final String twt3wId = "twt3wId";
-    protected final String otherTwt3wId = "otherTwt3wId";
+    protected static final String TWT3W_ID = "twt3wId";
+    protected static final String OTHER_TWT3W_ID = "otherTwt3wId";
 
     protected static String format(double value) {
         return String.format(Locale.getDefault(), "%g", value);
@@ -498,42 +498,42 @@ abstract class AbstractValidationFormatterWriterTest {
 
     @Test
     void testTwts3w() throws Exception {
-        testTwts3w(getTwts3wContent(), false, false, twt3wId, null);
+        testTwts3w(getTwts3wContent(), false, false, TWT3W_ID, null);
     }
 
     protected abstract String getTwts3wContent();
 
     @Test
     void testTwts3wVerbose() throws Exception {
-        testTwts3w(getTwts3wVerboseContent(), true, false, twt3wId, null);
+        testTwts3w(getTwts3wVerboseContent(), true, false, TWT3W_ID, null);
     }
 
     protected abstract String getTwts3wVerboseContent();
 
     @Test
     void testTwts3wCompare() throws Exception {
-        testTwts3w(getTwts3wCompareContent(), false, true, twt3wId, twt3wId);
+        testTwts3w(getTwts3wCompareContent(), false, true, TWT3W_ID, TWT3W_ID);
     }
 
     protected abstract String getTwts3wCompareContent();
 
     @Test
     void testTwts3wCompareDifferentIds() throws Exception {
-        testTwts3w(getTwts3wCompareDifferentIdsContent(), false, true, twt3wId, otherTwt3wId);
+        testTwts3w(getTwts3wCompareDifferentIdsContent(), false, true, TWT3W_ID, OTHER_TWT3W_ID);
     }
 
     protected abstract String getTwts3wCompareDifferentIdsContent();
 
     @Test
     void testTwts3wCompareVerbose() throws Exception {
-        testTwts3w(getTwts3wCompareVerboseContent(), true, true, twt3wId, twt3wId);
+        testTwts3w(getTwts3wCompareVerboseContent(), true, true, TWT3W_ID, TWT3W_ID);
     }
 
     protected abstract String getTwts3wCompareVerboseContent();
 
     @Test
     void testTwts3wCompareDifferentIdsVerbose() throws Exception {
-        testTwts3w(getTwts3wCompareDifferentIdsVerboseContent(), true, true, twt3wId, otherTwt3wId);
+        testTwts3w(getTwts3wCompareDifferentIdsVerboseContent(), true, true, TWT3W_ID, OTHER_TWT3W_ID);
     }
 
     protected abstract String getTwts3wCompareDifferentIdsVerboseContent();
