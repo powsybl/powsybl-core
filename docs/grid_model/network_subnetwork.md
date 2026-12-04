@@ -341,7 +341,7 @@ Limits are modeled through $MinP$ and $MaxP$ for active power limits and through
 
 Resulting flows at the boundary line terminal all follow the same passive-sign convention, either for the injection part or for the generation part.
 
-Boundary lines are key objects for merging networks. Merging will be described soon [here](TODO).
+Boundary lines are key objects for merging networks. Merging is described [here](../grid_features/working_with_subnetworks.md#merging-networks).
 
 **Characteristics**
 
