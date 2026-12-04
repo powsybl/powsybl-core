@@ -123,22 +123,38 @@ public class BinaryOperation extends AbstractBinaryNodeCalc {
         Operator operator;
     }
 
+    /**
+     * @deprecated Use {@link #parseFieldName(JsonParser, JsonToken, ParsingContext, int)} instead.
+     */
+    @Deprecated(forRemoval = true)
     static void parseFieldName(JsonParser parser, JsonToken token, ParsingContext context) throws IOException {
+        parseFieldName(parser, token, context, 0);
+    }
+
+    static void parseFieldName(JsonParser parser, JsonToken token, ParsingContext context, int depth) throws IOException {
         String fieldName = parser.currentName();
         if ("op".equals(fieldName)) {
             context.operator = Operator.valueOf(parser.nextTextValue());
         } else {
             if (context.left == null) {
-                context.left = NodeCalc.parseJson(parser, token);
+                context.left = NodeCalc.parseJson(parser, token, depth);
             } else if (context.right == null) {
-                context.right = NodeCalc.parseJson(parser, token);
+                context.right = NodeCalc.parseJson(parser, token, depth);
             } else {
                 throw new TimeSeriesException("2 operands expected for a binary operation");
             }
         }
     }
 
+    /**
+     * @deprecated Use {@link #parseJson(JsonParser, int)} instead.
+     */
+    @Deprecated(forRemoval = true)
     static NodeCalc parseJson(JsonParser parser) throws IOException {
+        return parseJson(parser, 0);
+    }
+
+    static NodeCalc parseJson(JsonParser parser, int depth) throws IOException {
         ParsingContext context = new ParsingContext();
         JsonToken token;
         while ((token = parser.nextToken()) != null) {
@@ -152,7 +168,7 @@ public class BinaryOperation extends AbstractBinaryNodeCalc {
                     }
                     return new BinaryOperation(context.left, context.right, context.operator);
                 }
-                case FIELD_NAME -> parseFieldName(parser, token, context);
+                case FIELD_NAME -> parseFieldName(parser, token, context, depth);
                 default -> throw NodeCalc.createUnexpectedToken(token);
             }
         }

@@ -18,6 +18,7 @@ import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -150,7 +151,7 @@ class StateEstimationTest {
         StateEstimationResult.ComponentResult component = result.getComponentResults().get(0);
         assertEquals(StateEstimationResult.ComponentResult.Status.ESTIMATED, component.getStatus());
         assertEquals(3, component.getIterationCount());
-        assertEquals(StateEstimationProviderMock.BUS_ID, component.getReferenceBusId());
+        assertEquals(List.of(StateEstimationProviderMock.BUS_ID), component.getReferenceBusIds());
 
         assertEquals(1, result.getBusResults().size());
         assertEquals(StateEstimationProviderMock.ESTIMATED_V, result.getBusResults().get(0).getV());
