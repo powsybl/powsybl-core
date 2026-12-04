@@ -143,6 +143,8 @@ class HypotheticalTopologyTest {
             assertEquals(network.getBusView().getConnectedComponents().size(), topology.getConnectedComponentCount(), "number of components with " + label);
             Map<Integer, Integer> realToHypotheticalComponent = new HashMap<>();
             Map<Integer, Integer> hypotheticalToRealComponent = new HashMap<>();
+            Map<Integer, Integer> realToHypotheticalSynchronousComponent = new HashMap<>();
+            Map<Integer, Integer> hypotheticalToRealSynchronousComponent = new HashMap<>();
             Set<Terminal> expectedNewlyConnected = new HashSet<>();
             Set<Terminal> expectedNewlyDisconnected = new HashSet<>();
             for (Terminal terminal : terminals) {
@@ -156,12 +158,21 @@ class HypotheticalTopologyTest {
                     assertEquals(realComponent, hypotheticalToRealComponent.computeIfAbsent(hypotheticalComponent, k -> realComponent), "component of " + terminalLabel);
                     assertEquals(bus.getConnectedComponent().getSize(), topology.getConnectedComponentSize(hypotheticalComponent));
                     assertEquals(bus.isInMainConnectedComponent(), topology.isInMainConnectedComponent(terminal));
+                    // synchronous components: same partition, same main one
+                    int realSynchronousComponent = bus.getSynchronousComponent().getNum();
+                    int hypotheticalSynchronousComponent = topology.getSynchronousComponentNum(terminal);
+                    assertEquals(hypotheticalSynchronousComponent, realToHypotheticalSynchronousComponent.computeIfAbsent(realSynchronousComponent, k -> hypotheticalSynchronousComponent),
+                        "synchronous component of " + terminalLabel);
+                    assertEquals(realSynchronousComponent, hypotheticalToRealSynchronousComponent.computeIfAbsent(hypotheticalSynchronousComponent, k -> realSynchronousComponent),
+                        "synchronous component of " + terminalLabel);
+                    assertEquals(bus.isInMainSynchronousComponent(), topology.isInMainSynchronousComponent(terminal), "main synchronous component of " + terminalLabel);
                     assertEquals(bus.isInMainConnectedComponent(), topology.getBus(terminal).orElseThrow().isInMainConnectedComponent());
                     if (!connectedBefore.contains(terminal)) {
                         expectedNewlyConnected.add(terminal);
                     }
                 } else {
                     assertEquals(-1, topology.getConnectedComponentNum(terminal));
+                    assertEquals(-1, topology.getSynchronousComponentNum(terminal));
                     if (connectedBefore.contains(terminal)) {
                         expectedNewlyDisconnected.add(terminal);
                     }

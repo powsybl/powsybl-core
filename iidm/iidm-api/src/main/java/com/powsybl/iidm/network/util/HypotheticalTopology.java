@@ -47,7 +47,7 @@ import java.util.Set;
  *     <li>the buses of the bus view, with the terminals connected to each of them;</li>
  *     <li>for each terminal, whether it would be connected, and to which bus;</li>
  *     <li>the connected components: their number, their size, their buses, the component of each bus and terminal,
- *     and the main one;</li>
+ *     and the main one; the synchronous component of each bus and terminal;</li>
  *     <li>what would change compared to the current topology, terminal by terminal (i.e. for each side of each
  *     equipment): the bus it is connected to now, and whether it would stay on this bus, move to another existing
  *     bus, be on a new bus or on no bus at all; its connected component number now and afterwards. See
@@ -154,6 +154,17 @@ public final class HypotheticalTopology {
             return componentNumber[num] == 0;
         }
 
+        /**
+         * Number of the synchronous component of this bus, 0 being the largest one
+         */
+        public int getSynchronousComponentNum() {
+            return synchronousComponentNumber[num];
+        }
+
+        public boolean isInMainSynchronousComponent() {
+            return synchronousComponentNumber[num] == 0;
+        }
+
         @Override
         public String toString() {
             return "HypotheticalBus(" + voltageLevel.getId() + ", " + num + ")";
@@ -175,6 +186,7 @@ public final class HypotheticalTopology {
     private final Network network;
     private int[] componentNumber;
     private int[] componentSize;
+    private int[] synchronousComponentNumber;
 
     private HypotheticalTopology(Network network) {
         this.network = network;
@@ -228,7 +240,8 @@ public final class HypotheticalTopology {
             }
         }
 
-        // 4. links between buses, as the connected components manager of the network builds them
+        // 4. links between buses, as the components managers of the network build them: the AC links for the
+        // synchronous components, to which the HVDC lines are added for the connected components
         TIntArrayList[] adjacencyList = new TIntArrayList[topology.buses.size()];
         for (int i = 0; i < adjacencyList.length; i++) {
             adjacencyList[i] = new TIntArrayList(3);
@@ -250,11 +263,13 @@ public final class HypotheticalTopology {
             topology.addLink(terminal1, terminal3, adjacencyList);
             topology.addLink(terminal2, terminal3, adjacencyList);
         }
+
+        // 5. synchronous components, then connected components (both numbered by decreasing size, as the ones of
+        // the network)
+        topology.synchronousComponentNumber = GraphUtil.computeConnectedComponents(adjacencyList).getComponentNumber();
         for (HvdcLine hvdcLine : network.getHvdcLines()) {
             topology.addLink(hvdcLine.getConverterStation1().getTerminal(), hvdcLine.getConverterStation2().getTerminal(), adjacencyList);
         }
-
-        // 5. connected components (numbered by decreasing size, as the ones of the network)
         GraphUtil.ConnectedComponentsComputationResult result = GraphUtil.computeConnectedComponents(adjacencyList);
         topology.componentNumber = result.getComponentNumber();
         topology.componentSize = result.getComponentSize();
@@ -477,6 +492,24 @@ public final class HypotheticalTopology {
      */
     public boolean isInMainConnectedComponent(Terminal terminal) {
         return getConnectedComponentNum(terminal) == 0;
+    }
+
+    // ----- synchronous components
+
+    /**
+     * Number of the synchronous component the terminal would be in (0 being the largest one), -1 if it would not be
+     * connected to the bus view. Unlike the connected components, the synchronous components are not linked by the
+     * HVDC lines.
+     */
+    public int getSynchronousComponentNum(Terminal terminal) {
+        return getBus(terminal).map(HypotheticalBus::getSynchronousComponentNum).orElse(-1);
+    }
+
+    /**
+     * Whether the terminal would be in the largest synchronous component
+     */
+    public boolean isInMainSynchronousComponent(Terminal terminal) {
+        return getSynchronousComponentNum(terminal) == 0;
     }
 
     // ----- changes compared to the current topology
