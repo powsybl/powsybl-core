@@ -92,6 +92,76 @@ public class TwtData {
     private final int phaseAngleClock3;
     private final double ratedU0;
 
+    private TwtData(String id) {
+        this.id = Objects.requireNonNull(id);
+
+        p1 = Double.NaN;
+        q1 = Double.NaN;
+        p2 = Double.NaN;
+        q2 = Double.NaN;
+        p3 = Double.NaN;
+        q3 = Double.NaN;
+
+        u1 = Double.NaN;
+        theta1 = Double.NaN;
+        u2 = Double.NaN;
+        theta2 = Double.NaN;
+        u3 = Double.NaN;
+        theta3 = Double.NaN;
+
+        r1 = Double.NaN;
+        x1 = Double.NaN;
+        r2 = Double.NaN;
+        x2 = Double.NaN;
+        r3 = Double.NaN;
+        x3 = Double.NaN;
+
+        g11 = Double.NaN;
+        b11 = Double.NaN;
+        g12 = Double.NaN;
+        b12 = Double.NaN;
+        g21 = Double.NaN;
+        b21 = Double.NaN;
+        g22 = Double.NaN;
+        b22 = Double.NaN;
+        g31 = Double.NaN;
+        b31 = Double.NaN;
+        g32 = Double.NaN;
+        b32 = Double.NaN;
+
+        rho1 = Double.NaN;
+        alpha1 = Double.NaN;
+        rho2 = Double.NaN;
+        alpha2 = Double.NaN;
+        rho3 = Double.NaN;
+        alpha3 = Double.NaN;
+
+        ratedU1 = Double.NaN;
+        ratedU2 = Double.NaN;
+        ratedU3 = Double.NaN;
+
+        connected1 = false;
+        connected2 = false;
+        connected3 = false;
+        mainComponent1 = false;
+        mainComponent2 = false;
+        mainComponent3 = false;
+
+        computedP1 = Double.NaN;
+        computedQ1 = Double.NaN;
+        computedP2 = Double.NaN;
+        computedQ2 = Double.NaN;
+        computedP3 = Double.NaN;
+        computedQ3 = Double.NaN;
+
+        starU = Double.NaN;
+        starTheta = Double.NaN;
+
+        phaseAngleClock2 = 0;
+        phaseAngleClock3 = 0;
+        ratedU0 = Double.NaN;
+    }
+
     public TwtData(ThreeWindingsTransformer twt, double epsilonX, boolean applyReactanceCorrection) {
         this(twt, 0, 0, epsilonX, applyReactanceCorrection, false);
     }
@@ -291,6 +361,14 @@ public class TwtData {
             starU = Double.NaN;
             starTheta = Double.NaN;
         }
+    }
+
+    /**
+     * Create a placeholder with the given id: all values are NaN, booleans false and phase angle clocks 0.
+     * Useful to represent a missing transformer, e.g. when comparing results.
+     */
+    public static TwtData createEmpty(String id) {
+        return new TwtData(id);
     }
 
     private void calculateThreeConnectedLegsFlowAndStarBusVoltage(double u1, double theta1, double u2, double theta2,

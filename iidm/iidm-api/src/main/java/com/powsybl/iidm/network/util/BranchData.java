@@ -218,6 +218,24 @@ public class BranchData {
         computeValues();
     }
 
+    /**
+     * Create a placeholder with the given id: all values are NaN, booleans false and phase angle clock 0.
+     * Useful to represent a missing branch, e.g. when comparing results.
+     */
+    public static BranchData createEmpty(String id) {
+        return new BranchData(Objects.requireNonNull(id),
+                Double.NaN, Double.NaN,
+                Double.NaN, Double.NaN,
+                Double.NaN, Double.NaN, Double.NaN, Double.NaN,
+                Double.NaN, Double.NaN,
+                Double.NaN, Double.NaN, Double.NaN, Double.NaN,
+                Double.NaN, Double.NaN, Double.NaN, Double.NaN,
+                false, false,
+                false, false,
+                0,
+                Double.NaN, false);
+    }
+
     private static double getValue(double initialValue, double rtcStepValue, double ptcStepValue) {
         return initialValue * (1 + rtcStepValue / 100) * (1 + ptcStepValue / 100);
     }

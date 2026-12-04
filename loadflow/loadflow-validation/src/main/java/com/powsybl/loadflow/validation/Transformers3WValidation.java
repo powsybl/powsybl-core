@@ -12,56 +12,50 @@ import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.extensions.ThreeWindingsTransformerPhaseAngleClock;
 import com.powsybl.iidm.network.util.TwtData;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
-import java.util.Comparator;
+import java.nio.file.Path;
 import java.util.Objects;
 
 /**
  *
  * @author Massimo Ferraro {@literal <massimo.ferraro@techrain.eu>}
  */
-public final class Transformers3WValidation extends AbstractTransformersValidation {
+public final class Transformers3WValidation {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Transformers3WValidation.class);
-
-    public static final Transformers3WValidation INSTANCE = new Transformers3WValidation();
 
     private Transformers3WValidation() {
     }
 
-    @Override
-    public boolean checkTransformers(Network network, ValidationConfig config, ValidationWriter twtsWriter) {
+    public static boolean checkTransformers(Network network, ValidationConfig config, Path file) throws IOException {
+        return ValidationUtils.check(network, config, file, ValidationType.TWTS3W);
+
+    }
+
+    public static boolean checkTransformers(Network network, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(network, config, writer, ValidationType.TWTS3W);
+    }
+
+    public static boolean checkTransformers(Network network, ValidationConfig config, ValidationWriter twtsWriter) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(config);
         Objects.requireNonNull(twtsWriter);
 
         LOGGER.info("Checking 3W transformers of network {}", network.getId());
-        return network.getThreeWindingsTransformerStream()
-                .sorted(Comparator.comparing(ThreeWindingsTransformer::getId))
-                .map(twt -> checkTransformer(twt, config, twtsWriter))
-                .reduce(Boolean::logicalAnd)
-                .orElse(true);
+        return ValidationUtils.checkAll(network.getThreeWindingsTransformerStream(), twt -> checkTransformer(twt, config, twtsWriter));
     }
 
-    public boolean checkTransformer(ThreeWindingsTransformer twt, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(twt);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter twtsWriter = ValidationUtils.createValidationWriter(twt.getId(), config, writer, ValidationType.TWTS3W)) {
-            return checkTransformer(twt, config, twtsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public static boolean checkTransformer(ThreeWindingsTransformer twt, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(twt, ThreeWindingsTransformer::getId, config, writer, ValidationType.TWTS3W, Transformers3WValidation::checkTransformer);
     }
 
-    public boolean checkTransformer(ThreeWindingsTransformer twt, ValidationConfig config, ValidationWriter twtsWriter) {
+    public static boolean checkTransformer(ThreeWindingsTransformer twt, ValidationConfig config, ValidationWriter twtsWriter) {
         Objects.requireNonNull(twt);
         Objects.requireNonNull(config);
         Objects.requireNonNull(twtsWriter);
@@ -81,18 +75,14 @@ public final class Transformers3WValidation extends AbstractTransformersValidati
         validated &= checkLeg(twtData, ThreeSides.TWO, config);
         validated &= checkLeg(twtData, ThreeSides.THREE, config);
 
-        try {
-            twtsWriter.write(twt.getId(), twtData, validated);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ValidationUtils.write(twtsWriter::writeT3wt, new ValidationResult<>(twtData, validated));
 
         return validated;
     }
 
     private static boolean checkLeg(TwtData twtData, ThreeSides side, ValidationConfig config) {
         boolean validated = true;
-        if (twtData.isConnected(side) && twtData.isMainComponent(side)) {
+        if (ValidationUtils.isConnectedAndMainComponent(twtData.isConnected(side), twtData.isMainComponent(side), config)) {
             if (ValidationUtils.areNaN(config, twtData.getP(side), twtData.getComputedP(side)) || Math.abs(twtData.getP(side) - twtData.getComputedP(side)) > config.getThreshold()) {
                 LOGGER.warn("{} {}: {} side {}, P {} {}", ValidationType.TWTS3W, ValidationUtils.VALIDATION_ERROR, twtData.getId(), side, twtData.getP(side), twtData.getComputedP(side));
                 validated = false;

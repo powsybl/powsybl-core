@@ -431,20 +431,22 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "maxQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
-                           String.join(";", otherGeneratorId,
+                                       String.join(";", otherGeneratorId,
                                        "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
                                        String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
                                        String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
                                        String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP), Boolean.toString(connected), generatorRegulationMode, Boolean.toString(generatorRegulating),
+                                       String.format(Locale.getDefault(), "%g", expectedP), Boolean.toString(connected),
+                                       generatorRegulationMode, Boolean.toString(generatorRegulating),
                                        String.format(Locale.getDefault(), "%g", minP), String.format(Locale.getDefault(), "%g", maxP),
                                        String.format(Locale.getDefault(), "%g", minQ), String.format(Locale.getDefault(), "%g", maxQ),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS),
-                           String.join(";", generatorId,
+                                       String.join(";", generatorId,
                                        String.format(Locale.getDefault(), "%g", -p), String.format(Locale.getDefault(), "%g", -q),
                                        String.format(Locale.getDefault(), "%g", v), String.format(Locale.getDefault(), "%g", targetP),
                                        String.format(Locale.getDefault(), "%g", targetQ), String.format(Locale.getDefault(), "%g", targetV),
-                                       String.format(Locale.getDefault(), "%g", expectedP), Boolean.toString(connected), generatorRegulationMode, Boolean.toString(generatorRegulating),
+                                       String.format(Locale.getDefault(), "%g", expectedP), Boolean.toString(connected),
+                                       generatorRegulationMode, Boolean.toString(generatorRegulating),
                                        String.format(Locale.getDefault(), "%g", minP), String.format(Locale.getDefault(), "%g", maxP),
                                        String.format(Locale.getDefault(), "%g", minQ), String.format(Locale.getDefault(), "%g", maxQ),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
@@ -470,13 +472,14 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
     protected String getBusesVerboseContent() {
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.BUSES + " check",
-                           String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ", "genP", "genQ", "shuntP", "shuntQ", "svcP", "svcQ",
+                           String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ", "genP", "genQ", "batP", "batQ", "shuntP", "shuntQ", "svcP", "svcQ",
                                        "vscCSP", "vscCSQ", "lineP", "lineQ", "boundaryLineP", "boundaryLineQ", "twtP", "twtQ", "tltP", "tltQ",
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT, AbstractValidationFormatterWriter.VALIDATION),
                            String.join(";", busId,
                                        String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
                                        String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
                                        String.format(Locale.getDefault(), "%g", genP), String.format(Locale.getDefault(), "%g", genQ),
+                                       String.format(Locale.getDefault(), "%g", batP), String.format(Locale.getDefault(), "%g", batQ),
                                        String.format(Locale.getDefault(), "%g", shuntP), String.format(Locale.getDefault(), "%g", shuntQ),
                                        String.format(Locale.getDefault(), "%g", svcP), String.format(Locale.getDefault(), "%g", svcQ),
                                        String.format(Locale.getDefault(), "%g", vscCSP), String.format(Locale.getDefault(), "%g", vscCSQ),
@@ -526,12 +529,13 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
     protected String getBusesCompareVerboseContent() {
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.BUSES + " check",
-                           String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ", "genP", "genQ", "shuntP", "shuntQ", "svcP", "svcQ",
+                           String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ", "genP", "genQ", "batP", "batQ", "shuntP", "shuntQ", "svcP", "svcQ",
                                        "vscCSP", "vscCSQ", "lineP", "lineQ", "boundaryLineP", "boundaryLineQ", "twtP", "twtQ", "tltP", "tltQ",
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT, AbstractValidationFormatterWriter.VALIDATION,
                                        "incomingP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "incomingQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "loadP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "loadQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "genP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "genQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
+                                       "batP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "batQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "shuntP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "shuntQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "svcP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "svcQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "vscCSP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "vscCSQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
@@ -545,6 +549,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
                                        String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
                                        String.format(Locale.getDefault(), "%g", genP), String.format(Locale.getDefault(), "%g", genQ),
+                                       String.format(Locale.getDefault(), "%g", batP), String.format(Locale.getDefault(), "%g", batQ),
                                        String.format(Locale.getDefault(), "%g", shuntP), String.format(Locale.getDefault(), "%g", shuntQ),
                                        String.format(Locale.getDefault(), "%g", svcP), String.format(Locale.getDefault(), "%g", svcQ),
                                        String.format(Locale.getDefault(), "%g", vscCSP), String.format(Locale.getDefault(), "%g", vscCSQ),
@@ -556,6 +561,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
                                        String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
                                        String.format(Locale.getDefault(), "%g", genP), String.format(Locale.getDefault(), "%g", genQ),
+                                       String.format(Locale.getDefault(), "%g", batP), String.format(Locale.getDefault(), "%g", batQ),
                                        String.format(Locale.getDefault(), "%g", shuntP), String.format(Locale.getDefault(), "%g", shuntQ),
                                        String.format(Locale.getDefault(), "%g", svcP), String.format(Locale.getDefault(), "%g", svcQ),
                                        String.format(Locale.getDefault(), "%g", vscCSP), String.format(Locale.getDefault(), "%g", vscCSQ),
@@ -570,12 +576,13 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
     protected String getBusesCompareDifferentIdsVerboseContent() {
         return String.join(System.lineSeparator(),
                            "test " + ValidationType.BUSES + " check",
-                           String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ", "genP", "genQ", "shuntP", "shuntQ", "svcP", "svcQ",
+                           String.join(";", "id", "incomingP", "incomingQ", "loadP", "loadQ", "genP", "genQ", "batP", "batQ", "shuntP", "shuntQ", "svcP", "svcQ",
                                        "vscCSP", "vscCSQ", "lineP", "lineQ", "boundaryLineP", "boundaryLineQ", "twtP", "twtQ", "tltP", "tltQ",
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT, AbstractValidationFormatterWriter.VALIDATION,
                                        "incomingP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "incomingQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "loadP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "loadQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "genP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "genQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
+                                       "batP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "batQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "shuntP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "shuntQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "svcP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "svcQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "vscCSP" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX, "vscCSQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
@@ -586,10 +593,11 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
                            String.join(";", otherBusId,
-                                       "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
+                                       "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
                                        String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
                                        String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
                                        String.format(Locale.getDefault(), "%g", genP), String.format(Locale.getDefault(), "%g", genQ),
+                                       String.format(Locale.getDefault(), "%g", batP), String.format(Locale.getDefault(), "%g", batQ),
                                        String.format(Locale.getDefault(), "%g", shuntP), String.format(Locale.getDefault(), "%g", shuntQ),
                                        String.format(Locale.getDefault(), "%g", svcP), String.format(Locale.getDefault(), "%g", svcQ),
                                        String.format(Locale.getDefault(), "%g", vscCSP), String.format(Locale.getDefault(), "%g", vscCSQ),
@@ -602,6 +610,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        String.format(Locale.getDefault(), "%g", incomingP), String.format(Locale.getDefault(), "%g", incomingQ),
                                        String.format(Locale.getDefault(), "%g", loadP), String.format(Locale.getDefault(), "%g", loadQ),
                                        String.format(Locale.getDefault(), "%g", genP), String.format(Locale.getDefault(), "%g", genQ),
+                                       String.format(Locale.getDefault(), "%g", batP), String.format(Locale.getDefault(), "%g", batQ),
                                        String.format(Locale.getDefault(), "%g", shuntP), String.format(Locale.getDefault(), "%g", shuntQ),
                                        String.format(Locale.getDefault(), "%g", svcP), String.format(Locale.getDefault(), "%g", svcQ),
                                        String.format(Locale.getDefault(), "%g", vscCSP), String.format(Locale.getDefault(), "%g", vscCSQ),
@@ -610,7 +619,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        String.format(Locale.getDefault(), "%g", twtP), String.format(Locale.getDefault(), "%g", twtQ),
                                        String.format(Locale.getDefault(), "%g", tltP), String.format(Locale.getDefault(), "%g", tltQ),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
-                                       "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""));
+                                       "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""));
     }
 
     @Override
@@ -796,7 +805,7 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                            "test " + ValidationType.SHUNTS + " check",
                            String.join(";", "id", "q", "expectedQ"),
                            String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", q), String.format(Locale.getDefault(), "%g", expectedQ)));
+                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ)));
     }
 
     @Override
@@ -807,10 +816,10 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        AbstractValidationFormatterWriter.CONNECTED, "qMax", AbstractValidationFormatterWriter.NOMINAL_V,
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT, AbstractValidationFormatterWriter.VALIDATION),
                            String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", q), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", p), Integer.toString(currentSectionCount),
+                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
+                                       String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
                                        Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", v), Boolean.toString(connected),
+                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connected),
                                        String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
     }
@@ -823,8 +832,8 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "q" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "expectedQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
                            String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", q), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", q), String.format(Locale.getDefault(), "%g", expectedQ)));
+                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
+                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ)));
     }
 
     @Override
@@ -835,9 +844,9 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        "q" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        "expectedQ" + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
                            String.join(";", otherShuntId,
-                                       "", "", String.format(Locale.getDefault(), "%g", q), String.format(Locale.getDefault(), "%g", expectedQ)),
+                                       "", "", String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ)),
                            String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", q), String.format(Locale.getDefault(), "%g", expectedQ), "", ""));
+                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ), "", ""));
     }
 
     @Override
@@ -860,16 +869,16 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        AbstractValidationFormatterWriter.MAIN_COMPONENT + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX,
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
                            String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", q), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", p), Integer.toString(currentSectionCount),
+                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
+                                       String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
                                        Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", v), Boolean.toString(connected),
+                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connected),
                                        String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
-                                       String.format(Locale.getDefault(), "%g", q), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", p), Integer.toString(currentSectionCount),
+                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
+                                       String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
                                        Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", v), Boolean.toString(connected),
+                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connected),
                                        String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS));
     }
@@ -895,17 +904,17 @@ class ValidationFormatterCsvWriterTest extends AbstractValidationFormatterWriter
                                        AbstractValidationFormatterWriter.VALIDATION + AbstractValidationFormatterWriter.POST_COMPUTATION_SUFFIX),
                            String.join(";", otherShuntId,
                                        "", "", "", "", "", "", "", "", "", "", "", "",
-                                       String.format(Locale.getDefault(), "%g", q), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", p), Integer.toString(currentSectionCount),
+                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
+                                       String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
                                        Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", v), Boolean.toString(connected),
+                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connected),
                                        String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS),
                            String.join(";", shuntId,
-                                       String.format(Locale.getDefault(), "%g", q), String.format(Locale.getDefault(), "%g", expectedQ),
-                                       String.format(Locale.getDefault(), "%g", p), Integer.toString(currentSectionCount),
+                                       String.format(Locale.getDefault(), "%g", qShunt), String.format(Locale.getDefault(), "%g", expectedQ),
+                                       String.format(Locale.getDefault(), "%g", pShunt), Integer.toString(currentSectionCount),
                                        Integer.toString(maximumSectionCount), String.format(Locale.getDefault(), "%g", bPerSection),
-                                       String.format(Locale.getDefault(), "%g", v), Boolean.toString(connected),
+                                       String.format(Locale.getDefault(), "%g", vShunt), Boolean.toString(connected),
                                        String.format(Locale.getDefault(), "%g", qMax), String.format(Locale.getDefault(), "%g", nominalV),
                                        Boolean.toString(mainComponent), AbstractValidationFormatterWriter.SUCCESS,
                                        "", "", "", "", "", "", "", "", "", "", "", ""));

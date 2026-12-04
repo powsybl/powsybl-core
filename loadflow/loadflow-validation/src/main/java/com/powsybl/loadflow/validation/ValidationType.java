@@ -19,68 +19,34 @@ import java.util.Objects;
  * @author Massimo Ferraro {@literal <massimo.ferraro@techrain.eu>}
  */
 public enum ValidationType {
-    FLOWS("branches_flows.csv"),
-    GENERATORS("generators.csv"),
-    BUSES("buses.csv"),
-    SVCS("svcs.csv"),
-    SHUNTS("shunts.csv"),
-    TWTS("twt.csv"),
-    TWTS3W("twt3w.csv");
+    FLOWS("branches_flows.csv", FlowsValidation::checkFlows),
+    GENERATORS("generators.csv", GeneratorsValidation::checkGenerators),
+    BUSES("buses.csv", BusesValidation::checkBuses),
+    SVCS("svcs.csv", StaticVarCompensatorsValidation::checkSVCs),
+    SHUNTS("shunts.csv", ShuntCompensatorsValidation::checkShunts),
+    TWTS("twt.csv", TransformersValidation::checkTransformers),
+    TWTS3W("twt3w.csv", Transformers3WValidation::checkTransformers);
 
     private final String file;
+    private final ValidationUtils.Check<Network> check;
 
-    ValidationType(String file) {
+    ValidationType(String file, ValidationUtils.Check<Network> check) {
         this.file = Objects.requireNonNull(file);
+        this.check = Objects.requireNonNull(check);
     }
-
-    private static final String UNEXPECTED_VALIDATION_TYPE_VALUE = "Unexpected ValidationType value: ";
 
     public boolean check(Network network, ValidationConfig config, Path folder) throws IOException {
         Objects.requireNonNull(network);
         Objects.requireNonNull(config);
         Objects.requireNonNull(folder);
-        switch (this) {
-            case FLOWS:
-                return FlowsValidation.INSTANCE.checkFlows(network, config, folder.resolve(file));
-            case GENERATORS:
-                return GeneratorsValidation.INSTANCE.checkGenerators(network, config, folder.resolve(file));
-            case BUSES:
-                return BusesValidation.INSTANCE.checkBuses(network, config, folder.resolve(file));
-            case SVCS:
-                return StaticVarCompensatorsValidation.INSTANCE.checkSVCs(network, config, folder.resolve(file));
-            case SHUNTS:
-                return ShuntCompensatorsValidation.INSTANCE.checkShunts(network, config, folder.resolve(file));
-            case TWTS:
-                return TransformersValidation.INSTANCE.checkTransformers(network, config, folder.resolve(file));
-            case TWTS3W:
-                return Transformers3WValidation.INSTANCE.checkTransformers(network, config, folder.resolve(file));
-            default:
-                throw new IllegalStateException(UNEXPECTED_VALIDATION_TYPE_VALUE + this);
-        }
+        return ValidationUtils.check(network, config, getOutputFile(folder), this);
     }
 
     public boolean check(Network network, ValidationConfig config, ValidationWriter validationWriter) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(config);
         Objects.requireNonNull(validationWriter);
-        switch (this) {
-            case FLOWS:
-                return FlowsValidation.INSTANCE.checkFlows(network, config, validationWriter);
-            case GENERATORS:
-                return GeneratorsValidation.INSTANCE.checkGenerators(network, config, validationWriter);
-            case BUSES:
-                return BusesValidation.INSTANCE.checkBuses(network, config, validationWriter);
-            case SVCS:
-                return StaticVarCompensatorsValidation.INSTANCE.checkSVCs(network, config, validationWriter);
-            case SHUNTS:
-                return ShuntCompensatorsValidation.INSTANCE.checkShunts(network, config, validationWriter);
-            case TWTS:
-                return TransformersValidation.INSTANCE.checkTransformers(network, config, validationWriter);
-            case TWTS3W:
-                return Transformers3WValidation.INSTANCE.checkTransformers(network, config, validationWriter);
-            default:
-                throw new IllegalStateException(UNEXPECTED_VALIDATION_TYPE_VALUE + this);
-        }
+        return check.check(network, config, validationWriter);
     }
 
     public Path getOutputFile(Path folder) {
