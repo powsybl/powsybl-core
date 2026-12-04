@@ -7,6 +7,7 @@
  */
 package com.powsybl.security.results;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.google.common.collect.ImmutableMap;
 
 import java.util.*;
@@ -28,6 +29,8 @@ public class NetworkResult {
 
     private final Map<String, ThreeWindingsTransformerResult> threeWindingsTransformerResults;
 
+    private final Map<String, HvdcResult> hvdcResults;
+
     private static final NetworkResult EMPTY = new NetworkResult(Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
 
     public static NetworkResult empty() {
@@ -36,6 +39,15 @@ public class NetworkResult {
 
     public NetworkResult(Collection<BranchResult> branchResults, Collection<BusResult> busResults,
                          Collection<ThreeWindingsTransformerResult> threeWindingsTransformerResults) {
+        this(branchResults, busResults, threeWindingsTransformerResults, Collections.emptyList());
+    }
+
+    public NetworkResult(Collection<BranchResult> branchResults, Collection<BusResult> busResults,
+                         Collection<ThreeWindingsTransformerResult> threeWindingsTransformerResults,
+                         Collection<HvdcResult> hvdcResults) {
+        this.hvdcResults = Objects.requireNonNull(hvdcResults)
+                        .stream()
+                        .collect(ImmutableMap.toImmutableMap(HvdcResult::getHvdcLineId, Function.identity()));
         this.branchResults = Objects.requireNonNull(branchResults)
                         .stream()
                         .collect(ImmutableMap.toImmutableMap(BranchResult::getBranchId, Function.identity()));
@@ -66,6 +78,19 @@ public class NetworkResult {
 
     public List<ThreeWindingsTransformerResult> getThreeWindingsTransformerResults() {
         return List.copyOf(threeWindingsTransformerResults.values());
+    }
+
+    /**
+     * Results of the monitored HVDC lines. They are not serialized yet.
+     */
+    @JsonIgnore
+    public List<HvdcResult> getHvdcResults() {
+        return List.copyOf(hvdcResults.values());
+    }
+
+    @JsonIgnore
+    public HvdcResult getHvdcResult(String hvdcLineId) {
+        return hvdcResults.get(hvdcLineId);
     }
 
     public ThreeWindingsTransformerResult getThreeWindingsTransformerResult(String threeWindingsTransformerId) {

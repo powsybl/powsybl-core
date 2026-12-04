@@ -7,6 +7,8 @@
  */
 package com.powsybl.security.monitor;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.powsybl.commons.json.JsonUtil;
@@ -58,6 +60,16 @@ public class StateMonitor {
      */
     private final Set<String> threeWindingsTransformerIds = new LinkedHashSet<>();
 
+    /**
+     * HVDC lines ids on which information will be collected
+     */
+    private final Set<String> hvdcLineIds = new LinkedHashSet<>();
+
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public Set<String> getHvdcLineIds() {
+        return hvdcLineIds;
+    }
+
     public ContingencyContext getContingencyContext() {
         return contingencyContext;
     }
@@ -74,19 +86,30 @@ public class StateMonitor {
         return threeWindingsTransformerIds;
     }
 
+    public StateMonitor(ContingencyContext contingencyContext, Set<String> branchIds, Set<String> voltageLevelIds,
+                        Set<String> threeWindingsTransformerIds) {
+        this(contingencyContext, branchIds, voltageLevelIds, threeWindingsTransformerIds, Set.of());
+    }
+
+    @JsonCreator
     public StateMonitor(@JsonProperty("contingencyContext") ContingencyContext contingencyContext,
                         @JsonProperty("branchIds") Set<String> branchIds, @JsonProperty("voltageLevelIds") Set<String> voltageLevelIds,
-                        @JsonProperty("threeWindingsTransformerIds") Set<String> threeWindingsTransformerIds) {
+                        @JsonProperty("threeWindingsTransformerIds") Set<String> threeWindingsTransformerIds,
+                        @JsonProperty("hvdcLineIds") Set<String> hvdcLineIds) {
         this.contingencyContext = Objects.requireNonNull(contingencyContext);
         this.branchIds.addAll(Objects.requireNonNull(branchIds));
         this.voltageLevelIds.addAll(Objects.requireNonNull(voltageLevelIds));
         this.threeWindingsTransformerIds.addAll(Objects.requireNonNull(threeWindingsTransformerIds));
+        if (hvdcLineIds != null) { // absent from the files written before HVDC lines could be monitored
+            this.hvdcLineIds.addAll(hvdcLineIds);
+        }
     }
 
     public StateMonitor merge(StateMonitor monitorTobeMerged) {
         this.branchIds.addAll(monitorTobeMerged.getBranchIds());
         this.voltageLevelIds.addAll(monitorTobeMerged.getVoltageLevelIds());
         this.threeWindingsTransformerIds.addAll(monitorTobeMerged.getThreeWindingsTransformerIds());
+        this.hvdcLineIds.addAll(monitorTobeMerged.getHvdcLineIds());
         return this;
     }
 
@@ -102,12 +125,13 @@ public class StateMonitor {
         return Objects.equals(contingencyContext, that.contingencyContext) &&
             Objects.equals(branchIds, that.branchIds) &&
             Objects.equals(voltageLevelIds, that.voltageLevelIds) &&
-            Objects.equals(threeWindingsTransformerIds, that.threeWindingsTransformerIds);
+            Objects.equals(threeWindingsTransformerIds, that.threeWindingsTransformerIds) &&
+            Objects.equals(hvdcLineIds, that.hvdcLineIds);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(contingencyContext, branchIds, voltageLevelIds, threeWindingsTransformerIds);
+        return Objects.hash(contingencyContext, branchIds, voltageLevelIds, threeWindingsTransformerIds, hvdcLineIds);
     }
 
     @Override
@@ -117,6 +141,7 @@ public class StateMonitor {
             ", branchIds=" + branchIds +
             ", voltageLevelIds=" + voltageLevelIds +
             ", threeWindingsTransformerIds=" + threeWindingsTransformerIds +
+            ", hvdcLineIds=" + hvdcLineIds +
             '}';
     }
 
