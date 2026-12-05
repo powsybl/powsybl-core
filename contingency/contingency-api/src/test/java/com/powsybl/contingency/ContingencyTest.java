@@ -259,4 +259,34 @@ class ContingencyTest {
         // change elements voltage id
         assertNotEquals(co1, new Contingency("co", "coName", new BusbarSectionContingency("bbs"), new LineContingency("l", "vl2")));
     }
+
+    @Test
+    void testIsValidChecksAllElements() {
+        Network network = EurostagTutorialExample1Factory.create();
+        // a missing element must make the contingency invalid, wherever it is in the list
+        Contingency missingFirst = Contingency.builder("missingFirst")
+                .addGenerator("UNKNOWN")
+                .addLine("NHV1_NHV2_1")
+                .addLoad("LOAD")
+                .build();
+        assertFalse(missingFirst.isValid(network));
+        Contingency missingInMiddle = Contingency.builder("missingInMiddle")
+                .addGenerator("GEN")
+                .addLine("UNKNOWN")
+                .addLoad("LOAD")
+                .build();
+        assertFalse(missingInMiddle.isValid(network));
+        Contingency missingLast = Contingency.builder("missingLast")
+                .addGenerator("GEN")
+                .addLine("NHV1_NHV2_1")
+                .addLoad("UNKNOWN")
+                .build();
+        assertFalse(missingLast.isValid(network));
+        Contingency allPresent = Contingency.builder("allPresent")
+                .addGenerator("GEN")
+                .addLine("NHV1_NHV2_1")
+                .addLoad("LOAD")
+                .build();
+        assertTrue(allPresent.isValid(network));
+    }
 }
