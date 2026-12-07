@@ -68,8 +68,8 @@ public final class HypotheticalTopology {
 
     /**
      * A bus of the hypothetical view. It is an IIDM bus: it can be given to any code working on the buses of a
-     * network. It is read-only: its state (voltage, angle) is the one of the bus of the working variant it corresponds
-     * to, and cannot be modified.
+     * network. Its state (voltage, angle) is the one of the bus of the working variant it corresponds to: setting it
+     * sets the state of this bus, and has no effect on a new bus. Everything else is read-only.
      */
     public final class HypotheticalBus implements Bus {
 
@@ -230,12 +230,18 @@ public final class HypotheticalTopology {
 
         @Override
         public Bus setV(double v) {
-            throw new UnsupportedOperationException("A hypothetical bus cannot be modified");
+            if (currentBus != null) {
+                currentBus.setV(v);
+            }
+            return this;
         }
 
         @Override
         public Bus setAngle(double angle) {
-            throw new UnsupportedOperationException("A hypothetical bus cannot be modified");
+            if (currentBus != null) {
+                currentBus.setAngle(angle);
+            }
+            return this;
         }
 
         @Override
@@ -578,6 +584,8 @@ public final class HypotheticalTopology {
     private int[] componentSize;
     private int[] synchronousComponentNumber;
     private int[] synchronousComponentSize;
+    // for a bus/breaker view: the bus view under the same hypothesis
+    private HypotheticalTopology busViewTopology;
 
     private HypotheticalTopology(Network network, boolean busBreakerView, Predicate<Switch> isRetained) {
         this.network = network;
@@ -672,7 +680,8 @@ public final class HypotheticalTopology {
 
         if (busBreakerView) {
             // 4-5. the components are the ones of the bus view under the same hypothesis, as in a network
-            topology.takeComponentsFrom(compute(network, hypothesis));
+            topology.busViewTopology = compute(network, hypothesis);
+            topology.takeComponentsFrom(topology.busViewTopology);
             return topology;
         }
 
@@ -919,6 +928,17 @@ public final class HypotheticalTopology {
      */
     public boolean isBusBreakerView() {
         return busBreakerView;
+    }
+
+    /**
+     * The hypothetical bus view under the same hypothesis: this topology itself if it is a bus view
+     */
+    public HypotheticalTopology getBusViewTopology() {
+        return busBreakerView ? busViewTopology : this;
+    }
+
+    public Network getNetwork() {
+        return network;
     }
 
     /**

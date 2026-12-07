@@ -237,13 +237,17 @@ class HypotheticalBusBreakerViewTest {
     }
 
     @Test
-    void testHypotheticalBusIsReadOnly() {
+    void testHypotheticalBus() {
         Network network = EurostagTutorialExample1Factory.create();
         HypotheticalTopology topology = HypotheticalTopology.computeBusBreakerView(network, TopologyHypothesis.empty(), aSwitch -> false);
         Bus bus = topology.getBus(network.getLoad("LOAD").getTerminal()).orElseThrow();
         assertEquals("NLOAD", bus.getId());
         assertEquals(network.getBusBreakerView().getBus("NLOAD").getV(), bus.getV(), 0.0);
-        assertThrows(UnsupportedOperationException.class, () -> bus.setV(1.0));
+        // the state is the one of the corresponding bus of the network
+        bus.setV(151.0);
+        assertEquals(151.0, network.getBusBreakerView().getBus("NLOAD").getV(), 0.0);
+        assertThrows(UnsupportedOperationException.class, () -> bus.setProperty("key", "value"));
+        assertFalse(topology.getBusViewTopology().isBusBreakerView());
         assertEquals(List.of(network.getLoad("LOAD")), bus.getLoadStream().toList());
         assertThrows(IllegalArgumentException.class, () -> topology.getSwitchBus1("unknown"));
     }
