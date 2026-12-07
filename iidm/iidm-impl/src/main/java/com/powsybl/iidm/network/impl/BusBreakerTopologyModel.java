@@ -406,6 +406,47 @@ class BusBreakerTopologyModel extends AbstractTopologyModel {
     }
 
     @Override
+    public VoltageLevel.HypotheticalViewData computeHypotheticalView(boolean busBreakerView, Predicate<Switch> isOpen, Predicate<Switch> isRetained,
+                                                                     Predicate<Terminal> isConnected) {
+        List<VoltageLevel.HypotheticalBusData> buses = new ArrayList<>();
+        Map<String, int[]> switchBuses = new LinkedHashMap<>();
+        if (busBreakerView) {
+            // the buses of the bus/breaker view are the configured buses, whatever the positions of the switches:
+            // only the terminals connected to them may change. All the switches are in the view.
+            Map<String, Integer> busIndexes = new HashMap<>();
+            for (ConfiguredBus bus : graph.getVerticesObj()) {
+                if (bus != null) {
+                    List<Terminal> terminals = new ArrayList<>();
+                    for (BusTerminal terminal : bus.getTerminals()) {
+                        if (isConnected.test(terminal)) {
+                            terminals.add(terminal);
+                        }
+                    }
+                    busIndexes.put(bus.getId(), buses.size());
+                    buses.add(new VoltageLevel.HypotheticalBusData(bus.getId(), bus.getOptionalName().orElse(null), terminals));
+                }
+            }
+            for (int e : graph.getEdges()) {
+                SwitchImpl sw = graph.getEdgeObject(e);
+                if (sw != null) {
+                    switchBuses.put(sw.getId(), new int[] {
+                        busIndexes.getOrDefault(graph.getVertexObject(graph.getEdgeVertex1(e)).getId(), -1),
+                        busIndexes.getOrDefault(graph.getVertexObject(graph.getEdgeVertex2(e)).getId(), -1)});
+                }
+            }
+            return new VoltageLevel.HypotheticalViewData(buses, switchBuses);
+        }
+        // bus view: same computation as CalculatedBusTopology::updateCache (see computeBusViewTopology), the merged
+        // buses being named as CalculatedBusTopology::createMergedBus does
+        int busNum = 0;
+        for (List<Terminal> terminals : computeBusViewTopology(isOpen, isConnected)) {
+            String suffix = "_" + busNum++;
+            buses.add(new VoltageLevel.HypotheticalBusData(voltageLevel.getId() + suffix, voltageLevel.getOptionalName().map(name -> name + suffix).orElse(null), terminals));
+        }
+        return new VoltageLevel.HypotheticalViewData(buses, switchBuses);
+    }
+
+    @Override
     public boolean getConnectingSwitches(Terminal terminal, Predicate<? super SwitchImpl> isSwitchOperable, Set<SwitchImpl> switchForConnection) {
         // the connection of a terminal is an attribute: no switch to operate, and it is always possible
         return true;

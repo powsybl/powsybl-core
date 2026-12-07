@@ -134,6 +134,12 @@ abstract class AbstractTopologyModel extends AbstractPropertiesHolder implements
      */
     public abstract List<List<Terminal>> computeBusViewTopology(Predicate<Switch> isOpen, Predicate<Terminal> isConnected);
 
+    /**
+     * See {@link VoltageLevel#computeHypotheticalView(boolean, Predicate, Predicate, Predicate)}
+     */
+    public abstract VoltageLevel.HypotheticalViewData computeHypotheticalView(boolean busBreakerView, Predicate<Switch> isOpen, Predicate<Switch> isRetained,
+                                                                              Predicate<Terminal> isConnected);
+
     public abstract int getSwitchCount();
 
     public abstract TopologyKind getTopologyKind();

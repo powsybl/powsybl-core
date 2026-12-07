@@ -968,6 +968,50 @@ public interface VoltageLevel extends Container<VoltageLevel> {
     }
 
     /**
+     * A bus of a hypothetical view of this voltage level.
+     *
+     * @param id        the id the bus would have if the hypothesis were applied on the network
+     * @param name      the name it would have (may be null)
+     * @param terminals the terminals connected to it
+     */
+    record HypotheticalBusData(String id, String name, List<Terminal> terminals) {
+    }
+
+    /**
+     * A hypothetical view of the topology of this voltage level.
+     *
+     * @param buses       the buses of the view
+     * @param switchBuses for each switch of the view (i.e. the switches which are not merged into the buses: none in
+     *                    a bus view, the retained ones in a bus/breaker view), the indexes in {@code buses} of the
+     *                    buses at its two ends (-1 where there is no bus)
+     */
+    record HypotheticalViewData(List<HypotheticalBusData> buses, Map<String, int[]> switchBuses) {
+    }
+
+    /**
+     * Computes the bus view or the bus/breaker view this voltage level would have with other positions of its
+     * switches, other retained switches and another connection status of its terminals, <b>without modifying the
+     * network</b>. Unlike {@link #computeBusViewTopology(Predicate, Predicate)}, the ids of the buses are given, and
+     * the bus/breaker view can be computed.
+     * <p>
+     * This is the low level computation used by {@link com.powsybl.iidm.network.util.HypotheticalTopology}.
+     * <p>
+     * Depends on the working variant.
+     *
+     * @param busBreakerView true for the bus/breaker view, false for the bus view
+     * @param isOpen         tells whether a switch of this voltage level is considered as open
+     * @param isRetained     tells whether a switch of this voltage level is considered as retained. It is only used
+     *                       for the bus/breaker view of a node/breaker topology: in a bus/breaker topology, all the
+     *                       switches are in the bus/breaker view.
+     * @param isConnected    tells whether a terminal of this voltage level is considered as connected, where the
+     *                       connection of a terminal is an attribute of its own (bus/breaker topology)
+     */
+    default HypotheticalViewData computeHypotheticalView(boolean busBreakerView, Predicate<Switch> isOpen, Predicate<Switch> isRetained,
+                                                         Predicate<Terminal> isConnected) {
+        throw new UnsupportedOperationException("Hypothetical topology computation is not supported by this implementation");
+    }
+
+    /**
      * Get a stream on all the Areas that this voltage level belongs to.
      *
      * @return all the areas

@@ -618,6 +618,46 @@ class NodeBreakerTopologyModel extends AbstractTopologyModel {
     }
 
     @Override
+    public VoltageLevel.HypotheticalViewData computeHypotheticalView(boolean busBreakerView, Predicate<Switch> isOpen, Predicate<Switch> isRetained,
+                                                                     Predicate<Terminal> isConnected) {
+        // same computation as CalculatedBusTopology::updateCache and CalculatedBusBreakerTopology::updateCache, with
+        // the given switch positions and retained switches, and without creating any bus nor touching the cache of
+        // the working variant. The connection status of the terminals is not used: in this topology it only results
+        // from the positions of the switches.
+        List<TIntArrayList> components = graph.computeTraversalPartitions((v1, e, v2) -> {
+            SwitchImpl sw = graph.getEdgeObject(e);
+            return sw != null && (isOpen.test(sw) || busBreakerView && isRetained.test(sw)) ? TraverseResult.TERMINATE_PATH : TraverseResult.CONTINUE;
+        });
+        BusChecker busChecker = busBreakerView ? CALCULATED_BUS_BREAKER_CHECKER : CALCULATED_BUS_CHECKER;
+        List<VoltageLevel.HypotheticalBusData> buses = new ArrayList<>();
+        Map<Integer, Integer> nodeToBus = new HashMap<>();
+        for (TIntArrayList nodes : components) {
+            if (busChecker.isValid(graph, nodes)) {
+                List<Terminal> terminals = new ArrayList<>();
+                for (int i = 0; i < nodes.size(); i++) {
+                    int node = nodes.getQuick(i);
+                    nodeToBus.put(node, buses.size());
+                    NodeTerminal terminal = graph.getVertexObject(node);
+                    if (terminal != null) {
+                        terminals.add(terminal);
+                    }
+                }
+                buses.add(new VoltageLevel.HypotheticalBusData(NAMING_STRATEGY.getId(voltageLevel, nodes), NAMING_STRATEGY.getName(voltageLevel, nodes), terminals));
+            }
+        }
+        Map<String, int[]> switchBuses = new LinkedHashMap<>();
+        if (busBreakerView) {
+            for (int e : graph.getEdges()) {
+                SwitchImpl sw = graph.getEdgeObject(e);
+                if (sw != null && isRetained.test(sw)) {
+                    switchBuses.put(sw.getId(), new int[] {nodeToBus.getOrDefault(graph.getEdgeVertex1(e), -1), nodeToBus.getOrDefault(graph.getEdgeVertex2(e), -1)});
+                }
+            }
+        }
+        return new VoltageLevel.HypotheticalViewData(buses, switchBuses);
+    }
+
+    @Override
     public Iterable<Terminal> getTerminals() {
         return FluentIterable.from(graph.getVerticesObj())
                 .filter(Predicates.notNull())

@@ -185,6 +185,15 @@ class VoltageLevelImpl extends AbstractIdentifiable<VoltageLevel> implements Vol
     }
 
     @Override
+    public HypotheticalViewData computeHypotheticalView(boolean busBreakerView, Predicate<Switch> isOpen, Predicate<Switch> isRetained,
+                                                        Predicate<Terminal> isConnected) {
+        Objects.requireNonNull(isOpen);
+        Objects.requireNonNull(isRetained);
+        Objects.requireNonNull(isConnected);
+        return topologyModel.computeHypotheticalView(busBreakerView, isOpen, isRetained, isConnected);
+    }
+
+    @Override
     public NetworkImpl getNetwork() {
         if (removed) {
             throw new PowsyblException("Cannot access network of removed voltage level " + id);
