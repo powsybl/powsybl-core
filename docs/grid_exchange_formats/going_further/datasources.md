@@ -94,9 +94,9 @@ Even if `DirectoryDataSource` integrates the notions of base name and data exten
 base name and data extension by using the methods with `(String filename)` as parameter, excluding the compression
 extension if there is one.
 
-Note that in directory datasources, there are two behaviours for the method `listNames(String regex)`, which is used
+Note that in directory datasources, there are two behaviors for the method `listNames(String regex)`, which is used
 to filter the files within the datasource. In addition to the filtering using the regex parameter, it can also
-filter filenames to only keep those starting with the base name. This behaviour basename-filtering only occurs if
+filter filenames to only keep those starting with the base name. This behavior basename-filtering only occurs if
 `allFiles` is set to `false` in the datasource. The compression extension, if there is one, is removed from the listed
 names only when it ends the file name.
 Setting `allFiles` to `true` is  for example very useful for the CGMES use case, in which a network is defined by
