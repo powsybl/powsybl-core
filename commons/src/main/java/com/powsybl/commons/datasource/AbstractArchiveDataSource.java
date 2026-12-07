@@ -71,14 +71,6 @@ public abstract class AbstractArchiveDataSource extends AbstractFileSystemDataSo
     }
 
     /**
-     * Any extension is accepted: the data extension parsed from the name of an archive is not a filter on its content.
-     */
-    @Override
-    public boolean isDataExtension(String ext) {
-        return true;
-    }
-
-    /**
      * Resolves the name of the entry designated by {@code <baseName><suffix>.<ext>}:
      * <ol>
      *     <li>the entry {@code <baseName><suffix>.<ext>}, if it exists;</li>
