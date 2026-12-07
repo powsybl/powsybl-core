@@ -149,6 +149,25 @@ class NetworkExportImportRoundTripTest extends AbstractIidmSerDeTest {
     }
 
     @Test
+    void testArchiveWithSeveralEntriesIsReadWithTheExtensionOfItsName() throws IOException {
+        Network network = export("out.zip");
+        byte[] xiidm;
+        try (var is = DataSource.fromPath(tmpDir.resolve("out.zip")).newInputStream("out.xiidm")) {
+            xiidm = is.readAllBytes();
+        }
+        try (var zos = new java.util.zip.ZipOutputStream(Files.newOutputStream(tmpDir.resolve("out.xiidm.zip")))) {
+            zos.putNextEntry(new java.util.zip.ZipEntry("out.jiidm"));
+            zos.write("{}".getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+            zos.putNextEntry(new java.util.zip.ZipEntry("out.xiidm"));
+            zos.write(xiidm);
+            zos.closeEntry();
+        }
+
+        assertSameNetwork(network, Network.read(tmpDir.resolve("out.xiidm.zip")));
+    }
+
+    @Test
     void testWriterRoundTrip() throws IOException {
         Network network = EurostagTutorialExample1Factory.create();
 

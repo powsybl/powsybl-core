@@ -122,11 +122,6 @@ abstract class AbstractArchiveDataSourceTest extends AbstractFileSystemDataSourc
         assertEquals(appendException, exception.getMessage());
     }
 
-    @Override
-    protected boolean dataExtensionIsFilter() {
-        return false;
-    }
-
     protected abstract AbstractArchiveDataSource createArchiveDataSource();
 
     protected abstract AbstractArchiveDataSource createArchiveDataSource(String archiveFileName, String baseName, String dataExtension);
@@ -285,12 +280,30 @@ abstract class AbstractArchiveDataSourceTest extends AbstractFileSystemDataSourc
     }
 
     @Test
-    void testDataExtensionOfTheArchiveNameIsNotAFilter() {
+    void testDataExtensionOfTheArchiveNameIsNotAFilter() throws IOException {
+        writeEntries("archive.bin", "archive.xiidm");
         AbstractArchiveDataSource dataSource = createArchiveDataSource("archive.bin", "archive", "v2");
 
         assertEquals("v2", dataSource.getDataExtension());
         assertTrue(dataSource.isDataExtension("v2"));
         assertTrue(dataSource.isDataExtension("xiidm"));
+    }
+
+    @Test
+    void testDataExtensionCarriedByAnEntryIsAFilter() throws IOException {
+        writeEntries("archive.bin", "archive.jiidm", "archive.xiidm");
+        AbstractArchiveDataSource dataSource = createArchiveDataSource("archive.bin", "archive", "xiidm");
+
+        assertTrue(dataSource.isDataExtension("xiidm"));
+        assertFalse(dataSource.isDataExtension("jiidm"));
+    }
+
+    @Test
+    void testDataExtensionWithMissingArchiveIsAFilter() {
+        AbstractArchiveDataSource dataSource = createArchiveDataSource("missing.bin", "archive", "v2");
+
+        assertTrue(dataSource.isDataExtension("v2"));
+        assertFalse(dataSource.isDataExtension("xiidm"));
     }
 
     @Test

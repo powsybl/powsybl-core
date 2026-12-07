@@ -10,6 +10,7 @@ package com.powsybl.commons.datasource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -23,7 +24,8 @@ import java.util.Set;
  * <p>An archive owns all its entries, so the name of the archive is only a hint to find the main file. The entry
  * designated by {@code (suffix, ext)} is resolved by {@link #resolveEntryName(String, String)}: the entry
  * {@code <baseName><suffix>.<ext>} if it exists, else the only entry whose name ends with {@code <suffix>.<ext>}.
- * For the same reason, any extension is accepted by {@link #isDataExtension(String)}.</p>
+ * For the same reason, the data extension parsed from the archive name is a filter (see
+ * {@link #isDataExtension(String)}) only when an entry of the archive carries it.</p>
  *
  * @author Nicolas Rol {@literal <nicolas.rol at rte-france.com>}
  */
@@ -91,6 +93,26 @@ public abstract class AbstractArchiveDataSource extends AbstractFileSystemDataSo
         String entryNameEnd = DataSourceUtil.getFileName("", suffix, ext);
         List<String> candidates = names.stream().filter(name -> name.endsWith(entryNameEnd)).toList();
         return candidates.size() == 1 ? candidates.get(0) : entryName;
+    }
+
+    /**
+     * Same rule as for other data sources, except that a data extension carried by no entry of the archive
+     * (e.g. {@code v2} in {@code out.v2.zip}) is part of the archive name and not a filter on its content.
+     */
+    @Override
+    public boolean isDataExtension(String ext) {
+        if (super.isDataExtension(ext)) {
+            return true;
+        }
+        try {
+            if (!Files.exists(getArchiveFilePath())) {
+                return false;
+            }
+            String entryNameEnd = "." + dataExtension;
+            return listNames(".*").stream().noneMatch(name -> name.endsWith(entryNameEnd));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override

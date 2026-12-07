@@ -125,8 +125,10 @@ compression extension being optional depending on the archive format. For exampl
 Unlike in directory datasources, in archive datasources the method `listNames(String regex)` filters
 filenames only by the regex and not by the base name.
 
-The data extension parsed from the name of an archive is only a naming hint, not a filter on its content:
-`isDataExtension(String ext)` accepts any extension.
+The data extension parsed from the name of an archive is a filter on its content only when an entry of the archive
+ends with `.<dataExtension>`: `isDataExtension(String ext)` then only accepts that extension (for example `out.xiidm.zip`
+containing `out.jiidm` and `out.xiidm` is read as XIIDM). Otherwise, the data extension is part of the archive name
+(for example `v2` in `out.v2.zip`) and any extension is accepted.
 
 The methods with `String suffix, String ext` as parameters (`exists`, `newInputStream` and `newOutputStream`)
 designate an entry of the archive as follows:
