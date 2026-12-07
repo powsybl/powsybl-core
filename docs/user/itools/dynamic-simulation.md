@@ -4,7 +4,8 @@ The `dynamic-simulation` command loads a grid file and run a [time domain](../..
 In the end, the results and the modified network can be exported to files.
 
 ## Usage
-```
+```console
+$> itools dynamic-simulation --help
 usage: itools [OPTIONS] dynamic-simulation --case-file <FILE> [--output-variables-file
        <FILE>] --dynamic-models-file <FILE> [--event-models-file <FILE>]
        [--help] [-I <property=value>] [--import-parameters <IMPORT_PARAMETERS>]
@@ -23,6 +24,9 @@ Available arguments are:
                                               Groovy file: defines the dynamic
                                               models to be associated to chosen
                                               equipments of the network
+-E <property=value>                           use value for given exporter
+                                              parameter
+    --export-parameters <EXPORT_PARAMETERS>   the exporter configuration file    
     --event-models-file <FILE>                dynamic event models description
                                               as a Groovy file: defines the
                                               dynamic event models to be
@@ -32,6 +36,9 @@ Available arguments are:
  -I <property=value>                          use value for given importer
                                               parameter
     --import-parameters <IMPORT_PARAMETERS>   the importer configuation file
+    --output-case-file <FILE>                 modified network path
+    --output-case-format <CASE_FORMAT>        modified network output format
+                                              [CGMES, AMPL, JIIDM, XIIDM, BIIDM]
     --output-file <FILE>                      dynamic simulation results output
                                               path
     --parameters-file <FILE>                  dynamic simulation parameters as
@@ -74,7 +81,7 @@ The expected results are described in the [time domain documentation](../../simu
 
 ## Examples
 The following example shows how to run a power flow simulation, using the default configuration:
-```
+```console
 $> itools dynamic-simulation --case-file IEEE14.iidm --dynamic-models-file dynamicModels.groovy --output-variables-file outputVariables.groovy
 Loading network '/tmp/mathbagu/IEEE14.iidm'
 dynamic simulation results:
@@ -86,7 +93,7 @@ dynamic simulation results:
 ```
 
 The following example shows how to run a time domain simulation, using a parameter file:
-```
+```console
 $> itools dynamic-simulation --case-file IEEE14.iidm --dynamic-models-file dynamicModels.groovy --parameters-file dynawoParameters.json
 dynamic simulation results:
 +--------+

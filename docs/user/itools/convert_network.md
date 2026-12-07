@@ -6,7 +6,7 @@ detected, whereas the output format must be specified.
 `Importer` and `Exporter` are interfaces that you can implement to create your own file format. The tutorials [here](inv:powsybltutorials:*:*#iidm/index) show you how to proceed.
 
 ## Usage
-```
+```console
 $> itools convert-network --help
 usage: itools [OPTIONS] convert-network [-E <property=value>]
        [--export-parameters <EXPORT_PARAMETERS>] [--help] [-I <property=value>]
@@ -53,11 +53,11 @@ This option defines the path of the importer's configuration file. It's possible
 ## Examples
 
 This example shows how to convert a [UCTE-DEF](../../grid_exchange_formats/ucte/index.md) file to an [XIIDM](../../grid_exchange_formats/iidm/index.md) file:
-```
+```console
 $> itools convert-network --input-file case-file.uct --output-format XIIDM --output-file case-file.xiidm
 ```
 
 This example shows how to pass an exporter's configuration file, and overload one of the properties:
-```
+```console
 $> itools convert-network --input-file case-file.uct --output-format XIIDM --output-file case-file.xiidm --export-parameters xiidm.properties -E iidm.export.xml.indent=false
 ```

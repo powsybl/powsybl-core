@@ -12,6 +12,7 @@ import com.powsybl.commons.report.PowsyblCoreReportResourceBundle;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.test.PowsyblTestReportResourceBundle;
 import com.powsybl.timeseries.TimeSeries.TimeFormat;
+import de.siegmar.fastcsv.reader.CsvParseException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -484,8 +485,75 @@ class TimeSeriesTest {
             """.replaceAll("\n", System.lineSeparator());
         assertThatCode(() -> TimeSeries.parseCsv(unexpectedTokens, timeSeriesCsvConfig)).hasMessageContaining("Columns of line 1 are inconsistent with header").isInstanceOf(TimeSeriesException.class);
 
+        String strayElement = """
+            Time;ts1;ts2
+            1970-01-01T01:00:00.000+01:00;1.0;3.2
+            1970-01-01T02:00:00.000+01:00;"2.0"x;1.0
+            """.replaceAll("\n", System.lineSeparator());
+        assertThrows(CsvParseException.class, () -> TimeSeries.parseCsv(strayElement, timeSeriesCsvConfig));
+
         Path path = Path.of("wrongPath.csv");
         assertThrows(UncheckedIOException.class, () -> TimeSeries.parseCsv(path));
+    }
+
+    private static String createWideCsv(int columnCount) {
+        int timeSeriesCount = columnCount - 1;
+        StringBuilder csv = new StringBuilder("Time");
+        for (int i = 0; i < timeSeriesCount; i++) {
+            csv.append(";ts").append(i);
+        }
+        for (int time = 0; time < 2; time++) {
+            csv.append('\n').append(time);
+            csv.repeat(";1", Math.max(0, timeSeriesCount));
+        }
+        return csv.append('\n').toString();
+    }
+
+    @Test
+    void testParseCsvAboveFastCsvDefaultFieldLimit() {
+        TimeSeriesCsvConfig config = new TimeSeriesCsvConfig(';', false, TimeFormat.MILLIS);
+        Map<Integer, List<TimeSeries>> timeSeries = TimeSeries.parseCsv(createWideCsv(17001), config);
+
+        assertEquals(17000, timeSeries.get(TimeSeries.DEFAULT_VERSION_NUMBER_FOR_UNVERSIONED_TIMESERIES).size());
+    }
+
+    @Test
+    void testParseCsvHeaderExceedsMaxColumns() {
+        TimeSeriesCsvConfig config = new TimeSeriesCsvConfig(ZoneId.of("UTC"), ';', false, TimeFormat.MILLIS, 100, true);
+
+        Map<Integer, List<TimeSeries>> timeSeries = TimeSeries.parseCsv(createWideCsv(100), config);
+        assertEquals(99, timeSeries.get(TimeSeries.DEFAULT_VERSION_NUMBER_FOR_UNVERSIONED_TIMESERIES).size());
+
+        String csvWithOneExtraColumn = createWideCsv(101);
+        assertThatCode(() -> TimeSeries.parseCsv(csvWithOneExtraColumn, config))
+                .hasMessage("Number of columns in header exceeds the maximum allowed (100)")
+                .isInstanceOf(TimeSeriesException.class);
+    }
+
+    @Test
+    void testParseCsvValuesExceedMaxColumns() {
+        TimeSeriesCsvConfig config = new TimeSeriesCsvConfig(ZoneId.of("UTC"), ';', false, TimeFormat.MILLIS, 100, true);
+        String csv = createWideCsv(100).replace("\n0;", "\n0;1;");
+
+        assertThatCode(() -> TimeSeries.parseCsv(csv, config))
+                .hasMessage("Columns of line 0 are inconsistent with header")
+                .isInstanceOf(TimeSeriesException.class);
+    }
+
+    @Test
+    void testParseCsvWithoutMaxColumns() {
+        TimeSeriesCsvConfig config = new TimeSeriesCsvConfig(ZoneId.of("UTC"), ';', false, TimeFormat.MILLIS, 0, true);
+        Map<Integer, List<TimeSeries>> timeSeries = TimeSeries.parseCsv(createWideCsv(25001), config);
+
+        assertEquals(25000, timeSeries.get(TimeSeries.DEFAULT_VERSION_NUMBER_FOR_UNVERSIONED_TIMESERIES).size());
+    }
+
+    @Test
+    void testParseCsvWithMaximumMaxColumns() {
+        TimeSeriesCsvConfig config = new TimeSeriesCsvConfig(ZoneId.of("UTC"), ';', false, TimeFormat.MILLIS, Integer.MAX_VALUE, true);
+        Map<Integer, List<TimeSeries>> timeSeries = TimeSeries.parseCsv(createWideCsv(2), config);
+
+        assertEquals(1, timeSeries.get(TimeSeries.DEFAULT_VERSION_NUMBER_FOR_UNVERSIONED_TIMESERIES).size());
     }
 
     @Test
