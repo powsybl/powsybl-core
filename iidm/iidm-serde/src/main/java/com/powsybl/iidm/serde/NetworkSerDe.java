@@ -537,11 +537,14 @@ public final class NetworkSerDe {
                         .filter(a -> variantDiff(a, network, context, variantId))
                         .toList();
                 if (!changed.isEmpty()) {
+                    String workingVariant = network.getVariantManager().getWorkingVariantId();
+                    network.getVariantManager().setWorkingVariant(variantId);
                     TreeDataWriter writer = context.getWriter();
                     writer.writeStartNode(context.getNamespaceURI(), variant.getKey());
                     // FIXME - we need to add the 'id'
                     changed.forEach(change -> change.writeAttribute(writer));
                     writer.writeEndNode();
+                    network.getVariantManager().setWorkingVariant(workingVariant);
                 }
             }
         }
