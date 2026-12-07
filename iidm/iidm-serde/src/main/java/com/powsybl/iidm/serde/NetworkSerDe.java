@@ -531,17 +531,18 @@ public final class NetworkSerDe {
     }
 
     private static void writeVariantAttributes(Network network, NetworkSerializerContext context, String variantId) {
-        for (Map.Entry<String, List<Stream<TrackedAttribute<?>>>> variant : context.getExportedVariant().entrySet()) {
-            for (Stream<TrackedAttribute<?>> attributes : variant.getValue()) {
+        final String workingVariant = network.getVariantManager().getWorkingVariantId();
+        for (Map.Entry<String, List<TrackedAttribute.Group>> variant : context.getExportedVariant().entrySet()) {
+            for (TrackedAttribute.Group attributes : variant.getValue()) {
                 List<TrackedAttribute<?>> changed = attributes
+                        .trackedAttribute()
                         .filter(a -> variantDiff(a, network, context, variantId))
                         .toList();
                 if (!changed.isEmpty()) {
-                    String workingVariant = network.getVariantManager().getWorkingVariantId();
                     network.getVariantManager().setWorkingVariant(variantId);
                     TreeDataWriter writer = context.getWriter();
                     writer.writeStartNode(context.getNamespaceURI(), variant.getKey());
-                    // FIXME - we need to add the 'id'
+                    writer.writeStringAttribute("id", attributes.name());
                     changed.forEach(change -> change.writeAttribute(writer));
                     writer.writeEndNode();
                     network.getVariantManager().setWorkingVariant(workingVariant);

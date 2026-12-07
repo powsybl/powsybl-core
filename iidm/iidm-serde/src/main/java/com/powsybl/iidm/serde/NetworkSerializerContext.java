@@ -28,7 +28,7 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
     private final ExportOptions options;
     private final BusFilter filter;
     private final boolean valid;
-    private final Map<String, List<Stream<TrackedAttribute<?>>>> exportedVariants;
+    private final Map<String, List<TrackedAttribute.Group>> exportedVariants;
     private final Set<Identifiable> exportedEquipments;
     private final Map<String, TopologyLevel> voltageLevelExportTopologyLevel;
     private final Map<String, List<Extension<? extends Identifiable<?>>>> extinctExtensionsToSerializeByIdentifiable;
@@ -75,7 +75,7 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
         return exportedEquipments.contains(equipment);
     }
 
-    public Map<String, List<Stream<TrackedAttribute<?>>>> getExportedVariant() {
+    public Map<String, List<TrackedAttribute.Group>> getExportedVariant() {
         return exportedVariants;
     }
 
@@ -86,8 +86,8 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
 
     record VariantCandidate<T extends Identifiable<T>>(T identifiable) { }
 
-    <T extends Identifiable<T>> void registerVariantCandidate(String elementName, Stream<TrackedAttribute<?>> trackedAttributes) {
-        exportedVariants.computeIfAbsent(elementName, k -> new ArrayList<>()).add(trackedAttributes);
+    <T extends Identifiable<T>> void registerVariantCandidate(String elementName, String elementId, Stream<TrackedAttribute<?>> trackedAttributes) {
+        exportedVariants.computeIfAbsent(elementName, k -> new ArrayList<>()).add(new TrackedAttribute.Group(elementId, trackedAttributes));
     }
 
     public Optional<String> getExtensionVersion(String extensionName) {

@@ -3,8 +3,13 @@ package com.powsybl.iidm.serde.util;
 import com.powsybl.commons.io.TreeDataWriter;
 
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWriter<T> writer) {
+
+    public record Group(String name, Stream<TrackedAttribute<?>> trackedAttribute) {
+    }
+
     @FunctionalInterface
     public interface AttributeWriter<T> {
         void write(TreeDataWriter writer, String name, T value);
