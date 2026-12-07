@@ -39,19 +39,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TransformersValidationTest extends AbstractValidationTest {
 
-    private final double rho = 1.034;
-    private final double rhoPreviousStep = 1.043;
-    private final double rhoNextStep = 1.024;
-    private final int tapPosition = 8;
-    private final int lowTapPosition = 0;
-    private final int highTapPosition = 30;
-    private final double targetV = 92.7781;
-    private final TwoSides regulatedSide = TwoSides.ONE;
-    private final double v = 92.8007;
-    private final double lowV = 88.13;
-    private final double highV = 97.342;
-    private final boolean connected = true;
-    private final boolean mainComponent = true;
+    private static final double RHO = 1.034;
+    private static final double RHO_PREVIOUS_STEP = 1.043;
+    private static final double RHO_NEXT_STEP = 1.024;
+    private static final int TAP_POSITION = 8;
+    private static final int LOW_TAP_POSITION = 0;
+    private static final int HIGH_TAP_POSITION = 30;
+    private static final double TARGET_V = 92.7781;
+    private static final TwoSides REGULATED_SIDE = TwoSides.ONE;
+    private static final double V = 92.8007;
+    private static final double LOW_V = 88.13;
+    private static final double HIGH_V = 97.342;
+    private static final boolean CONNECTED = true;
+    private static final boolean MAIN_COMPONENT = true;
 
     private TwoWindingsTransformer transformer;
     private Bus bus;
@@ -62,8 +62,8 @@ class TransformersValidationTest extends AbstractValidationTest {
         super.setUp();
 
         bus = Mockito.mock(Bus.class);
-        Mockito.when(bus.getV()).thenReturn(v);
-        Mockito.when(bus.isInMainConnectedComponent()).thenReturn(mainComponent);
+        Mockito.when(bus.getV()).thenReturn(V);
+        Mockito.when(bus.isInMainConnectedComponent()).thenReturn(MAIN_COMPONENT);
 
         BusView busView = Mockito.mock(BusView.class);
         Mockito.when(busView.getBus()).thenReturn(bus);
@@ -73,22 +73,22 @@ class TransformersValidationTest extends AbstractValidationTest {
         Mockito.when(terminal.getBusView()).thenReturn(busView);
 
         RatioTapChangerStep currentStep = Mockito.mock(RatioTapChangerStep.class);
-        Mockito.when(currentStep.getRho()).thenReturn(rho);
+        Mockito.when(currentStep.getRho()).thenReturn(RHO);
         RatioTapChangerStep previousStep = Mockito.mock(RatioTapChangerStep.class);
-        Mockito.when(previousStep.getRho()).thenReturn(rhoPreviousStep);
+        Mockito.when(previousStep.getRho()).thenReturn(RHO_PREVIOUS_STEP);
         RatioTapChangerStep nextStep = Mockito.mock(RatioTapChangerStep.class);
-        Mockito.when(nextStep.getRho()).thenReturn(rhoNextStep);
+        Mockito.when(nextStep.getRho()).thenReturn(RHO_NEXT_STEP);
 
         RatioTapChanger ratioTapChanger = Mockito.mock(RatioTapChanger.class);
         Mockito.when(ratioTapChanger.isRegulating()).thenReturn(true);
         Mockito.when(ratioTapChanger.getRegulatingTerminal()).thenReturn(terminal);
-        Mockito.when(ratioTapChanger.getTapPosition()).thenReturn(tapPosition);
-        Mockito.when(ratioTapChanger.getLowTapPosition()).thenReturn(lowTapPosition);
-        Mockito.when(ratioTapChanger.getHighTapPosition()).thenReturn(highTapPosition);
+        Mockito.when(ratioTapChanger.getTapPosition()).thenReturn(TAP_POSITION);
+        Mockito.when(ratioTapChanger.getLowTapPosition()).thenReturn(LOW_TAP_POSITION);
+        Mockito.when(ratioTapChanger.getHighTapPosition()).thenReturn(HIGH_TAP_POSITION);
         Mockito.when(ratioTapChanger.getCurrentStep()).thenReturn(currentStep);
-        Mockito.when(ratioTapChanger.getStep(tapPosition - 1)).thenReturn(previousStep);
-        Mockito.when(ratioTapChanger.getStep(tapPosition + 1)).thenReturn(nextStep);
-        Mockito.when(ratioTapChanger.getRegulatingTargetV()).thenReturn(targetV);
+        Mockito.when(ratioTapChanger.getStep(TAP_POSITION - 1)).thenReturn(previousStep);
+        Mockito.when(ratioTapChanger.getStep(TAP_POSITION + 1)).thenReturn(nextStep);
+        Mockito.when(ratioTapChanger.getRegulatingTargetV()).thenReturn(TARGET_V);
 
         transformer = Mockito.mock(TwoWindingsTransformer.class);
         Mockito.when(transformer.getId()).thenReturn("transformer");
@@ -99,30 +99,30 @@ class TransformersValidationTest extends AbstractValidationTest {
 
     @Test
     void checkTwtsValues() {
-        assertTrue(TransformersValidation.checkTransformer(new TransformerData("test", rho, rhoPreviousStep, rhoNextStep, tapPosition, lowTapPosition, highTapPosition,
-                                                            targetV, regulatedSide, v, connected, mainComponent), strictConfig, NullWriter.INSTANCE));
+        assertTrue(TransformersValidation.checkTransformer(new TransformerData("test", RHO, RHO_PREVIOUS_STEP, RHO_NEXT_STEP, TAP_POSITION, LOW_TAP_POSITION, HIGH_TAP_POSITION,
+                                                            TARGET_V, REGULATED_SIDE, V, CONNECTED, MAIN_COMPONENT), strictConfig, NullWriter.INSTANCE));
         // Error >= -Max(UpIncrement, DownIncrement)
-        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", rho, rhoPreviousStep, rhoNextStep, tapPosition, lowTapPosition, highTapPosition,
-                                                             targetV, regulatedSide, lowV, connected, mainComponent), strictConfig, NullWriter.INSTANCE));
-        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", rho, Float.NaN, rhoNextStep, lowTapPosition, lowTapPosition, highTapPosition,
-                                                             targetV, regulatedSide, lowV, connected, mainComponent), strictConfig, NullWriter.INSTANCE));
+        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", RHO, RHO_PREVIOUS_STEP, RHO_NEXT_STEP, TAP_POSITION, LOW_TAP_POSITION, HIGH_TAP_POSITION,
+                                                             TARGET_V, REGULATED_SIDE, LOW_V, CONNECTED, MAIN_COMPONENT), strictConfig, NullWriter.INSTANCE));
+        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", RHO, Double.NaN, RHO_NEXT_STEP, LOW_TAP_POSITION, LOW_TAP_POSITION, HIGH_TAP_POSITION,
+                                                             TARGET_V, REGULATED_SIDE, LOW_V, CONNECTED, MAIN_COMPONENT), strictConfig, NullWriter.INSTANCE));
         // Error <= -Min(UpIncrement, DownIncrement)
-        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", rho, rhoPreviousStep, rhoNextStep, tapPosition, lowTapPosition, highTapPosition,
-                                                             targetV, regulatedSide, highV, connected, mainComponent), strictConfig, NullWriter.INSTANCE));
-        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", rho, rhoPreviousStep, Float.NaN, highTapPosition, lowTapPosition, highTapPosition,
-                                                             targetV, regulatedSide, highV, connected, mainComponent), strictConfig, NullWriter.INSTANCE));
+        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", RHO, RHO_PREVIOUS_STEP, RHO_NEXT_STEP, TAP_POSITION, LOW_TAP_POSITION, HIGH_TAP_POSITION,
+                                                             TARGET_V, REGULATED_SIDE, HIGH_V, CONNECTED, MAIN_COMPONENT), strictConfig, NullWriter.INSTANCE));
+        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", RHO, RHO_PREVIOUS_STEP, Double.NaN, HIGH_TAP_POSITION, LOW_TAP_POSITION, HIGH_TAP_POSITION,
+                                                             TARGET_V, REGULATED_SIDE, HIGH_V, CONNECTED, MAIN_COMPONENT), strictConfig, NullWriter.INSTANCE));
         // check NaN vales
-        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", rho, rhoPreviousStep, rhoNextStep, tapPosition, lowTapPosition, highTapPosition,
-                                                             Float.NaN, regulatedSide, v, connected, mainComponent), strictConfig, NullWriter.INSTANCE));
-        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", rho, rhoPreviousStep, rhoNextStep, tapPosition, lowTapPosition, highTapPosition,
-                                                             targetV, regulatedSide, Float.NaN, connected, mainComponent), strictConfig, NullWriter.INSTANCE));
+        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", RHO, RHO_PREVIOUS_STEP, RHO_NEXT_STEP, TAP_POSITION, LOW_TAP_POSITION, HIGH_TAP_POSITION,
+                                                             Double.NaN, REGULATED_SIDE, V, CONNECTED, MAIN_COMPONENT), strictConfig, NullWriter.INSTANCE));
+        assertFalse(TransformersValidation.checkTransformer(new TransformerData("test", RHO, RHO_PREVIOUS_STEP, RHO_NEXT_STEP, TAP_POSITION, LOW_TAP_POSITION, HIGH_TAP_POSITION,
+                                                             TARGET_V, REGULATED_SIDE, Double.NaN, CONNECTED, MAIN_COMPONENT), strictConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule 2 (voltage is higher than target): if voltageDeviation (error) > 0 -> fail when required decrease > available decrease + threshold")
     @Test
     void checkTransformerShouldSucceedWhenVoltageTooHigh() {
         assertTrue(TransformersValidation.checkTransformer(transformer, strictConfig, NullWriter.INSTANCE));
-        Mockito.when(bus.getV()).thenReturn(highV);
+        Mockito.when(bus.getV()).thenReturn(HIGH_V);
         assertFalse(TransformersValidation.checkTransformer(transformer, strictConfig, NullWriter.INSTANCE));
     }
 
@@ -162,20 +162,20 @@ class TransformersValidationTest extends AbstractValidationTest {
     @DisplayName("Rule: voltage is lower than target")
     @Test
     void checkTransformerShouldFailWhenVoltageTooLow() {
-        Mockito.when(bus.getV()).thenReturn(lowV);
+        Mockito.when(bus.getV()).thenReturn(LOW_V);
         assertFalse(TransformersValidation.checkTransformer(transformer, strictConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule: voltage is higher than target")
     @Test
     void checkTransformerShouldFailWhenVoltageTooHigh() {
-        Mockito.when(bus.getV()).thenReturn(highV);
+        Mockito.when(bus.getV()).thenReturn(HIGH_V);
         assertFalse(TransformersValidation.checkTransformer(transformer, strictConfig, NullWriter.INSTANCE));
     }
 
     @Test
     void checkTransformerShouldSucceedWhenVoltageMatchTargetV() {
-        Mockito.when(bus.getV()).thenReturn(targetV);
+        Mockito.when(bus.getV()).thenReturn(TARGET_V);
         assertTrue(TransformersValidation.checkTransformer(transformer, strictConfig, NullWriter.INSTANCE));
     }
 
@@ -188,8 +188,8 @@ class TransformersValidationTest extends AbstractValidationTest {
         RatioTapChangerStep nextStep = Mockito.mock(RatioTapChangerStep.class);
         Mockito.when(previousStep.getRho()).thenReturn(Double.NaN);
         Mockito.when(nextStep.getRho()).thenReturn(Double.NaN);
-        Mockito.when(ratioTapChanger.getStep(tapPosition - 1)).thenReturn(previousStep);
-        Mockito.when(ratioTapChanger.getStep(tapPosition + 1)).thenReturn(nextStep);
+        Mockito.when(ratioTapChanger.getStep(TAP_POSITION - 1)).thenReturn(previousStep);
+        Mockito.when(ratioTapChanger.getStep(TAP_POSITION + 1)).thenReturn(nextStep);
         Mockito.when(transformer.getRatioTapChanger()).thenReturn(ratioTapChanger);
         // When Then
         assertTrue(TransformersValidation.checkTransformer(transformer, strictConfig, NullWriter.INSTANCE));
