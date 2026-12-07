@@ -15,7 +15,7 @@
     <parent>
         <artifactId>powsybl-iidm</artifactId>
         <groupId>com.powsybl</groupId>
-        <version>7.4.4</version>
+        <version>7.4.4-whatif</version>
     </parent>
 
     <artifactId>powsybl-iidm-comparator</artifactId>

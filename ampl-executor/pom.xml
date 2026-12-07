@@ -15,7 +15,7 @@ this
     <parent>
         <groupId>com.powsybl</groupId>
         <artifactId>powsybl-core</artifactId>
-        <version>7.4.4</version>
+        <version>7.4.4-whatif</version>
     </parent>
 
     <artifactId>powsybl-ampl-executor</artifactId>
