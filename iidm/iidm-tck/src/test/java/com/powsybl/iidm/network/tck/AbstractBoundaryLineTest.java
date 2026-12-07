@@ -317,17 +317,18 @@ public abstract class AbstractBoundaryLineTest {
         bl.getTerminal().setP(441).setQ(30);
         bl.getTerminal().getBusView().getBus().setV(100);
         assertNotEquals(-bl.getTerminal().getP(), bl.getGeneration().getTargetP());
-        assertNotEquals(bl.getTerminal().getBusView().getBus().getV(), bl.getGeneration().getTargetV());
+        assertNotEquals(bl.getTerminal().getBusView().getBus().getV(), bl.getGeneration().getLocalTargetV());
 
         bl.applySolvedValues();
         assertEquals(-bl.getTerminal().getP(), bl.getGeneration().getTargetP());
-        assertEquals(bl.getTerminal().getBusView().getBus().getV(), bl.getGeneration().getTargetV());
+        assertEquals(bl.getTerminal().getBusView().getBus().getV(), bl.getGeneration().getLocalTargetV());
 
-        bl.getGeneration().setVoltageRegulationOn(false).setTargetV(Double.NaN).setTargetQ(35);
-        assertNotEquals(-bl.getTerminal().getQ(), bl.getGeneration().getTargetQ());
+        bl.getGeneration().setLocalTargetQ(35);
+        bl.getGeneration().removeVoltageRegulation();
+        assertNotEquals(-bl.getTerminal().getQ(), bl.getGeneration().getLocalTargetQ());
 
         bl.applySolvedValues();
-        assertEquals(-bl.getTerminal().getQ(), bl.getGeneration().getTargetQ());
+        assertEquals(-bl.getTerminal().getQ(), bl.getGeneration().getLocalTargetQ());
     }
 
     private void createBoundaryLine(String id, String name, double r, double x, double g, double b,
