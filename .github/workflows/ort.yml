@@ -43,14 +43,18 @@ jobs:
         run: |
           git ls-files -z \
             | grep -zv -e '/src/test/' -e '^docs/' -e '^ort/' -e '^\.github/' -e '\.md$' \
-            | xargs -0 du -k \
-            | sort -rn | head -30
-          echo "--- size per top-level module ---"
-          git ls-files -z \
-            | grep -zv -e '/src/test/' -e '^docs/' -e '^ort/' -e '^\.github/' -e '\.md$' \
-            | xargs -0 du -k \
-            | awk '{split($2,a,"/"); s[a[1]]+=$1} END {for (k in s) print s[k], k}' \
-            | sort -rn | head -15
+            | xargs -0 du -k > /tmp/scanned-files.txt
+          echo "--- 100 largest files (KB) ---"
+          sort -rn /tmp/scanned-files.txt > /tmp/scanned-sorted.txt
+          head -n 100 /tmp/scanned-sorted.txt
+          echo "--- size per top-level directory (KB) ---"
+          awk -F'\t' '{split($2, a, "/"); s[a[1]] += $1} END {for (k in s) print s[k], k}' \
+            /tmp/scanned-files.txt > /tmp/scanned-per-dir.txt
+          sort -rn /tmp/scanned-per-dir.txt | head -n 15
+          echo "--- size per second-level directory (KB) ---"
+          awk -F'\t' '{split($2, a, "/"); s[a[1] "/" a[2]] += $1} END {for (k in s) print s[k], k}' \
+            /tmp/scanned-files.txt > /tmp/scanned-per-subdir.txt
+          sort -rn /tmp/scanned-per-subdir.txt | head -n 15
 
       - name: Run ORT
         id: ort
