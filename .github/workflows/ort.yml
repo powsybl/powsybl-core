@@ -38,6 +38,20 @@ jobs:
           mkdir -p "$HOME/.ort/config"
           cp -R ort/. "$HOME/.ort/config/"
 
+      - name: Debug - largest files scanned by ScanCode
+        shell: bash
+        run: |
+          git ls-files -z \
+            | grep -zv -e '/src/test/' -e '^docs/' -e '^ort/' -e '^\.github/' -e '\.md$' \
+            | xargs -0 du -k \
+            | sort -rn | head -30
+          echo "--- size per top-level module ---"
+          git ls-files -z \
+            | grep -zv -e '/src/test/' -e '^docs/' -e '^ort/' -e '^\.github/' -e '\.md$' \
+            | xargs -0 du -k \
+            | awk '{split($2,a,"/"); s[a[1]]+=$1} END {for (k in s) print s[k], k}' \
+            | sort -rn | head -15
+
       - name: Run ORT
         id: ort
         uses: oss-review-toolkit/ort-ci-github-action@086d928d24ef1653dc0777296b312fda5faaaf52 # v1.2.0
