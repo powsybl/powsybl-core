@@ -39,7 +39,7 @@ ort:
           # Command line options that affect the ScanCode output. If changed, stored scan results that were created with
           # different options are not reused.
           commandLine: >-
-            --license,--info,--strip-root,--timeout,60,
+            --copyrigh,--license,--info,--strip-root,--timeout,60,
             --ignore,**/src/test/**,
             --ignore,**/cgmes/cgmes-conformity/src/main/resources/**,
             --ignore,**/docs/**,
