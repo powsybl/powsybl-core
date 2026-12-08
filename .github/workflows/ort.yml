@@ -58,6 +58,7 @@ jobs:
           # Scan only the PowSyBl source code with ScanCode; dependencies are checked through their
           # declared (Maven POM) licenses. Scanning every dependency jar would take hours.
           ort-cli-scan-args: '--package-types PROJECT'
+          log-level: debug
           # Name the SBOM after the release tag instead of the commit short SHA.
           sw-version: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           fail-on: violations
