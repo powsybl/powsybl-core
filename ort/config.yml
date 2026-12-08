@@ -41,6 +41,7 @@ ort:
           commandLine: >-
             --copyright,--license,--info,--strip-root,--timeout,60,
             --ignore,**/src/test/**,
+            --ignore,cgmes/cgmes-conformity/src/main/resources/**,
             --ignore,docs/**,
             --ignore,ort/**,
             --ignore,.github/**,

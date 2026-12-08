@@ -26,6 +26,9 @@ excludes:
     - pattern: "**/src/test/**"
       reason: "TEST_OF"
       comment: "Unit-test sources and large test resources, not distributed."
+    - pattern: "cgmes/cgmes-conformity/src/main/resources/**"
+      reason: "DATA_FILE_OF"
+      comment: "CGMES conformity test models, used as test data only. Excluded from the license scan for performance."
 
 # Pick the acceptable license of dual-licensed dependencies, e.g.:
 # license_choices:
