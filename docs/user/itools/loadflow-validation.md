@@ -6,7 +6,7 @@ The consistency checks performed by the load flow validation may also be applied
 
 ## Usage
 
-```
+```console
 $> itools loadflow-validation --help
 usage: itools [OPTIONS] loadflow-validation --case-file <FILE>
        [--compare-case-file <FILE>] [--compare-results <COMPARISON_TYPE>]
@@ -151,7 +151,7 @@ You may also configure the load flow itself to tune the load flow validation usi
 
 ### Example 1
 The following example shows how to run a load flow validation on a UCTE network model:
-```
+```console
 $> itools loadflow-validation --case-file 20170322_1844_SN3_FR2.uct --output-folder /tmp/results
 ```
 
@@ -174,8 +174,8 @@ arguments are needed:
 - `load-flow`
 - `compare_results`: COMPUTATION
 
-```
-$> itools loadflow-validation --case-file 20170322_1844_SN3_FR2.uct --output-folder tmp/loadFlowValidationResults
+```console
+$> itools loadflow-validation --case-file 20170322_1844_SN3_FR2.uct --output-folder tmp/loadFlowValidationResults \
 --verbose --output-format CSV --load-flow --compare-results COMPUTATION
 ```
 

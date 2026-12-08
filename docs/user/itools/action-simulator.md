@@ -3,7 +3,7 @@
 The `action-simulator` command loads a grid file and run a [security analysis with remedial actions](../../simulation/security/index.md). This tool is used to create or validate a strategy in order to solve violations.
 
 ## Usage
-```
+```console
 $> itools action-simulator --help
 usage: itools [OPTIONS] action-simulator [--apply-if-solved-violations]
        --case-file <FILE> [--contingencies <CONTINGENCY1,CONTINGENCY2,...>]
@@ -128,7 +128,7 @@ action('load_shed_100') {
 
 
 The following example shows the results of the simulation of the previous script:
-```shell
+```console
 $> itools action-simulator --case-file $HOME/eurostag-tutorial.xiidm --dsl-file $HOME/actions.groovy
 Loading network '$HOME/eurostag-tutorial.xiidm'
 Loading DSL 'file:$HOME/actions.groovy'
