@@ -56,6 +56,16 @@ jobs:
             /tmp/scanned-files.txt > /tmp/scanned-per-subdir.txt
           sort -rn /tmp/scanned-per-subdir.txt | head -n 15
 
+      - name: Debug - remaining scanned files by extension
+        shell: bash
+        run: |
+          git ls-files \
+            | grep -v -e '/src/test/' -e '^cgmes/cgmes-conformity/src/main/resources/' \
+                      -e '^docs/' -e '^ort/' -e '^\.github/' -e '\.md$' \
+            > /tmp/scanned.txt
+          awk -F. '{c[$NF]++} END {for (e in c) print c[e], e}' /tmp/scanned.txt > /tmp/by-ext.txt
+          sort -rn /tmp/by-ext.txt | head -n 15 || true
+
       - name: Run ORT
         id: ort
         uses: oss-review-toolkit/ort-ci-github-action@086d928d24ef1653dc0777296b312fda5faaaf52 # v1.2.0
