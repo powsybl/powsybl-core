@@ -11,6 +11,7 @@ import com.powsybl.cgmes.conformity.CgmesConformity1ModifiedCatalog;
 import com.powsybl.cgmes.conversion.CgmesImport;
 import com.powsybl.cgmes.conversion.CgmesModelExtension;
 import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.config.InMemoryPlatformConfig;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.extensions.DiscreteMeasurement;
 import com.powsybl.iidm.network.extensions.DiscreteMeasurements;
@@ -20,7 +21,9 @@ import com.powsybl.triplestore.api.PropertyBag;
 import com.powsybl.triplestore.api.PropertyBags;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.FileSystems;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -190,6 +193,126 @@ class CgmesMeasurementsTest {
         property = discrMeas3.getProperty("cgmesType");
         assertNotNull(property);
         assertEquals("TapPosition", property);
+    }
+
+    private static final String LINE_WITH_VALUES = "ffbabc27-1ccd-4fdc-b037-e341706c8d29";
+    private static final String LOAD_WITH_VALUES = "cb459405-cc14-4215-a45c-416789205904";
+    private static final String BOUNDARY_LINE_WITH_VALUES = "17086487-56ba-4979-b8de-064025a6b4da";
+
+    private static Network importWithValueSource(String valueSource) {
+        InMemoryPlatformConfig platformConfig = new InMemoryPlatformConfig(FileSystems.getDefault());
+        if (valueSource != null) {
+            platformConfig.createModuleConfig("import-export-parameters-default-value")
+                    .setStringProperty(CgmesMeasurementsPostProcessor.MEASUREMENT_VALUE_SOURCE, valueSource);
+        }
+        Properties properties = new Properties();
+        properties.put("iidm.import.cgmes.post-processors", Collections.singletonList("measurements"));
+        CgmesImport importer = new CgmesImport(platformConfig, List.of(),
+                List.of(new CgmesMeasurementsPostProcessor(platformConfig)));
+        return importer.importData(CgmesConformity1ModifiedCatalog.microGridBaseCaseMeasurements().dataSource(),
+                NetworkFactory.findDefault(), properties);
+    }
+
+    @Test
+    void testAnalogValues() {
+        Network network = importWithValueSource(null);
+        Measurements<Line> lineMeasurements = network.getLine(LINE_WITH_VALUES).getExtension(Measurements.class);
+        Measurements<Load> loadMeasurements = network.getLoad(LOAD_WITH_VALUES).getExtension(Measurements.class);
+
+        // the only value of its Analog: a current without unit multiplier and unit symbol, and with positiveFlowIn false
+        Measurement current = lineMeasurements.getMeasurement("test_analog_9");
+        assertEquals(Measurement.Type.CURRENT, current.getType());
+        assertEquals(ThreeSides.ONE, current.getSide());
+        assertEquals(150.0, current.getValue());
+        assertTrue(current.isValid());
+        assertTrue(Double.isNaN(current.getStandardDeviation()));
+        assertEquals(1, current.getPropertyNames().size());
+
+        // 114.7 MVar that flows out of the load is -114.7 MVar at the terminal of the load
+        Measurement reactivePower = loadMeasurements.getMeasurement("test_analog_10");
+        assertEquals(Measurement.Type.REACTIVE_POWER, reactivePower.getType());
+        assertEquals(-114.7, reactivePower.getValue());
+        assertTrue(reactivePower.isValid());
+
+        // 225 kV, and the quality of the value has the validity INVALID
+        Measurement voltage = loadMeasurements.getMeasurement("test_analog_11");
+        assertEquals(Measurement.Type.VOLTAGE, voltage.getType());
+        assertEquals(225.0, voltage.getValue());
+        assertFalse(voltage.isValid());
+
+        // 500 mrad
+        Measurement angle = loadMeasurements.getMeasurement("test_analog_12");
+        assertEquals(Measurement.Type.ANGLE, angle.getType());
+        assertEquals(Math.toDegrees(0.5), angle.getValue(), 1e-12);
+
+        // an active power on a line without a terminal: the side is not known and the type is OTHER, and positiveFlowIn false still negates the value
+        Measurement withoutSide = lineMeasurements.getMeasurement("test_analog_15");
+        assertEquals(Measurement.Type.OTHER, withoutSide.getType());
+        assertNull(withoutSide.getSide());
+        assertEquals(-10.0, withoutSide.getValue());
+        assertTrue(withoutSide.isValid());
+    }
+
+    @Test
+    void testAnalogValuesThatAreNotRead() {
+        Network network = importWithValueSource(null);
+        Measurements<Line> lineMeasurements = network.getLine(LINE_WITH_VALUES).getExtension(Measurements.class);
+        Measurements<Load> loadMeasurements = network.getLoad(LOAD_WITH_VALUES).getExtension(Measurements.class);
+
+        // a unit multiplier that is not recognized
+        Measurement frequency = loadMeasurements.getMeasurement("test_analog_13");
+        assertEquals(Measurement.Type.FREQUENCY, frequency.getType());
+        assertTrue(Double.isNaN(frequency.getValue()));
+        assertFalse(frequency.isValid());
+        assertNull(frequency.getProperty("cgmesSensorAccuracy"));
+
+        // two values from two sources, and no source is selected
+        Measurement activePower = lineMeasurements.getMeasurement("test_analog_8");
+        assertEquals(Measurement.Type.ACTIVE_POWER, activePower.getType());
+        assertTrue(Double.isNaN(activePower.getValue()));
+        assertFalse(activePower.isValid());
+        assertNull(activePower.getProperty("cgmesSensorAccuracy"));
+
+        // a terminal at the boundary side of a boundary line
+        Measurements<BoundaryLine> boundaryLineMeasurements = network.getBoundaryLine(BOUNDARY_LINE_WITH_VALUES).getExtension(Measurements.class);
+        Measurement atBoundarySide = boundaryLineMeasurements.getMeasurement("test_analog_16");
+        assertEquals(Measurement.Type.ACTIVE_POWER, atBoundarySide.getType());
+        assertTrue(Double.isNaN(atBoundarySide.getValue()));
+        assertFalse(atBoundarySide.isValid());
+
+        // a source that no value has
+        Network unknownSource = importWithValueSource("Unknown");
+        Measurements<Line> unknownSourceMeasurements = unknownSource.getLine(LINE_WITH_VALUES).getExtension(Measurements.class);
+        assertTrue(Double.isNaN(unknownSourceMeasurements.getMeasurement("test_analog_8").getValue()));
+    }
+
+    @Test
+    void testAnalogValuesOfASource() {
+        Network network = importWithValueSource("SCADA");
+        Measurements<Line> lineMeasurements = network.getLine(LINE_WITH_VALUES).getExtension(Measurements.class);
+        Measurements<Load> loadMeasurements = network.getLoad(LOAD_WITH_VALUES).getExtension(Measurements.class);
+
+        // 42500 kW
+        Measurement activePower = lineMeasurements.getMeasurement("test_analog_8");
+        assertEquals(42.5, activePower.getValue());
+        assertTrue(activePower.isValid());
+        assertTrue(Double.isNaN(activePower.getStandardDeviation()));
+        assertEquals("0.5", activePower.getProperty("cgmesSensorAccuracy"));
+
+        // a value without a source is not read when a source is selected
+        Measurement current = lineMeasurements.getMeasurement("test_analog_9");
+        assertTrue(Double.isNaN(current.getValue()));
+        assertFalse(current.isValid());
+
+        // two values of the selected source
+        Measurement twoValues = loadMeasurements.getMeasurement("test_analog_14");
+        assertTrue(Double.isNaN(twoValues.getValue()));
+        assertFalse(twoValues.isValid());
+
+        Network estimated = importWithValueSource("Estimated");
+        Measurements<Line> estimatedMeasurements = estimated.getLine(LINE_WITH_VALUES).getExtension(Measurements.class);
+        assertEquals(43.0, estimatedMeasurements.getMeasurement("test_analog_8").getValue());
+        assertNull(estimatedMeasurements.getMeasurement("test_analog_8").getProperty("cgmesSensorAccuracy"));
     }
 
     @Test

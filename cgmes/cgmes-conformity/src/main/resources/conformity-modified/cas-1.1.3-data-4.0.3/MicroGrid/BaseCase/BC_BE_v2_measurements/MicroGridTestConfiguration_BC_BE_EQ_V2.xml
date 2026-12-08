@@ -2261,6 +2261,106 @@
 		<entsoe:IdentifiedObject.shortName>test</entsoe:IdentifiedObject.shortName>
 		<cim:IdentifiedObject.name>TEST_ANALOG</cim:IdentifiedObject.name>
 	</cim:Analog>
+	<cim:Analog rdf:ID="test_analog_8">
+		<cim:Analog.positiveFlowIn>true</cim:Analog.positiveFlowIn>
+		<cim:Measurement.Terminal rdf:resource="#_05a17350-55f5-4a00-9a50-8c0048a25495" />
+		<cim:Measurement.measurementType>ThreePhaseActivePower</cim:Measurement.measurementType>
+		<cim:Measurement.unitSymbol rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitSymbol.W" />
+		<cim:Measurement.PowerSystemResource rdf:resource="#_ffbabc27-1ccd-4fdc-b037-e341706c8d29" />
+		<cim:Measurement.unitMultiplier rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitMultiplier.k" />
+		<entsoe:IdentifiedObject.shortName>test</entsoe:IdentifiedObject.shortName>
+		<cim:IdentifiedObject.name>TEST_ANALOG</cim:IdentifiedObject.name>
+	</cim:Analog>
+	<cim:Analog rdf:ID="test_analog_9">
+		<cim:Analog.positiveFlowIn>false</cim:Analog.positiveFlowIn>
+		<cim:Measurement.Terminal rdf:resource="#_05a17350-55f5-4a00-9a50-8c0048a25495" />
+		<cim:Measurement.measurementType>Current</cim:Measurement.measurementType>
+		<cim:Measurement.PowerSystemResource rdf:resource="#_ffbabc27-1ccd-4fdc-b037-e341706c8d29" />
+		<entsoe:IdentifiedObject.shortName>test</entsoe:IdentifiedObject.shortName>
+		<cim:IdentifiedObject.name>TEST_ANALOG</cim:IdentifiedObject.name>
+	</cim:Analog>
+	<cim:Analog rdf:ID="test_analog_10">
+		<cim:Analog.positiveFlowIn>false</cim:Analog.positiveFlowIn>
+		<cim:Measurement.measurementType>ThreePhaseReactivePower</cim:Measurement.measurementType>
+		<cim:Measurement.unitSymbol rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitSymbol.VAr" />
+		<cim:Measurement.PowerSystemResource rdf:resource="#_cb459405-cc14-4215-a45c-416789205904" />
+		<cim:Measurement.unitMultiplier rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitMultiplier.M" />
+		<entsoe:IdentifiedObject.shortName>test</entsoe:IdentifiedObject.shortName>
+		<cim:IdentifiedObject.name>TEST_ANALOG</cim:IdentifiedObject.name>
+	</cim:Analog>
+	<cim:Analog rdf:ID="test_analog_11">
+		<cim:Analog.positiveFlowIn>true</cim:Analog.positiveFlowIn>
+		<cim:Measurement.measurementType>PhaseVoltage</cim:Measurement.measurementType>
+		<cim:Measurement.unitSymbol rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitSymbol.V" />
+		<cim:Measurement.PowerSystemResource rdf:resource="#_cb459405-cc14-4215-a45c-416789205904" />
+		<cim:Measurement.unitMultiplier rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitMultiplier.k" />
+		<entsoe:IdentifiedObject.shortName>test</entsoe:IdentifiedObject.shortName>
+		<cim:IdentifiedObject.name>TEST_ANALOG</cim:IdentifiedObject.name>
+	</cim:Analog>
+	<cim:Analog rdf:ID="test_analog_12">
+		<cim:Analog.positiveFlowIn>true</cim:Analog.positiveFlowIn>
+		<cim:Measurement.measurementType>Angle</cim:Measurement.measurementType>
+		<cim:Measurement.unitSymbol rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitSymbol.rad" />
+		<cim:Measurement.PowerSystemResource rdf:resource="#_cb459405-cc14-4215-a45c-416789205904" />
+		<cim:Measurement.unitMultiplier rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitMultiplier.m" />
+		<entsoe:IdentifiedObject.shortName>test</entsoe:IdentifiedObject.shortName>
+		<cim:IdentifiedObject.name>TEST_ANALOG</cim:IdentifiedObject.name>
+	</cim:Analog>
+	<cim:Analog rdf:ID="test_analog_13">
+		<cim:Analog.positiveFlowIn>true</cim:Analog.positiveFlowIn>
+		<cim:Measurement.measurementType>Frequency</cim:Measurement.measurementType>
+		<cim:Measurement.unitSymbol rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitSymbol.Hz" />
+		<cim:Measurement.PowerSystemResource rdf:resource="#_cb459405-cc14-4215-a45c-416789205904" />
+		<cim:Measurement.unitMultiplier rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitMultiplier.unknown" />
+		<entsoe:IdentifiedObject.shortName>test</entsoe:IdentifiedObject.shortName>
+		<cim:IdentifiedObject.name>TEST_ANALOG</cim:IdentifiedObject.name>
+	</cim:Analog>
+	<cim:AnalogValue rdf:ID="test_analog_value_6">
+		<cim:AnalogValue.value>500</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_12" />
+		<cim:MeasurementValue.MeasurementValueSource rdf:resource="#test_source_scada" />
+	</cim:AnalogValue>
+	<cim:AnalogValue rdf:ID="test_analog_value_7">
+		<cim:AnalogValue.value>50</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_13" />
+		<cim:MeasurementValue.sensorAccuracy>0.2</cim:MeasurementValue.sensorAccuracy>
+		<cim:MeasurementValue.MeasurementValueSource rdf:resource="#test_source_scada" />
+	</cim:AnalogValue>
+	<cim:MeasurementValueSource rdf:ID="test_source_scada">
+		<cim:IdentifiedObject.name>SCADA</cim:IdentifiedObject.name>
+	</cim:MeasurementValueSource>
+	<cim:MeasurementValueSource rdf:ID="test_source_estimated">
+		<cim:IdentifiedObject.name>Estimated</cim:IdentifiedObject.name>
+	</cim:MeasurementValueSource>
+	<cim:AnalogValue rdf:ID="test_analog_value_1">
+		<cim:AnalogValue.value>42500</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_8" />
+		<cim:MeasurementValue.sensorAccuracy>0.5</cim:MeasurementValue.sensorAccuracy>
+		<cim:MeasurementValue.MeasurementValueSource rdf:resource="#test_source_scada" />
+	</cim:AnalogValue>
+	<cim:AnalogValue rdf:ID="test_analog_value_2">
+		<cim:AnalogValue.value>43000</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_8" />
+		<cim:MeasurementValue.MeasurementValueSource rdf:resource="#test_source_estimated" />
+	</cim:AnalogValue>
+	<cim:AnalogValue rdf:ID="test_analog_value_3">
+		<cim:AnalogValue.value>150</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_9" />
+	</cim:AnalogValue>
+	<cim:AnalogValue rdf:ID="test_analog_value_4">
+		<cim:AnalogValue.value>114.7</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_10" />
+		<cim:MeasurementValue.MeasurementValueSource rdf:resource="#test_source_scada" />
+	</cim:AnalogValue>
+	<cim:AnalogValue rdf:ID="test_analog_value_5">
+		<cim:AnalogValue.value>225</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_11" />
+		<cim:MeasurementValue.MeasurementValueSource rdf:resource="#test_source_scada" />
+	</cim:AnalogValue>
+	<cim:MeasurementValueQuality rdf:ID="test_quality_5">
+		<cim:MeasurementValueQuality.MeasurementValue rdf:resource="#test_analog_value_5" />
+		<cim:Quality61850.validity rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#Validity.INVALID" />
+	</cim:MeasurementValueQuality>
 	<cim:Analog rdf:ID="invalid_analog">
 		<cim:Analog.positiveFlowIn>true</cim:Analog.positiveFlowIn>
 		<cim:Measurement.measurementType>Angle</cim:Measurement.measurementType>
@@ -2308,4 +2408,52 @@
 		<cim:IdentifiedObject.description>TEST_DISCRETE</cim:IdentifiedObject.description>
 	</cim:Discrete>
 
+	<cim:Analog rdf:ID="test_analog_14">
+		<cim:Analog.positiveFlowIn>true</cim:Analog.positiveFlowIn>
+		<cim:Measurement.measurementType>ThreePhaseActivePower</cim:Measurement.measurementType>
+		<cim:Measurement.unitSymbol rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitSymbol.W" />
+		<cim:Measurement.PowerSystemResource rdf:resource="#_cb459405-cc14-4215-a45c-416789205904" />
+		<cim:Measurement.unitMultiplier rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitMultiplier.M" />
+		<entsoe:IdentifiedObject.shortName>test</entsoe:IdentifiedObject.shortName>
+		<cim:IdentifiedObject.name>TEST_ANALOG</cim:IdentifiedObject.name>
+	</cim:Analog>
+	<cim:Analog rdf:ID="test_analog_15">
+		<cim:Analog.positiveFlowIn>false</cim:Analog.positiveFlowIn>
+		<cim:Measurement.measurementType>ThreePhaseActivePower</cim:Measurement.measurementType>
+		<cim:Measurement.unitSymbol rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitSymbol.W" />
+		<cim:Measurement.PowerSystemResource rdf:resource="#_ffbabc27-1ccd-4fdc-b037-e341706c8d29" />
+		<cim:Measurement.unitMultiplier rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitMultiplier.M" />
+		<entsoe:IdentifiedObject.shortName>test</entsoe:IdentifiedObject.shortName>
+		<cim:IdentifiedObject.name>TEST_ANALOG</cim:IdentifiedObject.name>
+	</cim:Analog>
+	<cim:Analog rdf:ID="test_analog_16">
+		<cim:Analog.positiveFlowIn>true</cim:Analog.positiveFlowIn>
+		<cim:Measurement.Terminal rdf:resource="#_1ef0715a-d5a9-477b-b6e7-b635529ac140" />
+		<cim:Measurement.measurementType>ThreePhaseActivePower</cim:Measurement.measurementType>
+		<cim:Measurement.unitSymbol rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitSymbol.W" />
+		<cim:Measurement.PowerSystemResource rdf:resource="#_17086487-56ba-4979-b8de-064025a6b4da" />
+		<cim:Measurement.unitMultiplier rdf:resource="http://iec.ch/TC57/2013/CIM-schema-cim16#UnitMultiplier.M" />
+		<entsoe:IdentifiedObject.shortName>test</entsoe:IdentifiedObject.shortName>
+		<cim:IdentifiedObject.name>TEST_ANALOG</cim:IdentifiedObject.name>
+	</cim:Analog>
+	<cim:AnalogValue rdf:ID="test_analog_value_8">
+		<cim:AnalogValue.value>10</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_14" />
+		<cim:MeasurementValue.MeasurementValueSource rdf:resource="#test_source_scada" />
+	</cim:AnalogValue>
+	<cim:AnalogValue rdf:ID="test_analog_value_9">
+		<cim:AnalogValue.value>20</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_14" />
+		<cim:MeasurementValue.MeasurementValueSource rdf:resource="#test_source_scada" />
+	</cim:AnalogValue>
+	<cim:AnalogValue rdf:ID="test_analog_value_10">
+		<cim:AnalogValue.value>10</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_15" />
+		<cim:MeasurementValue.MeasurementValueSource rdf:resource="#test_source_scada" />
+	</cim:AnalogValue>
+	<cim:AnalogValue rdf:ID="test_analog_value_11">
+		<cim:AnalogValue.value>100</cim:AnalogValue.value>
+		<cim:AnalogValue.Analog rdf:resource="#test_analog_16" />
+		<cim:MeasurementValue.MeasurementValueSource rdf:resource="#test_source_scada" />
+	</cim:AnalogValue>
 </rdf:RDF>

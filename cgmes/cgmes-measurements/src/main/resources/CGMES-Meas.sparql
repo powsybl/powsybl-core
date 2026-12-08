@@ -14,6 +14,30 @@ WHERE {
         cim:Measurement.PowerSystemResource ?powerSystemResource ;
         cim:Measurement.measurementType ?type .
     OPTIONAL { ?Analog cim:Measurement.Terminal ?Terminal }
+    OPTIONAL { ?Analog cim:Measurement.unitSymbol ?unitSymbol }
+    OPTIONAL { ?Analog cim:Measurement.unitMultiplier ?unitMultiplier }
+    OPTIONAL { ?Analog cim:Analog.positiveFlowIn ?positiveFlowIn }
+}}
+}
+
+# query: analogValues
+SELECT *
+WHERE {
+{ GRAPH ?graph {
+    ?AnalogValue
+        a cim:AnalogValue ;
+        cim:AnalogValue.Analog ?Analog ;
+        cim:AnalogValue.value ?value .
+    OPTIONAL { ?AnalogValue cim:MeasurementValue.sensorAccuracy ?sensorAccuracy }
+}}
+OPTIONAL {
+    GRAPH ?graph { ?AnalogValue cim:MeasurementValue.MeasurementValueSource ?MeasurementValueSource }
+    GRAPH ?graphSource { ?MeasurementValueSource cim:IdentifiedObject.name ?sourceName }
+}
+OPTIONAL { GRAPH ?graphQuality {
+    ?MeasurementValueQuality
+        cim:MeasurementValueQuality.MeasurementValue ?AnalogValue ;
+        cim:Quality61850.validity ?validity
 }}
 }
 

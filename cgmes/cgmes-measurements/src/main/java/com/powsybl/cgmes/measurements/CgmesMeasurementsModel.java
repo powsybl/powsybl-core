@@ -31,6 +31,10 @@ public class CgmesMeasurementsModel {
         return queryTripleStore("analogs", queryCatalog, tripleStore);
     }
 
+    public PropertyBags analogValues() {
+        return queryTripleStore("analogValues", queryCatalog, tripleStore);
+    }
+
     public PropertyBags bays() {
         return queryTripleStore("bays", queryCatalog, tripleStore);
     }
