@@ -798,6 +798,14 @@ public interface Network extends Container<Network> {
     int getVoltageLevelCount();
 
     /**
+     * Data computed from the topology of the working variant, which an implementation may keep as long as this
+     * topology does not change (as it keeps its connected components). By default it is computed at each call.
+     */
+    default <T> T getTopologyAttachment(Class<T> type, java.util.function.Supplier<T> computation) {
+        return computation.get();
+    }
+
+    /**
      * Get a substation voltage level.
      *
      * @param id the id or an alias of the substation voltage level

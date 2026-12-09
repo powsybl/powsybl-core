@@ -29,6 +29,8 @@ abstract class AbstractComponentsManager<C extends Component> {
 
     private List<C> components;
 
+    private volatile Object attachment;
+
     private final boolean ac;
 
     private final boolean dc;
@@ -41,6 +43,20 @@ abstract class AbstractComponentsManager<C extends Component> {
 
     public void invalidate() {
         components = null;
+        attachment = null;
+    }
+
+    /**
+     * Data computed from the topology the components are computed from: it is kept as long as the components are,
+     * i.e. until {@link #invalidate()} is called.
+     */
+    public <T> T getAttachment(Class<T> type, java.util.function.Supplier<T> computation) {
+        Object data = attachment;
+        if (!type.isInstance(data)) {
+            data = computation.get();
+            attachment = data;
+        }
+        return type.cast(data);
     }
 
     public void update() {

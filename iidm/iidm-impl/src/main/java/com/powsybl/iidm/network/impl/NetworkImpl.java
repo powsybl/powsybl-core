@@ -1183,6 +1183,11 @@ public class NetworkImpl extends AbstractNetwork implements VariantManagerHolder
         return variants.get().connectedComponentsManager;
     }
 
+    @Override
+    public <T> T getTopologyAttachment(Class<T> type, java.util.function.Supplier<T> computation) {
+        return variants.get().connectedComponentsManager.getAttachment(type, computation);
+    }
+
     SynchronousComponentsManager getSynchronousComponentsManager() {
         return variants.get().synchronousComponentsManager;
     }

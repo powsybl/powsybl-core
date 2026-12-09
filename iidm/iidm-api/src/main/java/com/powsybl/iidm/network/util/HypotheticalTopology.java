@@ -13,6 +13,7 @@ import com.powsybl.math.graph.GraphUtil;
 import gnu.trove.list.array.TIntArrayList;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -678,11 +679,26 @@ public final class HypotheticalTopology {
         }
         topology.terminalConnected.keySet().forEach(terminal -> voltageLevelsToRecompute.add(terminal.getVoltageLevel()));
 
+        // the buses and the links of the bus view of the network, which the network may keep
+        BaseBusGraph baseBusGraph = busBreakerView ? null : BaseBusGraph.of(network);
+        int[] baseBusToNum = null;
+        boolean[] recomputed = null;
+        if (baseBusGraph != null) {
+            baseBusToNum = new int[baseBusGraph.buses.length];
+            recomputed = new boolean[baseBusGraph.voltageLevels.length];
+        }
+        int voltageLevelIndex = -1;
+
         // 3. buses: hypothetical ones in these voltage levels, current ones elsewhere
-        for (VoltageLevel voltageLevel : network.getVoltageLevels()) {
+        for (VoltageLevel voltageLevel : baseBusGraph != null ? Arrays.asList(baseBusGraph.voltageLevels) : network.getVoltageLevels()) {
+            voltageLevelIndex++;
             // in a bus/breaker view, the retained switches are not the ones of the network: every voltage level is
             // computed again
             if (busBreakerView || voltageLevelsToRecompute.contains(voltageLevel)) {
+                if (baseBusGraph != null) {
+                    recomputed[voltageLevelIndex] = true;
+                    Arrays.fill(baseBusToNum, baseBusGraph.firstBus[voltageLevelIndex], baseBusGraph.firstBus[voltageLevelIndex + 1], -1);
+                }
                 List<HypotheticalBus> voltageLevelBuses = new ArrayList<>();
                 // a voltage level without retained switch and which the hypothesis does not change has the
                 // bus/breaker view the network keeps for it
@@ -711,6 +727,15 @@ public final class HypotheticalTopology {
                 // switches of a bus/breaker view, the terminals are connected as they are now
                 if (voltageLevelsToRecompute.contains(voltageLevel)) {
                     topology.findConnectionChanges(voltageLevel);
+                }
+            } else if (baseBusGraph != null) {
+                for (int i = baseBusGraph.firstBus[voltageLevelIndex]; i < baseBusGraph.firstBus[voltageLevelIndex + 1]; i++) {
+                    Bus currentBus = baseBusGraph.buses[i];
+                    baseBusToNum[i] = topology.buses.size();
+                    HypotheticalBus bus = topology.new HypotheticalBus(topology.buses.size(), voltageLevel, baseBusGraph.busIds[i], baseBusGraph.busNames[i],
+                        null, currentBus);
+                    topology.buses.add(bus);
+                    topology.currentBusIdToBus.put(baseBusGraph.busIds[i], bus);
                 }
             } else {
                 for (Bus currentBus : voltageLevel.getBusView().getBuses()) {
@@ -741,22 +766,8 @@ public final class HypotheticalTopology {
         for (int i = 0; i < adjacencyList.length; i++) {
             adjacencyList[i] = new TIntArrayList(3);
         }
-        for (Line line : network.getLines()) {
-            topology.addLink(line.getTerminal1(), line.getTerminal2(), adjacencyList);
-        }
-        for (TieLine tieLine : network.getTieLines()) {
-            topology.addLink(tieLine.getBoundaryLine1().getTerminal(), tieLine.getBoundaryLine2().getTerminal(), adjacencyList);
-        }
-        for (TwoWindingsTransformer transformer : network.getTwoWindingsTransformers()) {
-            topology.addLink(transformer.getTerminal1(), transformer.getTerminal2(), adjacencyList);
-        }
-        for (ThreeWindingsTransformer transformer : network.getThreeWindingsTransformers()) {
-            Terminal terminal1 = transformer.getLeg1().getTerminal();
-            Terminal terminal2 = transformer.getLeg2().getTerminal();
-            Terminal terminal3 = transformer.getLeg3().getTerminal();
-            topology.addLink(terminal1, terminal2, adjacencyList);
-            topology.addLink(terminal1, terminal3, adjacencyList);
-            topology.addLink(terminal2, terminal3, adjacencyList);
+        for (int i = 0; i < baseBusGraph.acLinkCount; i++) {
+            topology.addLink(baseBusGraph, i, baseBusToNum, recomputed, adjacencyList);
         }
 
         // 5. synchronous components, then connected components (both numbered by decreasing size, as the ones of
@@ -764,8 +775,8 @@ public final class HypotheticalTopology {
         GraphUtil.ConnectedComponentsComputationResult synchronousResult = GraphUtil.computeConnectedComponents(adjacencyList);
         topology.synchronousComponentNumber = synchronousResult.getComponentNumber();
         topology.synchronousComponentSize = synchronousResult.getComponentSize();
-        for (HvdcLine hvdcLine : network.getHvdcLines()) {
-            topology.addLink(hvdcLine.getConverterStation1().getTerminal(), hvdcLine.getConverterStation2().getTerminal(), adjacencyList);
+        for (int i = baseBusGraph.acLinkCount; i < baseBusGraph.terminals1.length; i++) {
+            topology.addLink(baseBusGraph, i, baseBusToNum, recomputed, adjacencyList);
         }
         GraphUtil.ConnectedComponentsComputationResult result = GraphUtil.computeConnectedComponents(adjacencyList);
         topology.componentNumber = result.getComponentNumber();
@@ -963,6 +974,132 @@ public final class HypotheticalTopology {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * The buses and the links of the bus view of the working variant of a network: the hypothetical topologies take
+     * from it everything the hypothesis does not change, instead of asking the network for the bus of each end of
+     * each branch. The network keeps it as long as its topology does not change.
+     */
+    private static final class BaseBusGraph {
+
+        private final VoltageLevel[] voltageLevels;
+        // buses of the bus view, voltage level by voltage level: the ones of voltage level i are from firstBus[i]
+        // (included) to firstBus[i + 1] (excluded)
+        private final int[] firstBus;
+        private final Bus[] buses;
+        private final String[] busIds;
+        private final String[] busNames;
+        // links between buses, the AC ones first (lines, tie lines, transformers) then the HVDC lines: terminals,
+        // indexes of their buses (-1 if none) and of their voltage levels
+        private final int acLinkCount;
+        private final Terminal[] terminals1;
+        private final Terminal[] terminals2;
+        private final int[] buses1;
+        private final int[] buses2;
+        private final int[] voltageLevels1;
+        private final int[] voltageLevels2;
+        // to check that no element has been added or removed since
+        private final int[] elementCounts;
+
+        static BaseBusGraph of(Network network) {
+            BaseBusGraph graph = network.getTopologyAttachment(BaseBusGraph.class, () -> new BaseBusGraph(network));
+            return Arrays.equals(graph.elementCounts, countElements(network)) ? graph : new BaseBusGraph(network);
+        }
+
+        private static int[] countElements(Network network) {
+            return new int[] {network.getVoltageLevelCount(), network.getLineCount(), network.getTieLineCount(),
+                network.getTwoWindingsTransformerCount(), network.getThreeWindingsTransformerCount(), network.getHvdcLineCount()};
+        }
+
+        private BaseBusGraph(Network network) {
+            elementCounts = countElements(network);
+            List<VoltageLevel> voltageLevelList = new ArrayList<>();
+            network.getVoltageLevels().forEach(voltageLevelList::add);
+            voltageLevels = voltageLevelList.toArray(new VoltageLevel[0]);
+            firstBus = new int[voltageLevels.length + 1];
+            Map<String, Integer> voltageLevelIndexes = new HashMap<>();
+            Map<String, Integer> busIndexes = new HashMap<>();
+            List<Bus> busList = new ArrayList<>();
+            for (int i = 0; i < voltageLevels.length; i++) {
+                voltageLevelIndexes.put(voltageLevels[i].getId(), i);
+                firstBus[i] = busList.size();
+                for (Bus bus : voltageLevels[i].getBusView().getBuses()) {
+                    busIndexes.put(bus.getId(), busList.size());
+                    busList.add(bus);
+                }
+            }
+            firstBus[voltageLevels.length] = busList.size();
+            buses = busList.toArray(new Bus[0]);
+            busIds = new String[buses.length];
+            busNames = new String[buses.length];
+            for (int i = 0; i < buses.length; i++) {
+                busIds[i] = buses[i].getId();
+                busNames[i] = buses[i].getOptionalName().orElse(null);
+            }
+
+            // same order as the links have always been added in: it gives the numbers of the components
+            List<Terminal[]> links = new ArrayList<>();
+            for (Line line : network.getLines()) {
+                links.add(new Terminal[] {line.getTerminal1(), line.getTerminal2()});
+            }
+            for (TieLine tieLine : network.getTieLines()) {
+                links.add(new Terminal[] {tieLine.getBoundaryLine1().getTerminal(), tieLine.getBoundaryLine2().getTerminal()});
+            }
+            for (TwoWindingsTransformer transformer : network.getTwoWindingsTransformers()) {
+                links.add(new Terminal[] {transformer.getTerminal1(), transformer.getTerminal2()});
+            }
+            for (ThreeWindingsTransformer transformer : network.getThreeWindingsTransformers()) {
+                Terminal terminal1 = transformer.getLeg1().getTerminal();
+                Terminal terminal2 = transformer.getLeg2().getTerminal();
+                Terminal terminal3 = transformer.getLeg3().getTerminal();
+                links.add(new Terminal[] {terminal1, terminal2});
+                links.add(new Terminal[] {terminal1, terminal3});
+                links.add(new Terminal[] {terminal2, terminal3});
+            }
+            acLinkCount = links.size();
+            for (HvdcLine hvdcLine : network.getHvdcLines()) {
+                links.add(new Terminal[] {hvdcLine.getConverterStation1().getTerminal(), hvdcLine.getConverterStation2().getTerminal()});
+            }
+            terminals1 = new Terminal[links.size()];
+            terminals2 = new Terminal[links.size()];
+            buses1 = new int[links.size()];
+            buses2 = new int[links.size()];
+            voltageLevels1 = new int[links.size()];
+            voltageLevels2 = new int[links.size()];
+            for (int i = 0; i < terminals1.length; i++) {
+                terminals1[i] = links.get(i)[0];
+                terminals2[i] = links.get(i)[1];
+                buses1[i] = getBusIndex(terminals1[i], busIndexes);
+                buses2[i] = getBusIndex(terminals2[i], busIndexes);
+                voltageLevels1[i] = voltageLevelIndexes.get(terminals1[i].getVoltageLevel().getId());
+                voltageLevels2[i] = voltageLevelIndexes.get(terminals2[i].getVoltageLevel().getId());
+            }
+        }
+
+        private static int getBusIndex(Terminal terminal, Map<String, Integer> busIndexes) {
+            Bus bus = terminal.getBusView().getBus();
+            return bus != null ? busIndexes.get(bus.getId()) : -1;
+        }
+    }
+
+    /**
+     * Adds a link of the base bus graph: where the hypothesis changes nothing, its ends are on the buses they are on
+     * in the network.
+     */
+    private void addLink(BaseBusGraph baseBusGraph, int link, int[] baseBusToNum, boolean[] recomputed, TIntArrayList[] adjacencyList) {
+        if (recomputed[baseBusGraph.voltageLevels1[link]] || recomputed[baseBusGraph.voltageLevels2[link]]) {
+            addLink(baseBusGraph.terminals1[link], baseBusGraph.terminals2[link], adjacencyList);
+            return;
+        }
+        int bus1 = baseBusGraph.buses1[link];
+        int bus2 = baseBusGraph.buses2[link];
+        if (bus1 >= 0 && bus2 >= 0) {
+            int num1 = baseBusToNum[bus1];
+            int num2 = baseBusToNum[bus2];
+            adjacencyList[num1].add(num2);
+            adjacencyList[num2].add(num1);
         }
     }
 
