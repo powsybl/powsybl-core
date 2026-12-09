@@ -91,10 +91,13 @@ public final class NetworkSerDe {
     static final String NETWORK_ARRAY_ELEMENT_NAME = "networks";
     private static final String EXTENSION_ROOT_ELEMENT_NAME = "extension";
     private static final String EXTENSION_ARRAY_ELEMENT_NAME = "extensions";
+    private static final String VARIANT_ROOT_ELEMENT_NAME = "variant";
+    private static final String VARIANT_ARRAY_ELEMENT_NAME = "variants";
 
     private static final Map<String, String> BASIC_MAP = Map.ofEntries(
             Map.entry(NETWORK_ARRAY_ELEMENT_NAME, NETWORK_ROOT_ELEMENT_NAME),
             Map.entry(EXTENSION_ARRAY_ELEMENT_NAME, EXTENSION_ROOT_ELEMENT_NAME),
+            Map.entry(VARIANT_ARRAY_ELEMENT_NAME, VARIANT_ROOT_ELEMENT_NAME),
             Map.entry(AbstractSwitchSerDe.ARRAY_ELEMENT_NAME, AbstractSwitchSerDe.ROOT_ELEMENT_NAME),
             Map.entry(AbstractTransformerSerDe.STEP_ARRAY_ELEMENT_NAME, AbstractTransformerSerDe.STEP_ROOT_ELEMENT_NAME),
             Map.entry(AliasesSerDe.ARRAY_ELEMENT_NAME, AliasesSerDe.ROOT_ELEMENT_NAME),
@@ -520,10 +523,10 @@ public final class NetworkSerDe {
         if (exportedVariantIds.isEmpty()) {
             return;
         }
-        context.getWriter().writeStartNode(context.getVersion().getNamespaceURI(context.isValid()), "variants");
+        context.getWriter().writeStartNode(context.getVersion().getNamespaceURI(context.isValid()), VARIANT_ARRAY_ELEMENT_NAME);
         context.getWriter().writeStartNodes();
         for (String variantId : exportedVariantIds) {
-            context.getWriter().writeStartNode(context.getVersion().getNamespaceURI(context.isValid()), "variant");
+            context.getWriter().writeStartNode(context.getVersion().getNamespaceURI(context.isValid()), VARIANT_ROOT_ELEMENT_NAME);
             context.getWriter().writeStringAttribute("id", variantId);
             writeVariantAttributes(network, context, variantId);
             context.getWriter().writeEndNode();
@@ -646,7 +649,7 @@ public final class NetworkSerDe {
             return new ArrayList<>();
         }
         List<String> result = new ArrayList<>(exportedVariants.size()) { };
-        IidmSerDeUtil.assertMinimumVersion(NETWORK_ROOT_ELEMENT_NAME, "variant", IidmSerDeUtil.ErrorMessage.NOT_SUPPORTED, IidmVersion.V_1_19, context);
+        IidmSerDeUtil.assertMinimumVersion(NETWORK_ROOT_ELEMENT_NAME, VARIANT_ROOT_ELEMENT_NAME, IidmSerDeUtil.ErrorMessage.NOT_SUPPORTED, IidmVersion.V_1_19, context);
         if (context.getOptions().isSorted()) {
             exportedVariants = exportedVariants.stream()
                     .sorted()
