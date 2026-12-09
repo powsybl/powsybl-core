@@ -129,9 +129,7 @@ public final class CgmesDifferenceImport {
     /**
      * Check that the difference supersedes the SSH model of the network, and that its id is new.
      * <p>A difference without a superseded model always fails, also with {@link UnsupportedChangeBehavior#IGNORE},
-     * because a receiver must apply a difference only on the model that it supersedes. This is a proposal.
-     * If the meeting of 15 Dec 2026 decides that IGNORE accepts a difference without a superseded model,
-     * change this method: give it the behavior of the call, and log a warning with IGNORE.</p>
+     * because a receiver must apply a difference only on the model that it supersedes.</p>
      */
     private static void checkSupersedes(Network network, CgmesMetadataModel header) {
         CgmesMetadataModels models = network.getExtension(CgmesMetadataModels.class);
