@@ -661,6 +661,10 @@ public final class NetworkSerDe {
             if (!existingVariants.contains(variantId)) {
                 throw new PowsyblException("Can't export unknown variant" + variantId);
             }
+            if (variantId.equals(network.getVariantManager().getWorkingVariantId())) {
+                LOGGER.warn("Variant '{}' is the working variant: exported as the network body, not as a variant", variantId);
+                continue;
+            }
             result.add(variantId);
         }
         return result;
