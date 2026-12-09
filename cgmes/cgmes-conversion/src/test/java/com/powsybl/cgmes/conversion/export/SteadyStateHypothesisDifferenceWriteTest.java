@@ -10,6 +10,7 @@ package com.powsybl.cgmes.conversion.export;
 import com.powsybl.cgmes.conversion.CgmesExport;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesSubset;
+import com.powsybl.cgmes.model.statement.CgmesDifference;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Network;
@@ -91,6 +92,41 @@ class SteadyStateHypothesisDifferenceWriteTest {
             </rdf:RDF>""", write(network, context, model).replace("\r\n", "\n").strip());
     }
 
+    // The second stage writes the difference of the first stage as the same file, or a part of it
+    @Test
+    void writerWritesTheExportedDifferenceAsTheSameFile() throws XMLStreamException {
+        Network network = EurostagTutorialExample1Factory.create();
+        NetworkEventRecorder recorder = new NetworkEventRecorder();
+        network.addListener(recorder);
+        network.getLoad("LOAD").setP0(610);
+        network.getGenerator("GEN").setTargetP(610);
+        CgmesExportContext context = new CgmesExportContext(network)
+            .setSshDifferenceEvents(recorder.getEvents(), SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL)
+            .setModelCreated(ZonedDateTime.parse("2026-12-09T10:00:00Z"));
+        CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, true);
+        model.addSupersedes("urn:uuid:base-ssh");
+
+        CgmesDifference difference = SteadyStateHypothesisExport.exportDifference(network, context);
+        assertEquals(write(network, context, model), writeDifference(network, context, model, difference));
+
+        // A filtered difference: only the changes of the load
+        CgmesDifference loadDifference = new CgmesDifference(difference.changes().stream()
+            .filter(change -> change.forward().subject().equals("LOAD"))
+            .toList());
+        String loadSsh = writeDifference(network, context, model, loadDifference);
+        assertEquals(1, loadDifference.changes().size());
+        assertTrue(loadSsh.contains("#_LOAD"));
+        assertFalse(loadSsh.contains("#_GEN"));
+    }
+
+    private static String writeDifference(Network network, CgmesExportContext context, CgmesMetadataModel model, CgmesDifference difference) throws XMLStreamException {
+        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
+        new SteadyStateHypothesisWriter(writer, context).writeDifference(network, model, difference);
+        writer.close();
+        return os.toString(StandardCharsets.UTF_8);
+    }
+
     // The difference is calculated before the header is written, so a failure writes nothing
     @Test
     void failedDifferenceWritesNothing() throws XMLStreamException {
@@ -127,6 +163,12 @@ class SteadyStateHypothesisDifferenceWriteTest {
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> SteadyStateHypothesisExport.write(network, writer, context));
         assertTrue(e.getMessage().contains("SSH difference export"));
+        // The writer of the second stage obeys the same rule
+        CgmesDifference difference = SteadyStateHypothesisExport.exportDifference(network, context);
+        CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, true);
+        model.clearSupersedes();
+        SteadyStateHypothesisWriter sshWriter = new SteadyStateHypothesisWriter(writer, context);
+        assertThrows(PowsyblException.class, () -> sshWriter.writeDifference(network, model, difference));
         writer.flush();
         assertEquals("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", os.toString(StandardCharsets.UTF_8).strip());
     }
