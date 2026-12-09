@@ -54,7 +54,7 @@ class SteadyStateHypothesisDifferencePlanTest {
     /**
      * A sender and a receiver that load the same CGMES model, the difference of the change of the sender, and its header for the receiver.
      */
-    private record Exchange(Network sender, Network receiver, CgmesExportContext context, CgmesDifference difference, CgmesMetadataModel header) {
+    record Exchange(Network sender, Network receiver, CgmesExportContext context, CgmesDifference difference, CgmesMetadataModel header) {
     }
 
     /**
@@ -68,7 +68,7 @@ class SteadyStateHypothesisDifferencePlanTest {
         return SshExportedIdentifiablesTest.supportedChangesWithRoundTrip().filter(arguments -> withReverse.contains((String) arguments.get()[0]));
     }
 
-    private static Exchange exchange(Supplier<Network> networkSupplier, Function<Network, SshExportedIdentifiablesTest.Change> changeBuilder) {
+    static Exchange exchange(Supplier<Network> networkSupplier, Function<Network, SshExportedIdentifiablesTest.Change> changeBuilder) {
         // The preparation of the change is part of the CGMES model
         Network base = networkSupplier.get();
         changeBuilder.apply(base);
