@@ -1,18 +1,37 @@
 package com.powsybl.iidm.serde.util;
 
 import com.powsybl.commons.io.TreeDataWriter;
+import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.serde.NetworkSerializerContext;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWriter<T> writer) {
 
-    public record Group(String name, Stream<TrackedAttribute<?>> trackedAttribute) {
+    public record Group<T>(String name, List<TrackedAttribute<T>> trackedAttribute) {
+        public boolean hasVariantDiff(Network network, NetworkSerializerContext context, String variantId) {
+            return trackedAttribute().stream().anyMatch(a -> a.hasVariantDiff(network, context, variantId));
+        }
+        public Stream<TrackedAttribute<T>> streamVariantDiff(Network network, NetworkSerializerContext context, String variantId) {
+            return trackedAttribute.stream().filter(a -> a.hasVariantDiff(network, context, variantId));
+        }
     }
 
     @FunctionalInterface
     public interface AttributeWriter<T> {
         void write(TreeDataWriter writer, String name, T value);
+    }
+
+    public boolean hasVariantDiff(Network network, NetworkSerializerContext context, String variantId) {
+        String workingVariant = network.getVariantManager().getWorkingVariantId();
+        var originalAttributeValue = getter().get();
+        network.getVariantManager().setWorkingVariant(variantId);
+        var variantAttributeValue = getter().get();
+        network.getVariantManager().setWorkingVariant(workingVariant);
+        return !Objects.equals(originalAttributeValue, variantAttributeValue);
     }
 
     public void writeAttribute(TreeDataWriter writer) {

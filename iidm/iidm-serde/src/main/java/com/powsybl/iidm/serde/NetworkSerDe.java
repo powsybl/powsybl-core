@@ -534,30 +534,19 @@ public final class NetworkSerDe {
         final String workingVariant = network.getVariantManager().getWorkingVariantId();
         for (Map.Entry<String, List<TrackedAttribute.Group>> variant : context.getExportedVariant().entrySet()) {
             for (TrackedAttribute.Group attributes : variant.getValue()) {
-                List<TrackedAttribute<?>> changed = attributes
-                        .trackedAttribute()
-                        .filter(a -> variantDiff(a, network, context, variantId))
-                        .toList();
-                if (!changed.isEmpty()) {
-                    network.getVariantManager().setWorkingVariant(variantId);
-                    TreeDataWriter writer = context.getWriter();
-                    writer.writeStartNode(context.getNamespaceURI(), variant.getKey());
-                    writer.writeStringAttribute("id", attributes.name());
-                    changed.forEach(change -> change.writeAttribute(writer));
-                    writer.writeEndNode();
-                    network.getVariantManager().setWorkingVariant(workingVariant);
+                if (!attributes.hasVariantDiff(network, context, variantId)) {
+                    continue;
                 }
+                Stream<TrackedAttribute<?>> changed = attributes.streamVariantDiff(network, context, variantId);
+                network.getVariantManager().setWorkingVariant(variantId);
+                TreeDataWriter writer = context.getWriter();
+                writer.writeStartNode(context.getNamespaceURI(), variant.getKey());
+                writer.writeStringAttribute("id", attributes.name());
+                changed.forEach(change -> change.writeAttribute(writer));
+                writer.writeEndNode();
+                network.getVariantManager().setWorkingVariant(workingVariant);
             }
         }
-    }
-
-    private static boolean variantDiff(TrackedAttribute<?> attribute, Network network, NetworkSerializerContext context, String variantId) {
-        String workingVariant = network.getVariantManager().getWorkingVariantId();
-        var originalAttributeValue = attribute.getter().get();
-        network.getVariantManager().setWorkingVariant(variantId);
-        var variantAttributeValue = attribute.getter().get();
-        network.getVariantManager().setWorkingVariant(workingVariant);
-        return !Objects.equals(originalAttributeValue, variantAttributeValue);
     }
 
     private static boolean ignoreEquipmentAtExport(Identifiable<?> identifiable, NetworkSerializerContext context) {

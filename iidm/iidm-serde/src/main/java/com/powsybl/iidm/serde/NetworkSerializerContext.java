@@ -87,7 +87,7 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
     record VariantCandidate<T extends Identifiable<T>>(T identifiable) { }
 
     <T extends Identifiable<T>> void registerVariantCandidate(String elementName, String elementId, Stream<TrackedAttribute<?>> trackedAttributes) {
-        exportedVariants.computeIfAbsent(elementName, k -> new ArrayList<>()).add(new TrackedAttribute.Group(elementId, trackedAttributes));
+        exportedVariants.computeIfAbsent(elementName, k -> new ArrayList<>()).add(new TrackedAttribute.Group(elementId, trackedAttributes.toList()));
     }
 
     public Optional<String> getExtensionVersion(String extensionName) {
