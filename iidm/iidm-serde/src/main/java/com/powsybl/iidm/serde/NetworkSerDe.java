@@ -520,6 +520,7 @@ public final class NetworkSerDe {
         if (exportedVariantIds.isEmpty()) {
             return;
         }
+        context.getWriter().writeStartNode(context.getVersion().getNamespaceURI(context.isValid()), "variants");
         context.getWriter().writeStartNodes();
         for (String variantId : exportedVariantIds) {
             context.getWriter().writeStartNode(context.getVersion().getNamespaceURI(context.isValid()), "variant");
@@ -528,6 +529,7 @@ public final class NetworkSerDe {
             context.getWriter().writeEndNode();
         }
         context.getWriter().writeEndNodes();
+        context.getWriter().writeEndNode();
     }
 
     private static void writeVariantAttributes(Network network, NetworkSerializerContext context, String variantId) {
