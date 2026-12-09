@@ -105,6 +105,9 @@ class SteadyStateHypothesisDifferenceWriteTest {
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> SteadyStateHypothesisExport.writeDifference(network, difference, writer, context, model));
         assertTrue(e.getMessage().contains("SSH difference export"));
+        // The writer of the second stage obeys the same rule
+        SteadyStateHypothesisWriter sshWriter = new SteadyStateHypothesisWriter(writer, context);
+        assertThrows(PowsyblException.class, () -> sshWriter.writeDifference(network, model, difference));
         writer.flush();
         assertEquals(xmlDeclarationSize, os.size());
     }

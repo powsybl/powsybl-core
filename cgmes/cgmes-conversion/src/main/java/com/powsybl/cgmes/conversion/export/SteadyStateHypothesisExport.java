@@ -56,7 +56,7 @@ public final class SteadyStateHypothesisExport {
     private static final String NO_PREFIX = "";
     private static final String SHARED_REGULATING_CONTROLS_DOC = "See the section \"Shared regulating controls\" "
         + "of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
-    private static final String SSH_DIFFERENCE_DOC = "See the section \"SSH difference export\" "
+    static final String SSH_DIFFERENCE_DOC = "See the section \"SSH difference export\" "
         + "of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
 
     private SteadyStateHypothesisExport() {
@@ -71,23 +71,18 @@ public final class SteadyStateHypothesisExport {
     public static void write(Network network, XMLStreamWriter writer, CgmesExportContext context, CgmesMetadataModel model) {
         SteadyStateHypothesisWriter sshWriter = new SteadyStateHypothesisWriter(writer, context);
         try {
-            DeferredCgmesObjectSink partialObjects = null;
             if (context.isPartialSshExport()) {
                 // A partial export collects the CGMES objects before it writes the header:
                 // it writes each object only once, and it writes nothing if an object can not be exported
-                partialObjects = new DeferredCgmesObjectSink();
+                DeferredCgmesObjectSink partialObjects = new DeferredCgmesObjectSink();
                 export(network, partialObjects, context);
-            }
-
-            sshWriter.writeRdfRoot();
-            sshWriter.writeModelDescription(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, model);
-
-            if (partialObjects != null) {
-                partialObjects.sendAll(sshWriter::write);
+                sshWriter.writeObjects(network, model, partialObjects.getObjects());
             } else {
+                sshWriter.writeRdfRoot();
+                sshWriter.writeModelDescription(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, model);
                 export(network, sshWriter::write, context);
+                sshWriter.writeEndDocument();
             }
-            sshWriter.writeEndDocument();
         } catch (XMLStreamException e) {
             throw new UncheckedXmlStreamException(e);
         }
@@ -99,11 +94,6 @@ public final class SteadyStateHypothesisExport {
      */
     public static void writeDifference(Network network, CgmesDifference difference, XMLStreamWriter writer, CgmesExportContext context,
                                        CgmesMetadataModel model) {
-        // A receiver applies a difference only on the model that it supersedes
-        if (model.getSupersedes().isEmpty()) {
-            throw new PowsyblException("The SSH difference can not be exported: its header has no superseded model. "
-                + "Set the id of the model that the difference changes with CgmesMetadataModel.addSupersedes. " + SSH_DIFFERENCE_DOC);
-        }
         try {
             new SteadyStateHypothesisWriter(writer, context).writeDifference(network, model, difference);
         } catch (XMLStreamException e) {
