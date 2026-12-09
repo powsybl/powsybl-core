@@ -646,9 +646,8 @@ public final class NetworkSerDe {
     private static List<String> resolveExportedVariants(Network network, NetworkSerializerContext context) {
         Set<String> exportedVariants = context.getOptions().getExportedVariants();
         if (exportedVariants.isEmpty()) {
-            return new ArrayList<>();
+            return Collections.emptyList();
         }
-        List<String> result = new ArrayList<>(exportedVariants.size()) { };
         IidmSerDeUtil.assertMinimumVersion(NETWORK_ROOT_ELEMENT_NAME, VARIANT_ROOT_ELEMENT_NAME, IidmSerDeUtil.ErrorMessage.NOT_SUPPORTED, IidmVersion.V_1_19, context);
         }
 
@@ -656,6 +655,7 @@ public final class NetworkSerDe {
                 exportedVariants.stream().sorted()
                 : exportedVariants.stream();
 
+        List<String> result = new ArrayList<>(exportedVariants.size()) { };
         var existingVariants = network.getVariantManager().getVariantIds();
         for (String variantId : sortedExportedVariants.toList()) {
             if (!existingVariants.contains(variantId)) {
