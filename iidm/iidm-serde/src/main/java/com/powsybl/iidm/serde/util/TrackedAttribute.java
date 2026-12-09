@@ -54,6 +54,10 @@ public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWrit
         return new TrackedAttribute<>(name, getter, TreeDataWriter::writeIntAttribute);
     }
 
+    public static TrackedAttribute<Integer> ofOptionalInt(String name, Supplier<Integer> getter) {
+        return new TrackedAttribute<>(name, getter, TreeDataWriter::writeOptionalIntAttribute);
+    }
+
     public static TrackedAttribute<String> ofString(String name, Supplier<String> getter) {
         return new TrackedAttribute<>(name, getter, TreeDataWriter::writeStringAttribute);
     }
