@@ -1012,6 +1012,16 @@ public interface VoltageLevel extends Container<VoltageLevel> {
     }
 
     /**
+     * The bus/breaker view this voltage level has in its current state when none of its switches is considered as
+     * retained in a node/breaker topology: same as {@link #computeHypotheticalView} for the bus/breaker view, with
+     * the current positions of the switches and connections of the terminals. An implementation may keep it as long as
+     * the topology of the voltage level does not change: the result must not be modified.
+     */
+    default HypotheticalViewData getBusBreakerViewWithoutRetainedSwitch() {
+        return computeHypotheticalView(true, Switch::isOpen, aSwitch -> false, Terminal::isConnected);
+    }
+
+    /**
      * Get a stream on all the Areas that this voltage level belongs to.
      *
      * @return all the areas

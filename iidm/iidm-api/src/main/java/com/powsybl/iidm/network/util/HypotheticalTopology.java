@@ -624,10 +624,42 @@ public final class HypotheticalTopology {
      * @param isRetained tells whether a switch is considered as retained
      */
     public static HypotheticalTopology computeBusBreakerView(Network network, TopologyHypothesis hypothesis, Predicate<Switch> isRetained) {
-        return compute(network, hypothesis, true, Objects.requireNonNull(isRetained));
+        return compute(network, hypothesis, true, Objects.requireNonNull(isRetained), null);
+    }
+
+    /**
+     * Same as {@link #computeBusBreakerView(Network, TopologyHypothesis, Predicate)}, the retained switches being
+     * given by their ids. As the retained switches are known without testing every switch, the voltage levels which
+     * have none and which the hypothesis does not change are not computed again for this view: their bus/breaker view
+     * without any retained switch only depends on the network, which keeps it as long as its topology does not change.
+     *
+     * @param network           the network, which is not modified
+     * @param hypothesis        the topological changes to consider
+     * @param retainedSwitchIds ids of the switches considered as retained
+     */
+    public static HypotheticalTopology computeBusBreakerView(Network network, TopologyHypothesis hypothesis, Set<String> retainedSwitchIds) {
+        Objects.requireNonNull(network);
+        Objects.requireNonNull(retainedSwitchIds);
+        Set<VoltageLevel> voltageLevelsWithRetainedSwitches = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (String switchId : retainedSwitchIds) {
+            Switch aSwitch = network.getSwitch(switchId);
+            if (aSwitch != null) {
+                voltageLevelsWithRetainedSwitches.add(aSwitch.getVoltageLevel());
+            }
+        }
+        return compute(network, hypothesis, true, aSwitch -> retainedSwitchIds.contains(aSwitch.getId()), voltageLevelsWithRetainedSwitches);
     }
 
     private static HypotheticalTopology compute(Network network, TopologyHypothesis hypothesis, boolean busBreakerView, Predicate<Switch> isRetained) {
+        return compute(network, hypothesis, busBreakerView, isRetained, null);
+    }
+
+    /**
+     * @param voltageLevelsWithRetainedSwitches for a bus/breaker view, the voltage levels which have retained switches,
+     *                                          null if they are not known
+     */
+    private static HypotheticalTopology compute(Network network, TopologyHypothesis hypothesis, boolean busBreakerView, Predicate<Switch> isRetained,
+                                                Set<VoltageLevel> voltageLevelsWithRetainedSwitches) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(hypothesis);
         HypotheticalTopology topology = new HypotheticalTopology(network, busBreakerView, isRetained);
@@ -652,10 +684,17 @@ public final class HypotheticalTopology {
             // computed again
             if (busBreakerView || voltageLevelsToRecompute.contains(voltageLevel)) {
                 List<HypotheticalBus> voltageLevelBuses = new ArrayList<>();
-                VoltageLevel.HypotheticalViewData viewData = voltageLevel.computeHypotheticalView(busBreakerView,
-                    aSwitch -> topology.switchOpen.getOrDefault(aSwitch.getId(), aSwitch.isOpen()),
-                    isRetained,
-                    terminal -> topology.terminalConnected.getOrDefault(terminal, terminal.isConnected()));
+                // a voltage level without retained switch and which the hypothesis does not change has the
+                // bus/breaker view the network keeps for it
+                boolean unchanged = voltageLevelsWithRetainedSwitches != null
+                    && !voltageLevelsWithRetainedSwitches.contains(voltageLevel)
+                    && !voltageLevelsToRecompute.contains(voltageLevel);
+                VoltageLevel.HypotheticalViewData viewData = unchanged
+                    ? voltageLevel.getBusBreakerViewWithoutRetainedSwitch()
+                    : voltageLevel.computeHypotheticalView(busBreakerView,
+                        aSwitch -> topology.switchOpen.getOrDefault(aSwitch.getId(), aSwitch.isOpen()),
+                        isRetained,
+                        terminal -> topology.terminalConnected.getOrDefault(terminal, terminal.isConnected()));
                 for (VoltageLevel.HypotheticalBusData busData : viewData.buses()) {
                     HypotheticalBus bus = topology.new HypotheticalBus(topology.buses.size(), voltageLevel, busData.id(), busData.name(),
                         Collections.unmodifiableList(busData.terminals()), null);

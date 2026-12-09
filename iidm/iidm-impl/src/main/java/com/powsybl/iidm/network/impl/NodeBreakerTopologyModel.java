@@ -80,6 +80,9 @@ class NodeBreakerTopologyModel extends AbstractTopologyModel {
         final CalculatedBusBreakerTopology calculatedBusBreakerTopology
                 = new CalculatedBusBreakerTopology();
 
+        // bus/breaker view without any retained switch, see getBusBreakerViewWithoutRetainedSwitch
+        volatile VoltageLevel.HypotheticalViewData busBreakerViewWithoutRetainedSwitch;
+
         @Override
         public VariantImpl copy() {
             return new VariantImpl();
@@ -574,6 +577,7 @@ class NodeBreakerTopologyModel extends AbstractTopologyModel {
 
     @Override
     public void invalidateCache(boolean exceptBusBreakerView) {
+        variants.get().busBreakerViewWithoutRetainedSwitch = null;
         if (!exceptBusBreakerView) {
             variants.get().calculatedBusBreakerTopology.invalidateCache();
             getNetwork().getBusBreakerView().invalidateCache();
@@ -615,6 +619,18 @@ class NodeBreakerTopologyModel extends AbstractTopologyModel {
             }
         }
         return buses;
+    }
+
+    @Override
+    public VoltageLevel.HypotheticalViewData getBusBreakerViewWithoutRetainedSwitch() {
+        // kept as long as the topology of the voltage level does not change in the working variant (invalidateCache)
+        VariantImpl variant = variants.get();
+        VoltageLevel.HypotheticalViewData viewData = variant.busBreakerViewWithoutRetainedSwitch;
+        if (viewData == null) {
+            viewData = super.getBusBreakerViewWithoutRetainedSwitch();
+            variant.busBreakerViewWithoutRetainedSwitch = viewData;
+        }
+        return viewData;
     }
 
     @Override
