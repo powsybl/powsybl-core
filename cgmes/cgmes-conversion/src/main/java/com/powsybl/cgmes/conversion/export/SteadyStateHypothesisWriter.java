@@ -13,10 +13,12 @@ import com.powsybl.cgmes.model.statement.CgmesDifference;
 import com.powsybl.cgmes.model.statement.CgmesDifferenceXmlWriter;
 import com.powsybl.cgmes.model.statement.CgmesObject;
 import com.powsybl.cgmes.model.statement.CgmesObjectXmlWriter;
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.iidm.network.Network;
 
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
+import java.util.Collection;
 
 import static com.powsybl.cgmes.model.CgmesNamespace.DM_NAMESPACE;
 
@@ -48,10 +50,32 @@ public final class SteadyStateHypothesisWriter extends AbstractCgmesWriter {
     }
 
     /**
+     * Write the given objects as a complete file of the CGMES Steady State Hypothesis profile:
+     * the RDF root, the FullModel element with the metadata of the given model, and the objects, in the given order.
+     * Use it to write the objects of {@link SteadyStateHypothesisExport#export}, or a subset of them.
+     */
+    public void writeObjects(Network network, CgmesMetadataModel model, Collection<CgmesObject> objects) throws XMLStreamException {
+        writeRdfRoot();
+        writeModelDescription(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, model);
+        for (CgmesObject cgmesObject : objects) {
+            write(cgmesObject);
+        }
+        writeEndDocument();
+    }
+
+    /**
      * Write the given difference as a complete difference model of the CGMES Steady State Hypothesis profile:
      * the RDF root, the DifferenceModel element with the metadata of the given model, and the containers of the differences.
+     *
+     * @throws PowsyblException if the given model has no superseded model. Nothing is written then.
      */
     public void writeDifference(Network network, CgmesMetadataModel model, CgmesDifference difference) throws XMLStreamException {
+        // A receiver applies a difference only on the model that it supersedes
+        if (model.getSupersedes().isEmpty()) {
+            throw new PowsyblException("The SSH difference can not be exported: its header has no superseded model. "
+                + "Set the id of the model that the difference changes with CgmesMetadataModel.addSupersedes. "
+                + SteadyStateHypothesisExport.SSH_DIFFERENCE_DOC);
+        }
         writer.setPrefix("dm", DM_NAMESPACE);
         writeRdfRoot();
         writer.writeNamespace("dm", DM_NAMESPACE);
