@@ -109,7 +109,7 @@ Remedial actions can be *preventive* or *curative*:
 - curative: these actions are implemented after a violation occurs, for example, if the flow of the monitored line is
   greater than `100%`.
 
-Note: you can find the current list of remedial actions implemented in the PowSyBl Open Load Flow security analysis provider in the [PowSyBl Open Load Flow documentation](inv:powsyblopenloadflow:*:*#security/inputs).
+Note: you can find the current list of remedial actions implemented in the PowSyBl Open Load Flow security analysis provider in the [PowSyBl Open Load Flow documentation](inv:powsyblnetworkanalysis:*:*#security/inputs).
 
 (security-conditions)=
 #### Conditions
@@ -451,7 +451,7 @@ The following example is a result of a security analysis with remedial action, e
 ## Implementations
 
 The following power flow implementations are supported:
-- [PowSyBl OpenLoadFlow](inv:powsyblopenloadflow:*:*#security/security)
+- [PowSyBl OpenLoadFlow](inv:powsyblnetworkanalysis:*:*#security/security)
 - [Dynaflow](inv:powsybldynawo:*:*#security_analysis/index)
 
 ## Going further

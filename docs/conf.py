@@ -128,7 +128,7 @@ todo_include_todos = True
 
 # Links to external documentations
 intersphinx_mapping = {
-    "powsyblopenloadflow": ("https://powsybl.readthedocs.io/projects/powsybl-open-loadflow/en/latest/", None),
+    "powsyblnetworkanalysis": ("https://powsybl.readthedocs.io/projects/powsybl-network-analysis/en/latest/", None),
     "powsybldynawo": ("https://powsybl.readthedocs.io/projects/powsybl-dynawo/en/latest/", None),
     "powsybldiagram": ("https://powsybl.readthedocs.io/projects/powsybl-diagram/latest/", None),
     "powsybltutorials": ("https://powsybl.readthedocs.io/projects/powsybl-tutorials/en/latest/", None),
