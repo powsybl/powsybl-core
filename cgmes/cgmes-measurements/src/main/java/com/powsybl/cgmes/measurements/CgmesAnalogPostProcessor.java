@@ -23,6 +23,7 @@ import static com.powsybl.iidm.network.extensions.Measurement.Type.*;
 
 /**
  * @author Miora Ralambotiana {@literal <miora.ralambotiana at rte-france.com>}
+ * @author Šime Pavlić {@literal <sime.pavlic at kickstage.com>}
  */
 public final class CgmesAnalogPostProcessor {
 

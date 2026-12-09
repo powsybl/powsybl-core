@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 
 /**
  * @author Miora Ralambotiana {@literal <miora.ralambotiana at rte-france.com>}
+ * @author Šime Pavlić {@literal <sime.pavlic at kickstage.com>}
  */
 @AutoService(CgmesImportPostProcessor.class)
 public class CgmesMeasurementsPostProcessor implements CgmesImportPostProcessor {

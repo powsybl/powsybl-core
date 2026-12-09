@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Miora Ralambotiana {@literal <miora.ralambotiana at rte-france.com>}
+ * @author Šime Pavlić {@literal <sime.pavlic at kickstage.com>}
  */
 class CgmesMeasurementsTest {
 
