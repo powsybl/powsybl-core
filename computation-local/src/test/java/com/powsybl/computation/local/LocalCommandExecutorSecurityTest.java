@@ -216,7 +216,9 @@ class LocalCommandExecutorSecurityTest {
         int exitCode = executor.execute("echo a", 5, List.of(), outFile, errFile, tempDir, Map.of());
         assertEquals(1, exitCode);
         assertTrue(Files.readString(outFile).isEmpty());
-        assertFalse(Files.readString(errFile).isEmpty());
+        // cmd.exe writes its error message in the OEM code page which may not be valid UTF-8: check the byte size rather than decoding the content.
+        // Checking the byte size handles any encoding. More than 3 bytes so that a lone line break ("\r\n") is not mistaken for actual content.
+        assertTrue(Files.size(errFile) > 3);
     }
 
     // Injection via environment variable name: a name sits before the '=' assignment
