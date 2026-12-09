@@ -7,11 +7,15 @@
  */
 package com.powsybl.cgmes.conversion.export;
 
+import com.powsybl.cgmes.model.CgmesMetadataModel;
+import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.cgmes.model.statement.CgmesObject;
 import com.powsybl.cgmes.model.statement.CgmesObjectXmlWriter;
+import com.powsybl.iidm.network.Network;
 
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
+import java.util.Collection;
 
 /**
  * <p>The serialization of the CGMES Steady State Hypothesis profile.</p>
@@ -38,5 +42,19 @@ public final class SteadyStateHypothesisWriter extends AbstractCgmesWriter {
      */
     public void write(CgmesObject cgmesObject) throws XMLStreamException {
         objectWriter.write(cgmesObject);
+    }
+
+    /**
+     * Write the given objects as a complete file of the CGMES Steady State Hypothesis profile:
+     * the RDF root, the FullModel element with the metadata of the given model, and the objects, in the given order.
+     * Use it to write the objects of {@link SteadyStateHypothesisExport#export}, or a subset of them.
+     */
+    public void writeObjects(Network network, CgmesMetadataModel model, Collection<CgmesObject> objects) throws XMLStreamException {
+        writeRdfRoot();
+        writeModelDescription(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, model);
+        for (CgmesObject cgmesObject : objects) {
+            write(cgmesObject);
+        }
+        writeEndDocument();
     }
 }
