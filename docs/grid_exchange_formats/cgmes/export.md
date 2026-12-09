@@ -345,6 +345,14 @@ SteadyStateHypothesisExport.export(network, objects::add, context);
 List<CgmesStatement> statements = objects.stream().flatMap(o -> o.statements().stream()).toList();
 ```
 
+To write these objects as an SSH file, give them to `SteadyStateHypothesisWriter.writeObjects`, with the model of the header.
+The file is the same as the file of `write`, and the export runs only once.
+You can also write a subset of the objects:
+
+```java
+new SteadyStateHypothesisWriter(writer, context).writeObjects(network, model, objects);
+```
+
 ### Apply a partial SSH file
 
 The receiver applies a partial SSH file with the network update.

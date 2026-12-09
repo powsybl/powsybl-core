@@ -10,6 +10,7 @@ package com.powsybl.cgmes.conversion.export;
 import com.powsybl.cgmes.conversion.CgmesExport;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesSubset;
+import com.powsybl.cgmes.model.statement.CgmesDifference;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Network;
@@ -127,6 +128,12 @@ class SteadyStateHypothesisDifferenceWriteTest {
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> SteadyStateHypothesisExport.write(network, writer, context));
         assertTrue(e.getMessage().contains("SSH difference export"));
+        // The writer of the second stage obeys the same rule
+        CgmesDifference difference = SteadyStateHypothesisExport.exportDifference(network, context);
+        CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, true);
+        model.clearSupersedes();
+        SteadyStateHypothesisWriter sshWriter = new SteadyStateHypothesisWriter(writer, context);
+        assertThrows(PowsyblException.class, () -> sshWriter.writeDifference(network, model, difference));
         writer.flush();
         assertEquals("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", os.toString(StandardCharsets.UTF_8).strip());
     }
