@@ -345,6 +345,14 @@ SteadyStateHypothesisExport.export(network, objects::add, context);
 List<CgmesStatement> statements = objects.stream().flatMap(o -> o.statements().stream()).toList();
 ```
 
+To write these objects as an SSH file, give them to `SteadyStateHypothesisWriter.writeObjects`, with the model of the header.
+The file is the same as the file of `write`, and the export runs only once.
+You can also write a subset of the objects:
+
+```java
+new SteadyStateHypothesisWriter(writer, context).writeObjects(network, model, objects);
+```
+
 ### Apply a partial SSH file
 
 The receiver applies a partial SSH file with the network update.
@@ -362,6 +370,10 @@ network.update(new GenericReadOnlyDataSource(directory, "partial"), properties);
 An SSH difference file contains the recorded changes of a network as a difference model (IEC 61970-552).
 For each changed CGMES object, it gives the SSH data before the changes (the reverse differences) and after the changes (the forward differences).
 A receiver that has the SSH data before the changes removes the reverse differences and adds the forward differences.
+
+Here "SSH" is the profile of the data, not a type of file. Both exports write SSH data, in two types of files:
+- A [partial SSH file](#cgmes-partial-ssh-export) is a full model (`md:FullModel`). It contains the SSH data of the changed objects after the changes.
+- An SSH difference file is a difference model (`dm:DifferenceModel`). It contains the SSH data of the changed objects before and after the changes.
 
 ### Export of the recorded changes
 
@@ -434,6 +446,9 @@ A difference supports the [supported changes](#supported-changes) of a partial S
 With `IGNORE`, an ignored change is not in the difference, but the reverse difference still uses its old value.
 For example, if you change the minimum active power and the target active power of a generator, the difference contains the change of the target active power.
 Its reverse difference has the `operatingMode` that the generator had with the old minimum active power.
+The generator is in the reverse and in the forward differences, with all its properties and without its class.
+Thus the receiver reads a modification of the `operatingMode`, not an addition or a removal of an object:
+in a difference model, an added object is only in the forward differences, and a removed object is only in the reverse differences, each with its class.
 
 A difference cannot contain an identifiable in these cases:
 - An old value that the identifiable needs is unknown: the old value of the event is null, or the changes created an extension whose data did not exist before. For example, the changes create the `ActivePowerControl` of a generator that has no normal participation factor: the generating unit did not exist before the changes.
@@ -452,6 +467,14 @@ Use the objects or the statements to give the changes to a tool that does not re
 CgmesDifference difference = SteadyStateHypothesisExport.exportDifference(network, context);
 List<CgmesStatement> reverse = difference.reverseStatements();
 List<CgmesStatement> forward = difference.forwardStatements();
+```
+
+To write this difference as an SSH difference file, give it to `SteadyStateHypothesisWriter.writeDifference`, with the model of the header.
+The file is the same as the file of `write`, and the difference is calculated only once.
+You can also write a difference that you build or filter. As in `write`, the export fails if the header has no superseded model:
+
+```java
+new SteadyStateHypothesisWriter(writer, context).writeDifference(network, model, difference);
 ```
 
 ## Topology kind
