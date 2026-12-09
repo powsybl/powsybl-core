@@ -648,7 +648,9 @@ public final class NetworkSerDe {
         if (exportedVariants.isEmpty()) {
             return Collections.emptyList();
         }
-        IidmSerDeUtil.assertMinimumVersion(NETWORK_ROOT_ELEMENT_NAME, VARIANT_ROOT_ELEMENT_NAME, IidmSerDeUtil.ErrorMessage.NOT_SUPPORTED, IidmVersion.V_1_19, context);
+        if (context.getVersion().compareTo(IidmVersion.V_1_19) < 0) {
+            IidmSerDeUtil.assertMinimumVersion(NETWORK_ROOT_ELEMENT_NAME, VARIANT_ROOT_ELEMENT_NAME, IidmSerDeUtil.ErrorMessage.NOT_SUPPORTED, IidmVersion.V_1_19, context);
+            return Collections.emptyList();
         }
 
         Stream<String> sortedExportedVariants = context.getOptions().isSorted() ?
