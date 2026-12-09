@@ -462,6 +462,14 @@ List<CgmesStatement> reverse = difference.reverseStatements();
 List<CgmesStatement> forward = difference.forwardStatements();
 ```
 
+To write this difference as an SSH difference file, give it to `SteadyStateHypothesisWriter.writeDifference`, with the model of the header.
+The file is the same as the file of `write`, and the difference is calculated only once.
+You can also write a difference that you build or filter. As in `write`, the export fails if the header has no superseded model:
+
+```java
+new SteadyStateHypothesisWriter(writer, context).writeDifference(network, model, difference);
+```
+
 ## Topology kind
 
 The elements written in the exported files depend on the topology kind of the export and on the CIM version.
