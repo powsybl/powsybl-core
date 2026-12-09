@@ -10,6 +10,7 @@ package com.powsybl.cgmes.conversion;
 import com.powsybl.cgmes.conversion.export.CgmesExportContext;
 import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior;
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisExport;
+import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisWriter;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
 import com.powsybl.cgmes.extensions.CgmesTapChanger;
 import com.powsybl.cgmes.extensions.CgmesTapChangers;
@@ -22,13 +23,23 @@ import com.powsybl.cgmes.model.statement.CgmesObjectChange;
 import com.powsybl.cgmes.model.statement.CgmesProperty;
 import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.datasource.MemDataSource;
+import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
+import com.powsybl.commons.report.ReportNode;
+import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamWriter;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -36,12 +47,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.Set;
 
 /**
  * Import an SSH difference model into a network.
  *
  * <p>{@link #plan} checks the difference and makes the changes to apply. It writes nothing to the network.
+ * {@link #apply} writes the changes of a plan to the network.
  * The import supports only the content of the SSH difference export: the SSH profile,
  * and the objects and properties of the partial SSH export of the network.
  * The reference of the plan is this export: the current object of each subject is the object of the export of the network now.</p>
@@ -54,6 +67,11 @@ public final class CgmesDifferenceImport {
 
     private static final String SUPPORTED_CONTENT_DOC = "The import supports only the content of the SSH difference export. "
         + "See the section \"SSH difference export\" of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
+
+    /**
+     * The name of the partial SSH file that the apply gives to the SSH update. The CGMES import finds the SSH subset by the "_SSH" in the name.
+     */
+    private static final String PARTIAL_SSH_FILE_NAME = "difference_SSH.xml";
 
     private CgmesDifferenceImport() {
     }
@@ -93,9 +111,7 @@ public final class CgmesDifferenceImport {
         Objects.requireNonNull(network);
         Objects.requireNonNull(difference);
         Objects.requireNonNull(behavior);
-        if (difference.header().getId() == null) {
-            throw new PowsyblException("The difference model can not be imported: its header has no id");
-        }
+        checkId(difference.header());
         // The context of the export of the current objects: it gives the CIM version of the network
         CgmesExportContext context = new CgmesExportContext(network);
         String sshProfile = CgmesNamespace.getCim(context.getCimVersion()).getProfileUri(CgmesSubset.STEADY_STATE_HYPOTHESIS.getIdentifier());
@@ -112,6 +128,92 @@ public final class CgmesDifferenceImport {
             }
         }
         return new CgmesDifferencePlan(difference, changes);
+    }
+
+    /**
+     * Apply the changes of a plan to the network, with the SSH update of the CGMES import.
+     * <ol>
+     *     <li>The difference of the plan must supersede the SSH model of the network. Thus the same plan can not apply two times.</li>
+     *     <li>The method writes the target objects of the plan as a partial SSH file in memory,
+     *     with a header that gives the SSH model of the network after the apply, and the dates of the difference.</li>
+     *     <li>The SSH update of the CGMES import reads this file with {@link CgmesImport#USE_PREVIOUS_VALUES_DURING_UPDATE},
+     *     so the elements without a target object keep their SSH values.
+     *     The update sets the state variables of all the elements again.
+     *     It also emits the events of the IIDM setters to the listeners of the network.</li>
+     * </ol>
+     * A plan without changes changes only the SSH model, the dates and the state variables of the network.
+     * The method does not compare the network with the reverse values again: it overwrites a change of the network after the plan.
+     * The method has no rollback yet: if the update fails, a part of the changes can stay in the network.
+     * It does not check the network after the update.
+     *
+     * @param network the network that receives the difference: the network of the plan
+     * @param plan the plan of the difference, from {@link #plan}
+     * @param reportNode the report node of the update
+     * @throws PowsyblException if the header of the difference has no id, or if the difference does not supersede the SSH model of the network
+     */
+    public static void apply(Network network, CgmesDifferencePlan plan, ReportNode reportNode) {
+        Objects.requireNonNull(network);
+        Objects.requireNonNull(plan);
+        Objects.requireNonNull(reportNode);
+        CgmesDifferenceModel difference = plan.difference();
+        checkId(difference.header());
+        checkSupersedes(network, difference.header());
+
+        CgmesExportContext context = new CgmesExportContext(network);
+        CgmesMetadataModel sshModel = sshModelAfterTheApply(network, difference, context);
+        MemDataSource partialSsh = new MemDataSource();
+        try (OutputStream os = partialSsh.newOutputStream(PARTIAL_SSH_FILE_NAME, false)) {
+            XMLStreamWriter writer = XmlUtil.initializeWriter(false, null, os);
+            SteadyStateHypothesisWriter sshWriter = new SteadyStateHypothesisWriter(writer, context);
+            sshWriter.writeRdfRoot();
+            sshWriter.writeModelDescription(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, sshModel);
+            for (CgmesObjectChange change : plan.changes()) {
+                sshWriter.write(change.forward());
+            }
+            sshWriter.writeEndDocument();
+            writer.close();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (XMLStreamException e) {
+            throw new UncheckedXmlStreamException(e);
+        }
+
+        Properties parameters = new Properties();
+        parameters.put(CgmesImport.USE_PREVIOUS_VALUES_DURING_UPDATE, "true");
+        new CgmesImport().update(network, partialSsh, parameters, reportNode);
+    }
+
+    /**
+     * The SSH model of the network after the apply of the difference, and the dates of the update.
+     * The SSH update reads them from the header of the partial SSH file. Thus they become:
+     * <ul>
+     *     <li>the SSH model of the {@link CgmesMetadataModels} of the network: the current SSH model,
+     *     with the id, the version, the description and the superseded models of the difference.
+     *     Its profiles, its dependencies and its modeling authority set stay. Thus the next difference supersedes this difference;</li>
+     *     <li>the case date of the network: the scenario time of the difference;</li>
+     *     <li>the forecast distance of the network: the time from the creation of the difference to its scenario time.</li>
+     * </ul>
+     * A date that the difference does not give keeps the instant of the network.
+     * The header contains the dates in UTC and to the second, so the case date is in UTC and to the second.
+     */
+    private static CgmesMetadataModel sshModelAfterTheApply(Network network, CgmesDifferenceModel difference, CgmesExportContext context) {
+        CgmesMetadataModel header = difference.header();
+        CgmesMetadataModel sshModel = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, false)
+            .setId(header.getId())
+            .setVersion(header.getVersion())
+            .setDescription(header.getDescription())
+            .clearSupersedes()
+            .addSupersedes(header.getSupersedes());
+        ZonedDateTime scenarioTime = difference.scenarioTime() != null ? difference.scenarioTime() : network.getCaseDate();
+        ZonedDateTime created = difference.created() != null ? difference.created() : scenarioTime.minusMinutes(network.getForecastDistance());
+        context.setScenarioTime(scenarioTime).setModelCreated(created);
+        return sshModel;
+    }
+
+    private static void checkId(CgmesMetadataModel header) {
+        if (header.getId() == null) {
+            throw new PowsyblException("The difference model can not be imported: its header has no id");
+        }
     }
 
     private static void checkProfiles(CgmesMetadataModel header, String sshProfile, UnsupportedChangeBehavior behavior) {

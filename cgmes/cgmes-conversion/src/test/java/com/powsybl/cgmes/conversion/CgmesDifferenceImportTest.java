@@ -27,6 +27,7 @@ import com.powsybl.cgmes.model.statement.CgmesObjectChange;
 import com.powsybl.cgmes.model.statement.CgmesProperty;
 import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Load;
@@ -38,9 +39,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL;
 import static com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior.IGNORE;
@@ -48,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * The plan of the import of an SSH difference model checks the difference and writes nothing to the network.
+ * The apply writes the changes of the plan to the network.
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
@@ -512,5 +517,164 @@ class CgmesDifferenceImportTest {
         List<CgmesStatement> forward = List.of(type(subject, "ConformLoad"), literal(subject, P, "610"));
         assertUnsupported(difference(reverse, forward),
             "the difference gives the class [EnergyConsumer, ConformLoad] to the object " + subject + ", but its class in the network is EnergyConsumer");
+    }
+
+    // The apply
+
+    /**
+     * The difference of the active power of the load, from one value to another, with the given header and no dates.
+     */
+    private CgmesDifferenceModel chainDifference(String id, String supersedes, String reverseP, String forwardP) {
+        String subject = "_" + load.getId();
+        String q = value(loadObject, Q);
+        return new CgmesDifferenceModel(header(id, Set.of(supersedes), sshProfile), null, null,
+            List.of(literal(subject, P, reverseP), literal(subject, Q, q)),
+            List.of(literal(subject, P, forwardP), literal(subject, Q, q)));
+    }
+
+    private static void planAndApply(Network network, CgmesDifferenceModel difference) {
+        CgmesDifferenceImport.apply(network, CgmesDifferenceImport.plan(network, difference, FAIL), ReportNode.NO_OP);
+    }
+
+    private CgmesMetadataModel sshModel() {
+        return network.getExtension(CgmesMetadataModels.class).getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElseThrow();
+    }
+
+    /**
+     * The subset, the id and the version of each model of the network that is not the SSH model.
+     */
+    private Set<String> otherModels() {
+        return network.getExtension(CgmesMetadataModels.class).getModels().stream()
+            .filter(m -> m.getSubset() != CgmesSubset.STEADY_STATE_HYPOTHESIS)
+            .map(m -> m.getSubset() + " " + m.getId() + " " + m.getVersion())
+            .collect(Collectors.toSet());
+    }
+
+    @Test
+    void applyChangesTheNetwork() {
+        planAndApply(network, loadDifference());
+
+        assertEquals(610.0, load.getP0());
+    }
+
+    @Test
+    void sshModelTakesTheIdTheVersionTheDescriptionAndTheSupersedesOfTheDifference() {
+        CgmesMetadataModel before = sshModel();
+        Set<String> profiles = Set.copyOf(before.getProfiles());
+        Set<String> dependentOn = Set.copyOf(before.getDependentOn());
+        String modelingAuthoritySet = before.getModelingAuthoritySet();
+        Set<String> otherModels = otherModels();
+        CgmesDifferenceModel difference = loadDifference();
+        difference.header().setDescription("The difference").setVersion(7);
+
+        planAndApply(network, difference);
+
+        CgmesMetadataModel after = sshModel();
+        assertEquals(DIFFERENCE_ID, after.getId());
+        assertEquals(7, after.getVersion());
+        assertEquals("The difference", after.getDescription());
+        assertEquals(Set.of(sshModelId), after.getSupersedes());
+        assertEquals(profiles, after.getProfiles());
+        assertEquals(dependentOn, after.getDependentOn());
+        assertEquals(modelingAuthoritySet, after.getModelingAuthoritySet());
+        assertEquals(otherModels, otherModels());
+    }
+
+    @Test
+    void caseDateTakesTheScenarioTimeOfTheDifferenceInUtc() {
+        ZonedDateTime scenarioTime = ZonedDateTime.parse("2026-12-09T10:00:00+01:00");
+        ZonedDateTime created = ZonedDateTime.parse("2026-12-09T09:00:00+01:00");
+        CgmesDifferenceModel difference = loadDifference();
+
+        planAndApply(network, new CgmesDifferenceModel(difference.header(), scenarioTime, created, difference.reverse(), difference.forward()));
+
+        assertEquals(scenarioTime.toInstant(), network.getCaseDate().toInstant());
+        assertEquals(ZoneOffset.UTC, network.getCaseDate().getOffset());
+        assertEquals(60, network.getForecastDistance());
+    }
+
+    @Test
+    void differenceWithoutDatesKeepsTheInstantToTheSecondAndTheForecastDistance() {
+        network.setCaseDate(ZonedDateTime.parse("2026-12-09T10:00:00.123+01:00"));
+        network.setForecastDistance(30);
+
+        planAndApply(network, loadDifference());
+
+        assertEquals(ZonedDateTime.parse("2026-12-09T09:00:00Z").toInstant(), network.getCaseDate().toInstant());
+        assertEquals(ZoneOffset.UTC, network.getCaseDate().getOffset());
+        assertEquals(30, network.getForecastDistance());
+    }
+
+    @Test
+    void planWithoutChangesChangesOnlyTheSshModel() {
+        String p = value(loadObject, P);
+        CgmesDifferenceModel noChange = chainDifference(DIFFERENCE_ID, sshModelId, p, p);
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, noChange, FAIL);
+        assertTrue(plan.changes().isEmpty());
+
+        CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP);
+
+        assertEquals(DIFFERENCE_ID, sshModel().getId());
+        assertEquals(600.0, load.getP0());
+        planAndApply(network, chainDifference("urn:uuid:second", DIFFERENCE_ID, p, "610"));
+        assertEquals(610.0, load.getP0());
+    }
+
+    /**
+     * The SSH update sets the state variables of all the elements again, also of the elements without a change.
+     */
+    @Test
+    void applyResetsTheStateVariablesOfAnElementWithoutChange() {
+        Generator generator = network.getGenerators().iterator().next();
+        generator.getTerminal().setP(-123.0);
+
+        planAndApply(network, loadDifference());
+
+        assertNotEquals(-123.0, generator.getTerminal().getP());
+    }
+
+    @Test
+    void applyOfAPlanWithoutIdFails() {
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadDifference(), FAIL);
+        CgmesMetadataModel header = new CgmesMetadataModelImpl(CgmesSubset.UNKNOWN, "powsybl.org")
+            .setVersion(2)
+            .addSupersedes(sshModelId)
+            .setProfile(sshProfile);
+        CgmesDifferencePlan planWithoutId = new CgmesDifferencePlan(
+            new CgmesDifferenceModel(header, null, null, plan.difference().reverse(), plan.difference().forward()), plan.changes());
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, planWithoutId, ReportNode.NO_OP));
+
+        assertEquals("The difference model can not be imported: its header has no id", e.getMessage());
+        assertEquals(600.0, load.getP0());
+    }
+
+    /**
+     * T5, chain part: the second difference supersedes the first one, and it applies.
+     * A difference that supersedes the SSH model of before the first difference fails.
+     */
+    @Test
+    void secondDifferenceOfAChainApplies() {
+        planAndApply(network, chainDifference("urn:uuid:first", sshModelId, value(loadObject, P), "610"));
+
+        planAndApply(network, chainDifference("urn:uuid:second", "urn:uuid:first", "610", "620"));
+
+        assertEquals(620.0, load.getP0());
+        assertEquals("urn:uuid:second", sshModel().getId());
+        CgmesDifferenceModel oldBase = chainDifference("urn:uuid:third", sshModelId, "620", "630");
+        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.plan(network, oldBase, FAIL));
+        assertEquals("The difference model urn:uuid:third supersedes [" + sshModelId + "], but the SSH model of the network is urn:uuid:second", e.getMessage());
+    }
+
+    @Test
+    void samePlanDoesNotApplyTwoTimes() {
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadDifference(), FAIL);
+        CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP);
+        load.setP0(600.0);
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
+
+        assertEquals("The difference model urn:uuid:difference supersedes [" + sshModelId + "], but the SSH model of the network is urn:uuid:difference", e.getMessage());
+        assertEquals(600.0, load.getP0());
     }
 }
