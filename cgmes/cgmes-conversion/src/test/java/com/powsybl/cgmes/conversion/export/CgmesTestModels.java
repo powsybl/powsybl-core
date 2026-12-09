@@ -7,7 +7,11 @@
  */
 package com.powsybl.cgmes.conversion.export;
 
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.datasource.MemDataSource;
+import com.powsybl.commons.report.ReportNode;
+import com.powsybl.commons.report.ReportNodeAdder;
+import com.powsybl.commons.report.ReportNodeNoOp;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
@@ -26,6 +30,11 @@ import java.util.regex.Pattern;
 
 import static com.powsybl.cgmes.conversion.Conversion.PROPERTY_REGULATING_CONTROL;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.RETURNS_SELF;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.when;
 
 /**
  * CGMES models for the tests of the SSH export, built from networks in code.
@@ -168,6 +177,29 @@ public final class CgmesTestModels {
             }
         }
         return data.toString();
+    }
+
+    /**
+     * The whole XIIDM of the network: also the state variables, the case date, the properties and the extensions.
+     */
+    public static String xiidm(Network network) {
+        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        NetworkSerDe.write(network, os);
+        return os.toString(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * A report node that throws when the SSH update starts the fix of the boundary lines.
+     * The update reaches this step ({@code CgmesReports.fixingBoundaryLinesIssuesReport} in {@code Conversion.update})
+     * after the update of all the equipment, so the failure is in the middle of the update.
+     */
+    public static ReportNode failingReportNode() {
+        ReportNodeAdder adder = mock(ReportNodeAdder.class, RETURNS_SELF);
+        when(adder.withMessageTemplate("core.cgmes.conversion.fixingBoundaryLinesIssues")).thenThrow(new PowsyblException("Failure in the update"));
+        when(adder.add()).thenReturn(ReportNode.NO_OP);
+        ReportNode reportNode = spy(new ReportNodeNoOp());
+        doReturn(adder).when(reportNode).newReportNode();
+        return reportNode;
     }
 
     /**

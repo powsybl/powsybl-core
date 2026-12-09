@@ -29,6 +29,8 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.NetworkFactory;
+import com.powsybl.iidm.serde.NetworkSerDe;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,6 +49,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 
@@ -140,16 +143,17 @@ public final class CgmesDifferenceImport {
      *     so the elements without a target object keep their SSH values.
      *     The update sets the state variables of all the elements again.
      *     It also emits the events of the IIDM setters to the listeners of the network.</li>
+     *     <li>The update runs first on a copy of the network. If the update of the copy fails, the method throws, and the network does not change.
+     *     See {@code updateOrLeaveUnchanged} for the detection of a failed update.</li>
      * </ol>
      * A plan without changes changes only the SSH model, the dates and the state variables of the network.
      * The method does not compare the network with the reverse values again: it overwrites a change of the network after the plan.
-     * The method has no rollback yet: if the update fails, a part of the changes can stay in the network.
-     * It does not check the network after the update.
      *
      * @param network the network that receives the difference: the network of the plan
      * @param plan the plan of the difference, from {@link #plan}
      * @param reportNode the report node of the update
-     * @throws PowsyblException if the header of the difference has no id, or if the difference does not supersede the SSH model of the network
+     * @throws PowsyblException if the header of the difference has no id, if the difference does not supersede the SSH model of the network,
+     *                          or if the update of the copy of the network fails. Then the network does not change
      */
     public static void apply(Network network, CgmesDifferencePlan plan, ReportNode reportNode) {
         Objects.requireNonNull(network);
@@ -178,9 +182,72 @@ public final class CgmesDifferenceImport {
             throw new UncheckedXmlStreamException(e);
         }
 
+        updateOrLeaveUnchanged(network, plan, partialSsh, reportNode);
+    }
+
+    /**
+     * Update the network with the partial SSH of a plan, or throw and leave the network unchanged.
+     * This method is the only place of the detection and of the rollback of a failed update:
+     * <ol>
+     *     <li>The update runs first on a copy of the network, with the connectables in the same order.
+     *     The report node gets the reports of this update.</li>
+     *     <li>The update of the copy fails if it throws, or if the partial SSH export of the copy does not give the target object
+     *     of each change. The SSH update ignores some invalid values with no exception, for example a tap step out of range:
+     *     then the export gives the old value. If the update of the copy fails, the method throws, and the network does not change.
+     *     A {@link PowsyblException} of the update, for example a validation exception, comes with the id of the difference.
+     *     Another exception of the update comes as it is.</li>
+     *     <li>Else the update runs on the network. It reads the same partial SSH, so it gives the same result.
+     *     This update is not checked again.</li>
+     * </ol>
+     * The copy costs time and memory in proportion to the size of the network.
+     * The listeners of the network get only the events of an update of the network, after the update of the copy did not fail.
+     */
+    private static void updateOrLeaveUnchanged(Network network, CgmesDifferencePlan plan, MemDataSource partialSsh, ReportNode reportNode) {
+        String id = plan.difference().header().getId();
+        Network copy = NetworkSerDe.copy(network, NetworkFactory.findDefault(), true);
+        try {
+            sshUpdate(copy, partialSsh, reportNode);
+        } catch (PowsyblException e) {
+            throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update fails: "
+                + Objects.toString(e.getMessage(), e.getClass().getSimpleName()) + ". The network does not change", e);
+        }
+        List<String> mismatches = mismatches(copy, plan);
+        if (!mismatches.isEmpty()) {
+            throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update does not give the target values "
+                + mismatches + ". The network does not change");
+        }
+        sshUpdate(network, partialSsh, ReportNode.NO_OP);
+    }
+
+    private static void sshUpdate(Network network, MemDataSource partialSsh, ReportNode reportNode) {
         Properties parameters = new Properties();
         parameters.put(CgmesImport.USE_PREVIOUS_VALUES_DURING_UPDATE, "true");
         new CgmesImport().update(network, partialSsh, parameters, reportNode);
+    }
+
+    /**
+     * The target values that the partial SSH export of the network does not give, as "class subject property: target value, network value".
+     * The comparison is on the lexical values, as the comparison of the reverse values in {@link #plan}.
+     * Thus a target value must have the form of the export: for example, a step "2.0" does not match the exported step "2".
+     */
+    private static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
+        Set<String> subjects = new LinkedHashSet<>();
+        plan.changes().forEach(change -> subjects.add(change.forward().subject()));
+        CurrentObjects currentObjects = CurrentObjects.of(network, new CgmesExportContext(network), subjects);
+        List<String> mismatches = new ArrayList<>();
+        for (CgmesObjectChange change : plan.changes()) {
+            CgmesObject target = change.forward();
+            Map<String, String> values = new HashMap<>();
+            Optional.ofNullable(currentObjects.get(target.subject()))
+                .ifPresent(current -> current.properties().forEach(p -> values.put(p.predicate(), p.object())));
+            for (CgmesProperty property : target.properties()) {
+                if (!property.object().equals(values.get(property.predicate()))) {
+                    mismatches.add(target.type() + " " + target.subject() + " " + property.predicate() + ": target " + property.object()
+                        + ", network " + values.get(property.predicate()));
+                }
+            }
+        }
+        return mismatches;
     }
 
     /**

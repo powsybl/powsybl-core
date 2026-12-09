@@ -27,11 +27,16 @@ import com.powsybl.cgmes.model.statement.CgmesObjectChange;
 import com.powsybl.cgmes.model.statement.CgmesProperty;
 import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.report.PowsyblCoreReportResourceBundle;
 import com.powsybl.commons.report.ReportNode;
+import com.powsybl.commons.test.PowsyblTestReportResourceBundle;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.NetworkEventRecorder;
+import com.powsybl.iidm.network.TopologyKind;
+import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.extensions.ActivePowerControlAdder;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import org.junit.jupiter.api.AfterEach;
@@ -61,6 +66,8 @@ class CgmesDifferenceImportTest {
     private static final String DIFFERENCE_ID = "urn:uuid:difference";
     private static final String P = "EnergyConsumer.p";
     private static final String Q = "EnergyConsumer.q";
+    private static final String STEP = "TapChanger.step";
+    private static final String TARGET_VALUE = "RegulatingControl.targetValue";
     private static final String UNSUPPORTED = "The difference model can not be imported: ";
 
     private Network network;
@@ -676,5 +683,163 @@ class CgmesDifferenceImportTest {
 
         assertEquals("The difference model urn:uuid:difference supersedes [" + sshModelId + "], but the SSH model of the network is urn:uuid:difference", e.getMessage());
         assertEquals(600.0, load.getP0());
+    }
+
+    // T7: a failed apply leaves the network unchanged
+
+    /**
+     * The difference of the active power of the load, from its current value to 610, and of the step of the ratio tap changer of NHV2_NLOAD.
+     */
+    private CgmesDifferenceModel loadAndTapStepDifference(String step) {
+        String loadSubject = "_" + load.getId();
+        CgmesObject tapChanger = currentObject(network, network.getTwoWindingsTransformer("NHV2_NLOAD"), "RatioTapChanger");
+        return difference(
+            List.of(literal(loadSubject, P, value(loadObject, P)), literal(tapChanger.subject(), STEP, value(tapChanger, STEP))),
+            List.of(literal(loadSubject, P, "610"), literal(tapChanger.subject(), STEP, step)));
+    }
+
+    @Test
+    void tapStepInRangeApplies() {
+        planAndApply(network, loadAndTapStepDifference("2"));
+
+        assertEquals(610.0, load.getP0());
+        assertEquals(2, network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger().getTapPosition());
+    }
+
+    /**
+     * The SSH update ignores a tap step out of range with no exception. The check of the target values finds it.
+     */
+    @Test
+    void tapStepOutOfRangeLeavesTheNetworkUnchanged() {
+        String tapChanger = currentObject(network, network.getTwoWindingsTransformer("NHV2_NLOAD"), "RatioTapChanger").subject();
+        String before = CgmesTestModels.xiidm(network);
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("99"), FAIL);
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
+
+        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RatioTapChanger "
+            + tapChanger + " TapChanger.step: target 99, network 1]. The network does not change", e.getMessage());
+        assertEquals(before, CgmesTestModels.xiidm(network));
+    }
+
+    @Test
+    void failureInTheUpdateLeavesTheNetworkUnchanged() {
+        String before = CgmesTestModels.xiidm(network);
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("2"), FAIL);
+        ReportNode failingReportNode = CgmesTestModels.failingReportNode();
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, failingReportNode));
+
+        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update fails: Failure in the update. The network does not change",
+            e.getMessage());
+        assertEquals("Failure in the update", e.getCause().getMessage());
+        assertEquals(before, CgmesTestModels.xiidm(network));
+    }
+
+    @Test
+    void failedApplyEmitsNoEvent() {
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("99"), FAIL);
+        NetworkEventRecorder recorder = new NetworkEventRecorder();
+        network.addListener(recorder);
+
+        assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
+
+        network.removeListener(recorder);
+        assertTrue(recorder.getEvents().isEmpty());
+    }
+
+    /**
+     * The number of the report nodes with the given message key in the tree of the report node.
+     */
+    private static long count(ReportNode reportNode, String messageKey) {
+        return (messageKey.equals(reportNode.getMessageKey()) ? 1 : 0)
+            + reportNode.getChildren().stream().mapToLong(child -> count(child, messageKey)).sum();
+    }
+
+    /**
+     * The update runs two times, on the copy and on the network, but the report node gets the reports of one update only.
+     */
+    @Test
+    void reportNodeGetsTheReportsOfOneUpdate() {
+        ReportNode reportNode = ReportNode.newRootReportNode()
+            .withResourceBundles(PowsyblTestReportResourceBundle.TEST_BASE_NAME, PowsyblCoreReportResourceBundle.BASE_NAME)
+            .withMessageTemplate("test")
+            .build();
+
+        CgmesDifferenceImport.apply(network, CgmesDifferenceImport.plan(network, loadDifference(), FAIL), reportNode);
+
+        assertEquals(610.0, load.getP0());
+        assertEquals(1, count(reportNode, "core.cgmes.conversion.fixingBoundaryLinesIssues"));
+    }
+
+    /**
+     * The check of the target values compares the lexical values, as the plan compares the reverse values.
+     * A target in another form than the export gives a mismatch, also if the update applies it.
+     */
+    @Test
+    void targetInAnotherFormThanTheExportFails() {
+        String tapChanger = currentObject(network, network.getTwoWindingsTransformer("NHV2_NLOAD"), "RatioTapChanger").subject();
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("2.0"), FAIL);
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
+
+        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RatioTapChanger "
+            + tapChanger + " TapChanger.step: target 2.0, network 2]. The network does not change", e.getMessage());
+        assertEquals(1, network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger().getTapPosition());
+    }
+
+    /**
+     * A network of substations in a chain, each with a generator that regulates its voltage and a load, after a CGMES round trip.
+     */
+    private static Network chainNetwork(int substations) {
+        Network chain = Network.create("chain", "test");
+        for (int i = 0; i < substations; i++) {
+            VoltageLevel vl = chain.newSubstation().setId("S" + i).add()
+                .newVoltageLevel().setId("VL" + i).setNominalV(400).setTopologyKind(TopologyKind.BUS_BREAKER).add();
+            String bus = "B" + i;
+            vl.getBusBreakerView().newBus().setId(bus).add();
+            vl.newGenerator().setId("G" + i).setBus(bus).setConnectableBus(bus)
+                .setMinP(0).setMaxP(500).setTargetP(100).setTargetV(400).setVoltageRegulatorOn(true).add();
+            vl.newLoad().setId("L" + i).setBus(bus).setConnectableBus(bus).setP0(90).setQ0(10).add();
+            if (i > 0) {
+                chain.newLine().setId("LN" + i)
+                    .setVoltageLevel1("VL" + (i - 1)).setBus1("B" + (i - 1)).setConnectableBus1("B" + (i - 1))
+                    .setVoltageLevel2("VL" + i).setBus2(bus).setConnectableBus2(bus)
+                    .setR(1).setX(10).setG1(0).setB1(0).setG2(0).setB2(0)
+                    .add();
+            }
+        }
+        return CgmesTestModels.cgmesRoundTrip(chain);
+    }
+
+    /**
+     * A difference with many objects: the active power of all the loads, then a target voltage of -5 for the regulating control
+     * of the last generator. The SSH update ignores this target voltage with no exception.
+     */
+    @Test
+    void failureOfTheLastObjectLeavesTheNetworkUnchanged() {
+        Network chain = chainNetwork(20);
+        String chainSshModelId = chain.getExtension(CgmesMetadataModels.class).getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElseThrow().getId();
+        List<CgmesStatement> reverse = new ArrayList<>();
+        List<CgmesStatement> forward = new ArrayList<>();
+        for (Load chainLoad : chain.getLoads()) {
+            CgmesObject consumer = currentObject(chain, chainLoad, "EnergyConsumer");
+            reverse.add(literal(consumer.subject(), P, value(consumer, P)));
+            forward.add(literal(consumer.subject(), P, "95"));
+        }
+        CgmesObject control = currentObject(chain, chain.getGenerator("G19"), "RegulatingControl");
+        reverse.add(literal(control.subject(), TARGET_VALUE, value(control, TARGET_VALUE)));
+        forward.add(literal(control.subject(), TARGET_VALUE, "-5"));
+        CgmesDifferenceModel difference = new CgmesDifferenceModel(header(DIFFERENCE_ID, Set.of(chainSshModelId), sshProfile(chain)), null, null, reverse, forward);
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(chain, difference, FAIL);
+        assertEquals(21, plan.changes().size());
+        String before = CgmesTestModels.xiidm(chain);
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(chain, plan, ReportNode.NO_OP));
+
+        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RegulatingControl "
+            + control.subject() + " RegulatingControl.targetValue: target -5, network " + value(control, TARGET_VALUE) + "]. The network does not change",
+            e.getMessage());
+        assertEquals(before, CgmesTestModels.xiidm(chain));
     }
 }
