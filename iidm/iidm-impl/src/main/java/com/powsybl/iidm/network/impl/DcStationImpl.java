@@ -48,7 +48,7 @@ public class DcStationImpl extends AbstractIdentifiable<DcStation> implements Dc
     @Override
     public NetworkImpl getNetwork() {
         if (removed) {
-            throw new PowsyblException("Cannot access network of removed substation " + id);
+            throw new PowsyblException("Cannot access network of removed DC station " + id);
         }
         return networkRef.get();
     }
@@ -132,5 +132,68 @@ public class DcStationImpl extends AbstractIdentifiable<DcStation> implements Dc
     @Override
     public Stream<DcGround> getDcGroundStream() {
         return dcNodes.stream().flatMap(DcNode::getDcGroundStream).distinct();
+    }
+
+    @Override
+    public void remove() {
+        checkRemovability();
+
+        NetworkImpl network = getNetwork();
+        network.getListeners().notifyBeforeRemoval(this);
+
+        // Remove all DC switches connected to a DC node of this station
+        for (DcSwitch dcSwitch : network.getDcSwitches()) {
+            if (dcNodes.contains(dcSwitch.getDcNode1()) || dcNodes.contains(dcSwitch.getDcNode2())) {
+                dcSwitch.remove();
+            }
+        }
+        // Remove DC lines and AC-DC converters, then the DC node
+        for (DcNode dcNode : dcNodes) {
+            for (DcConnectable<?> connectable : dcNode.getDcTerminals().stream().map(DcTerminal::getDcConnectable).toList()) {
+                connectable.remove();
+            }
+            dcNode.remove();
+        }
+
+        // Remove this DC station from the network
+        network.getIndex().remove(this);
+
+        network.getListeners().notifyAfterRemoval(id);
+        removed = true;
+    }
+
+    /**
+     * Check if the DcStation is connected to another DcStation or to an AC VoltageLevel via a DcLine, a DcSwitch or an AcDcConverter
+     */
+    private void checkRemovability() {
+        NetworkImpl network = getNetwork();
+        for (DcNode dcNode : dcNodes) {
+            // DC lines
+            for (DcLine dcLine : dcNode.getDcLines()) {
+                // Check if the DC line connects to another DC station
+                DcStation station1 = dcLine.getDcTerminal1().getDcNode().getNullableDcStation();
+                DcStation station2 = dcLine.getDcTerminal2().getDcNode().getNullableDcStation();
+                if (station1 != this || station2 != this) {
+                    throw new PowsyblException("The DC station " + id + " is still connected to another DC station");
+                }
+            }
+
+            // AC-DC converters
+            if (dcNode.getVoltageSourceConverterStream().findAny().isPresent() || dcNode.getLineCommutatedConverterStream().findAny().isPresent()) {
+                throw new PowsyblException("The DC station " + id + " is still connected to a voltage level");
+            }
+        }
+
+        // DC switches are processed externally because they are not accessible from a DC node.
+        for (DcSwitch dcSwitch : network.getDcSwitches()) {
+            if (dcNodes.contains(dcSwitch.getDcNode1()) || dcNodes.contains(dcSwitch.getDcNode2())) {
+                // The DC switch is connected to one of the node of the DC Station, check if it connects the station to another.
+                DcStation station1 = dcSwitch.getDcNode1().getNullableDcStation();
+                DcStation station2 = dcSwitch.getDcNode2().getNullableDcStation();
+                if (station1 != this || station2 != this) {
+                    throw new PowsyblException("The DC station " + id + " is still connected to another DC station");
+                }
+            }
+        }
     }
 }

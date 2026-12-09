@@ -105,8 +105,105 @@ public abstract class AbstractDcStationTest {
     }
 
     @Test
-    public void testRemove() {
-        // TODO
+    public void testRemoveFailsBecauseOfADcLine() {
+        // Create a network with two DC stations connected via a DC line
+        DcStation dcStation1 = network.newDcStation().setId("dc_station1").add();
+        dcStation1.newDcNode().setId("dc_node1").setNominalV(500).add();
+
+        DcStation dcStation2 = network.newDcStation().setId("dc_station2").add();
+        dcStation2.newDcNode().setId("dc_node2").setNominalV(500).add();
+
+        network.newDcLine()
+            .setId("dc_line1")
+            .setDcNode1("dc_node1")
+            .setDcNode2("dc_node2")
+            .setR(0.1)
+            .add();
+
+        // Try to remove dc_station1 fails because it is still connected to dc_station2 via dc_line1
+        PowsyblException e = assertThrows(PowsyblException.class, dcStation1::remove);
+        assertEquals("The DC station dc_station1 is still connected to another DC station", e.getMessage());
+    }
+
+    @Test
+    public void testRemoveFailsBecauseOfADcSwitch() {
+        // Create a network with two DC stations connected via a DC switch
+        DcStation dcStation1 = network.newDcStation().setId("dc_station1").add();
+        dcStation1.newDcNode().setId("dc_node1").setNominalV(500).add();
+
+        DcStation dcStation2 = network.newDcStation().setId("dc_station2").add();
+        dcStation2.newDcNode().setId("dc_node2").setNominalV(500).add();
+
+        network.newDcSwitch()
+            .setId("dc_switch1")
+            .setDcNode1("dc_node1")
+            .setDcNode2("dc_node2")
+            .setKind(DcSwitchKind.BREAKER)
+            .setOpen(true)
+            .add();
+
+        // Try to remove dc_station1 fails because it is still connected to dc_station2 via dc_switch1
+        PowsyblException e = assertThrows(PowsyblException.class, dcStation1::remove);
+        assertEquals("The DC station dc_station1 is still connected to another DC station", e.getMessage());
+    }
+
+    @Test
+    public void testRemoveFailsBecauseOfAConverter() {
+        // Create a network with one DC station connected to a voltage level
+        DcStation dcStation = network.newDcStation().setId("dc_station").add();
+        dcStation.newDcNode().setId("dc_node1").setNominalV(500).add();
+        dcStation.newDcNode().setId("dc_node2").setNominalV(500).add();
+
+        VoltageLevel vl1 = network.newVoltageLevel()
+            .setId("VL1")
+            .setNominalV(380)
+            .setTopologyKind(TopologyKind.BUS_BREAKER)
+            .add();
+        vl1.getBusBreakerView()
+            .newBus()
+            .setId("b1")
+            .add();
+        vl1.newVoltageSourceConverter()
+            .setId("VSC")
+            .setBus1("b1")
+            .setDcNode1("dc_node1")
+            .setDcNode2("dc_node2")
+            .setControlMode(AcDcConverter.ControlMode.P_PCC)
+            .setTargetP(0)
+            .setLocalTargetQ(0)
+            .add();
+
+        // Try to remove dc_station1 fails because it is still connected to voltage level VL1 via the VSC
+        PowsyblException e = assertThrows(PowsyblException.class, dcStation::remove);
+        assertEquals("The DC station dc_station is still connected to a voltage level", e.getMessage());
+
+    }
+
+    @Test
+    public void testRemoveSucceeds() {
+        // Create a network with one DC station
+        DcStation dcStation = network.newDcStation().setId("dc_station").add();
+        dcStation.newDcNode().setId("dc_node1").setNominalV(500).add();
+        dcStation.newDcNode().setId("dc_node2").setNominalV(500).add();
+
+        DcSwitch dcSwitch = network.newDcSwitch()
+            .setId("dc_switch1")
+            .setDcNode1("dc_node1")
+            .setDcNode2("dc_node2")
+            .setKind(DcSwitchKind.BREAKER)
+            .setOpen(true)
+            .add();
+
+        // Removal succeeds
+        dcStation.remove();
+        assertNotNull(dcStation);
+        PowsyblException e = assertThrows(PowsyblException.class, dcStation::getNetwork);
+        assertEquals("Cannot access network of removed DC station dc_station", e.getMessage());
+
+        assertNotNull(dcSwitch);
+        PowsyblException e2 = assertThrows(PowsyblException.class, dcSwitch::getNetwork);
+        assertEquals("Cannot access network of removed equipment dc_switch1", e2.getMessage());
+
     }
 
     @Test
