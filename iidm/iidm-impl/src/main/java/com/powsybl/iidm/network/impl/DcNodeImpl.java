@@ -30,6 +30,8 @@ public class DcNodeImpl extends AbstractDcTopologyVisitable<DcNode> implements D
 
     private final Ref<NetworkImpl> networkRef;
     private final Ref<SubnetworkImpl> subnetworkRef;
+    private final DcStationImpl dcStation;
+
     protected boolean removed = false;
     private double nominalV;
     private double lowVoltageLimit;
@@ -43,11 +45,12 @@ public class DcNodeImpl extends AbstractDcTopologyVisitable<DcNode> implements D
 
     private final TIntArrayList dcComponentNumber;
 
-    DcNodeImpl(Ref<NetworkImpl> ref, Ref<SubnetworkImpl> subnetworkRef, String id, String name, boolean fictitious, double nominalV,
+    DcNodeImpl(Ref<NetworkImpl> ref, Ref<SubnetworkImpl> subnetworkRef, DcStationImpl dcStation, String id, String name, boolean fictitious, double nominalV,
                double lowVoltageLimit, double highVoltageLimit) {
         super(id, name, fictitious);
         this.networkRef = Objects.requireNonNull(ref);
         this.subnetworkRef = subnetworkRef;
+        this.dcStation = dcStation;
         this.nominalV = nominalV;
         this.lowVoltageLimit = lowVoltageLimit;
         this.highVoltageLimit = highVoltageLimit;
@@ -132,6 +135,12 @@ public class DcNodeImpl extends AbstractDcTopologyVisitable<DcNode> implements D
     public DcBus getDcBus() {
         ValidationUtil.checkAccessOfRemovedEquipment(this.id, this.removed, "dcBus");
         return ((AbstractNetwork) getParentNetwork()).getDcTopologyModel().getDcBusOfDcNode(getId());
+    }
+
+    @Override
+    public Optional<DcStation> getDcStation() {
+        ValidationUtil.checkAccessOfRemovedEquipment(this.id, this.removed, "dcBus");
+        return Optional.ofNullable(dcStation);
     }
 
     @Override

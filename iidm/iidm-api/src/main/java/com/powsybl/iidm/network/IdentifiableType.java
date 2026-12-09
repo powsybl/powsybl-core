@@ -39,5 +39,6 @@ public enum IdentifiableType {
     DC_LINE,
     LINE_COMMUTATED_CONVERTER,
     VOLTAGE_SOURCE_CONVERTER,
-    DC_BUS
+    DC_BUS,
+    DC_STATION
 }

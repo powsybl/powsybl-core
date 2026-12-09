@@ -373,6 +373,19 @@ public abstract class AbstractNetworkTest {
         assertEquals(Arrays.asList("BAT", "BAT2"), mapper.apply(bus2.getBatteryStream()));
     }
 
+    /**
+     * Test getters of DC elements
+     */
+    @Test
+    public void testDcNetwork() {
+        Network network = DcDetailedNetworkFactory.createThreeTerminalsMixedConverterNetwork();
+
+        assertEquals(4, network.getDcStationCount());
+        assertEquals(4, Iterables.size(network.getDcStations()));
+        DcStation dcStation = network.getDcStation("dc_station1");
+        assertNotNull(dcStation);
+    }
+
     @Test
     public void testVoltageLevelGetConnectable() {
         Network n = EurostagTutorialExample1Factory.create();
@@ -1004,6 +1017,16 @@ public abstract class AbstractNetworkTest {
                 id("vscDetailed1", ID_2)
         );
         assertIdentifiableStreamEqual(expected, fullNetwork, IdentifiableType.VOLTAGE_SOURCE_CONVERTER);
+    }
+
+    @Test
+    public void testIdentifiableStreamDcStation() {
+        fullNetwork = createMergedNetwork();
+        Set<String> expected = Set.of(
+            id("dcStation1", ID_1),
+            id("dcStation1", ID_2)
+        );
+        assertIdentifiableStreamEqual(expected, fullNetwork, IdentifiableType.DC_STATION);
     }
 
     @Test

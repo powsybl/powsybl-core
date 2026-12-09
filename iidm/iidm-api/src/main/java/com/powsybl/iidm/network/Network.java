@@ -1288,6 +1288,35 @@ public interface Network extends Container<Network> {
     Ground getGround(String id);
 
     /**
+     * Get a builder to create a new DC station.
+     *
+     * @return a builder to create a new DC station
+     */
+    DcStationAdder newDcStation();
+
+    /**
+     * Get all DC stations.
+     */
+    Iterable<DcStation> getDcStations();
+
+    /**
+     * Get all DC stations.
+     */
+    Stream<DcStation> getDcStationStream();
+
+    /**
+     * Get the DC station count.
+     */
+    int getDcStationCount();
+
+    /**
+     * Get a DC station.
+     *
+     * @param id the id or an alias of the DC station
+     */
+    DcStation getDcStation(String id);
+
+    /**
      * Get a builder to create a new DC Node.
      * @return a builder to create a new DC Node
      */
@@ -1831,6 +1860,7 @@ public interface Network extends Container<Network> {
             case DC_SWITCH -> getDcSwitchStream().map(Function.identity());
             case LINE_COMMUTATED_CONVERTER -> getLineCommutatedConverterStream().map(Function.identity());
             case VOLTAGE_SOURCE_CONVERTER -> getVoltageSourceConverterStream().map(Function.identity());
+            case DC_STATION -> getDcStationStream().map(Function.identity());
             default -> throw new PowsyblException("can't get a stream of " + identifiableType + " from a network.");
         };
     }
