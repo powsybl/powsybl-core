@@ -210,7 +210,7 @@ class CgmesDifferenceImportTest {
         assertEquals(List.of(new CgmesObjectChange(current, withValue(current, P, "610"))), plan.changes());
         assertEquals(List.of("Conflict in the difference model: the reverse values of EnergyConsumer _" + load.getId()
             + " are not the values of the network: [EnergyConsumer.p: reverse " + value(loadObject, P) + ", network " + value(current, P)
-            + "]. The forward values are kept"), warnings());
+            + "]. The plan keeps the forward values"), warnings());
     }
 
     @Test
@@ -266,7 +266,7 @@ class CgmesDifferenceImportTest {
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.plan(network, difference, IGNORE));
 
-        assertEquals("The difference model can not be applied: its header has no id", e.getMessage());
+        assertEquals("The difference model can not be imported: its header has no id", e.getMessage());
     }
 
     @Test
@@ -276,8 +276,8 @@ class CgmesDifferenceImportTest {
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.plan(withoutMetadata, difference, IGNORE));
 
-        assertEquals("The difference model urn:uuid:difference can not be applied: the network sim1 has no SSH model in its CGMES metadata, "
-            + "so the superseded model can not be checked", e.getMessage());
+        assertEquals("The difference model urn:uuid:difference can not be imported: the network sim1 has no SSH model in its CGMES metadata, "
+            + "so the plan can not check the superseded model", e.getMessage());
     }
 
     // T10: unsupported content is refused before any write
@@ -337,8 +337,8 @@ class CgmesDifferenceImportTest {
         CgmesDifferenceModel difference = new CgmesDifferenceModel(header(DIFFERENCE_ID, Set.of(sshModelId), CgmesNamespace.CIM_16_EQ_PROFILE),
             null, null, loadDifference().reverse(), loadDifference().forward());
 
-        assertUnsupported(difference, "the difference model has the profile " + CgmesNamespace.CIM_16_EQ_PROFILE + ", but only the SSH profile "
-            + sshProfile + " of the network is supported");
+        assertUnsupported(difference, "the difference model has the profile " + CgmesNamespace.CIM_16_EQ_PROFILE + ", but the import supports only the SSH profile "
+            + sshProfile + " of the network");
 
         // With IGNORE, the plan logs the profile and checks the statements
         CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, difference, IGNORE);
@@ -414,8 +414,8 @@ class CgmesDifferenceImportTest {
         CgmesDifferenceModel difference = new CgmesDifferenceModel(header(DIFFERENCE_ID, Set.of(sshModelId), otherProfile),
             null, null, loadDifference().reverse(), loadDifference().forward());
 
-        assertUnsupported(difference, "the difference model has the profile " + otherProfile + ", but only the SSH profile "
-            + sshProfile + " of the network is supported");
+        assertUnsupported(difference, "the difference model has the profile " + otherProfile + ", but the import supports only the SSH profile "
+            + sshProfile + " of the network");
     }
 
     @Test
@@ -485,5 +485,32 @@ class CgmesDifferenceImportTest {
         List<CgmesStatement> forward = List.of(literal(subject, P, "610"));
         assertUnsupported(difference(reverse, forward),
             "the value " + value(loadObject, P) + " of EnergyConsumer " + subject + " " + P + " is a resource, but the export writes a literal");
+    }
+
+    @Test
+    void subjectWithoutChangeGivesNoChange() {
+        String subject = "_" + load.getId();
+        CgmesDifferenceModel onlyClass = difference(List.of(type(subject, "EnergyConsumer")), List.of(type(subject, "EnergyConsumer")));
+        CgmesDifferenceModel sameValue = difference(List.of(literal(subject, P, value(loadObject, P))), List.of(literal(subject, P, value(loadObject, P))));
+
+        assertTrue(CgmesDifferenceImport.plan(network, onlyClass, FAIL).changes().isEmpty());
+        assertTrue(CgmesDifferenceImport.plan(network, sameValue, FAIL).changes().isEmpty());
+    }
+
+    @Test
+    void secondValueInTheReverseIsRefused() {
+        String subject = "_" + load.getId();
+        List<CgmesStatement> reverse = List.of(literal(subject, P, value(loadObject, P)), literal(subject, P, "620"));
+        List<CgmesStatement> forward = List.of(literal(subject, P, "610"));
+        assertUnsupported(difference(reverse, forward), "the difference gives more than one value to EnergyConsumer " + subject + " " + P);
+    }
+
+    @Test
+    void otherClassOnEachSideIsRefused() {
+        String subject = "_" + load.getId();
+        List<CgmesStatement> reverse = List.of(type(subject, "EnergyConsumer"), literal(subject, P, value(loadObject, P)));
+        List<CgmesStatement> forward = List.of(type(subject, "ConformLoad"), literal(subject, P, "610"));
+        assertUnsupported(difference(reverse, forward),
+            "the difference gives the class [EnergyConsumer, ConformLoad] to the object " + subject + ", but its class in the network is EnergyConsumer");
     }
 }

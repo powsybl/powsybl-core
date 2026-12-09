@@ -63,17 +63,18 @@ public final class CgmesDifferenceImport {
      * <ol>
      *     <li>The header: each profile must be the SSH profile of the CIM version of the network. The difference must supersede the SSH model of the network
      *     in its {@link CgmesMetadataModels}, and its id must not be the id of this model.</li>
-     *     <li>A subject with a class statement on one side only adds or removes an object: this change is not supported.</li>
+     *     <li>A subject with a class statement on one side only adds or removes an object: the import does not support this change.</li>
      *     <li>The current object of each subject is the object of the partial SSH export of the network.
-     *     The subject can be written with or without the first "_" of its rdf:ID, and encoded as the export writes it.
-     *     A subject that the network does not know, that the export does not write, or that has more than one form in the difference,
-     *     is not supported.</li>
+     *     The difference can give the subject with or without the first "_" of its rdf:ID, and encoded as the export writes it.
+     *     The import does not support a subject that the network does not know, that the export does not write,
+     *     or that has more than one form in the difference.</li>
      *     <li>Each property must be a property of the current object, with not more than one value on each side,
      *     and with the same kind of value: a literal or a resource. A property in the reverse must also be in the forward.</li>
      *     <li>Each reverse value must be equal to the current value, as a lexical value.
-     *     A property in the forward must also be in the reverse. Else the change is a conflict.</li>
+     *     A property in the forward must also be in the reverse. If not, the change is a conflict.</li>
      *     <li>The target object is the current object with the forward values.
-     *     Thus a difference can give only the changed properties of an object.</li>
+     *     Thus a difference can give only the changed properties of an object.
+     *     The plan contains no change for a subject whose target object is equal to its current object.</li>
      * </ol>
      * A header without an id, a difference without a superseded model, a superseded model that is not the SSH model of the network,
      * and a difference with the id of the SSH model of the network always fail.
@@ -83,7 +84,8 @@ public final class CgmesDifferenceImport {
      * @param behavior what to do with a conflict or with content that the import does not support:
      *                 {@link UnsupportedChangeBehavior#FAIL} throws at the first one,
      *                 {@link UnsupportedChangeBehavior#IGNORE} logs a warning. It keeps the forward of a conflict,
-     *                 and it leaves out the subject of unsupported content
+     *                 and it leaves out the subject of unsupported content. For a profile that the import does not support,
+     *                 it logs a warning and checks all the statements
      * @throws PowsyblException if the check of the header fails, or with {@link UnsupportedChangeBehavior#FAIL},
      *                          at the first conflict or unsupported content
      */
@@ -92,7 +94,7 @@ public final class CgmesDifferenceImport {
         Objects.requireNonNull(difference);
         Objects.requireNonNull(behavior);
         if (difference.header().getId() == null) {
-            throw new PowsyblException("The difference model can not be applied: its header has no id");
+            throw new PowsyblException("The difference model can not be imported: its header has no id");
         }
         // The context of the export of the current objects: it gives the CIM version of the network
         CgmesExportContext context = new CgmesExportContext(network);
@@ -105,7 +107,7 @@ public final class CgmesDifferenceImport {
         List<CgmesObjectChange> changes = new ArrayList<>();
         for (SubjectStatements statements : statementsBySubject.values()) {
             CgmesObjectChange change = change(statements, currentObjects, behavior);
-            if (change != null) {
+            if (change != null && !change.reverse().equals(change.forward())) {
                 changes.add(change);
             }
         }
@@ -118,8 +120,8 @@ public final class CgmesDifferenceImport {
         }
         for (String profile : header.getProfiles()) {
             if (!sshProfile.equals(profile)) {
-                unsupported("the difference model has the profile " + profile + ", but only the SSH profile " + sshProfile
-                    + " of the network is supported", behavior);
+                unsupported("the difference model has the profile " + profile + ", but the import supports only the SSH profile " + sshProfile
+                    + " of the network", behavior);
             }
         }
     }
@@ -135,8 +137,8 @@ public final class CgmesDifferenceImport {
         CgmesMetadataModels models = network.getExtension(CgmesMetadataModels.class);
         CgmesMetadataModel sshModel = models != null ? models.getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElse(null) : null;
         if (sshModel == null) {
-            throw new PowsyblException("The difference model " + header.getId() + " can not be applied: the network " + network.getId()
-                + " has no SSH model in its CGMES metadata, so the superseded model can not be checked");
+            throw new PowsyblException("The difference model " + header.getId() + " can not be imported: the network " + network.getId()
+                + " has no SSH model in its CGMES metadata, so the plan can not check the superseded model");
         }
         String sshModelId = sshModel.getId();
         if (header.getSupersedes().isEmpty()) {
@@ -315,7 +317,7 @@ public final class CgmesDifferenceImport {
         if (behavior == UnsupportedChangeBehavior.FAIL) {
             throw new PowsyblException(message);
         }
-        LOGGER.warn("{}. The forward values are kept", message);
+        LOGGER.warn("{}. The plan keeps the forward values", message);
     }
 
     /**
@@ -337,18 +339,13 @@ public final class CgmesDifferenceImport {
             Set<Identifiable<?>> identifiables = new LinkedHashSet<>();
             Map<String, Identifiable<?>> identifiablesByCgmesId = null;
             for (String subject : subjects) {
-                Identifiable<?> identifiable = null;
-                for (String id : ids(subject)) {
-                    identifiable = network.getIdentifiable(id);
-                    if (identifiable == null) {
-                        if (identifiablesByCgmesId == null) {
-                            identifiablesByCgmesId = identifiablesByCgmesId(network);
-                        }
-                        identifiable = identifiablesByCgmesId.get(id);
+                List<String> ids = ids(subject);
+                Identifiable<?> identifiable = ids.stream().map(network::getIdentifiable).filter(Objects::nonNull).findFirst().orElse(null);
+                if (identifiable == null) {
+                    if (identifiablesByCgmesId == null) {
+                        identifiablesByCgmesId = identifiablesByCgmesId(network);
                     }
-                    if (identifiable != null) {
-                        break;
-                    }
+                    identifiable = ids.stream().map(identifiablesByCgmesId::get).filter(Objects::nonNull).findFirst().orElse(null);
                 }
                 if (identifiable != null) {
                     identifiables.add(identifiable);
