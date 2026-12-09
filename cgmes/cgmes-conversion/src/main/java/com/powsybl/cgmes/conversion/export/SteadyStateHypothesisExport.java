@@ -51,7 +51,7 @@ public final class SteadyStateHypothesisExport {
     private static final String OPERATING_MODE_CONDENSER = "condenser";
     private static final String SHARED_REGULATING_CONTROLS_DOC = "See the section \"Shared regulating controls\" "
         + "of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
-    private static final String SSH_DIFFERENCE_DOC = "See the section \"SSH difference export\" "
+    static final String SSH_DIFFERENCE_DOC = "See the section \"SSH difference export\" "
         + "of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
 
     private SteadyStateHypothesisExport() {
@@ -89,11 +89,6 @@ public final class SteadyStateHypothesisExport {
      */
     public static void writeDifference(Network network, CgmesDifference difference, XMLStreamWriter writer, CgmesExportContext context,
                                        CgmesMetadataModel model) {
-        // A receiver applies a difference only on the model that it supersedes
-        if (model.getSupersedes().isEmpty()) {
-            throw new PowsyblException("The SSH difference can not be exported: its header has no superseded model. "
-                + "Set the id of the model that the difference changes with CgmesMetadataModel.addSupersedes. " + SSH_DIFFERENCE_DOC);
-        }
         try {
             new SteadyStateHypothesisWriter(writer, context).writeDifference(network, model, difference);
         } catch (XMLStreamException e) {
