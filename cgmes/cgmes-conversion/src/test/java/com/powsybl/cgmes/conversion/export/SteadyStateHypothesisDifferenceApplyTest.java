@@ -8,6 +8,7 @@
 package com.powsybl.cgmes.conversion.export;
 
 import com.powsybl.cgmes.conversion.CgmesDifferenceImport;
+import com.powsybl.cgmes.conversion.CgmesDifferencePlan;
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisDifferencePlanTest.Exchange;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
@@ -157,6 +158,25 @@ class SteadyStateHypothesisDifferenceApplyTest {
 
         assertEquals(before, iidmDataWithoutMetadata(exchange.receiver()));
         assertEquals(UNDO_ID, sshModelId(exchange.receiver()));
+    }
+
+    /**
+     * T7: a failure in the middle of the update leaves the receiver unchanged: the whole XIIDM, also the state variables,
+     * the case date and the CGMES metadata.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("com.powsybl.cgmes.conversion.export.SteadyStateHypothesisDifferencePlanTest#supportedChangesWithDifferenceRoundTrip")
+    void failureInTheUpdateLeavesTheReceiverUnchanged(String description, Supplier<Network> networkSupplier,
+                                                      Function<Network, SshExportedIdentifiablesTest.Change> changeBuilder) {
+        Exchange exchange = SteadyStateHypothesisDifferencePlanTest.exchange(networkSupplier, changeBuilder);
+        Network receiver = exchange.receiver();
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(receiver, statements(exchange), FAIL);
+        String before = CgmesTestModels.xiidm(receiver);
+        ReportNode failingReportNode = CgmesTestModels.failingReportNode();
+
+        assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(receiver, plan, failingReportNode));
+
+        assertEquals(before, CgmesTestModels.xiidm(receiver));
     }
 
     /**
