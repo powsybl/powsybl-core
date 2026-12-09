@@ -87,7 +87,7 @@ public class ExportOptions extends AbstractOptions<ExportOptions> {
     /**
      * List of variant ids to export. No variant is exported by default.
      */
-    private Collection<String> exportedVariants = Collections.emptyList();
+    private Set<String> exportedVariants = Collections.emptySet();
 
     public ExportOptions() {
     }
@@ -130,7 +130,7 @@ public class ExportOptions extends AbstractOptions<ExportOptions> {
         this.version = version;
         this.iidmVersionIncompatibilityBehavior = Objects.requireNonNull(iidmVersionIncompatibilityBehavior);
         this.flatten = flatten;
-        this.exportedVariants = exportedVariants;
+        this.exportedVariants = new HashSet<>(exportedVariants);
     }
 
     public boolean isWithBranchSV() {
@@ -285,7 +285,7 @@ public class ExportOptions extends AbstractOptions<ExportOptions> {
         exportedVariants.addAll(variantIds);
     }
 
-    public Collection<String> getExportedVariants() {
+    public Set<String> getExportedVariants() {
         return exportedVariants;
     }
 

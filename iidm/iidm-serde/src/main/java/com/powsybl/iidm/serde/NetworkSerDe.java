@@ -644,19 +644,20 @@ public final class NetworkSerDe {
     }
 
     private static List<String> resolveExportedVariants(Network network, NetworkSerializerContext context) {
-        Collection<String> exportedVariants = context.getOptions().getExportedVariants();
+        Set<String> exportedVariants = context.getOptions().getExportedVariants();
         if (exportedVariants.isEmpty()) {
             return new ArrayList<>();
         }
         List<String> result = new ArrayList<>(exportedVariants.size()) { };
         IidmSerDeUtil.assertMinimumVersion(NETWORK_ROOT_ELEMENT_NAME, VARIANT_ROOT_ELEMENT_NAME, IidmSerDeUtil.ErrorMessage.NOT_SUPPORTED, IidmVersion.V_1_19, context);
-        if (context.getOptions().isSorted()) {
-            exportedVariants = exportedVariants.stream()
-                    .sorted()
-                    .toList();
         }
+
+        Stream<String> sortedExportedVariants = context.getOptions().isSorted() ?
+                exportedVariants.stream().sorted()
+                : exportedVariants.stream();
+
         var existingVariants = network.getVariantManager().getVariantIds();
-        for (String variantId : exportedVariants) {
+        for (String variantId : sortedExportedVariants.toList()) {
             if (!existingVariants.contains(variantId)) {
                 throw new PowsyblException("Can't export unknown variant" + variantId);
             }
