@@ -18,6 +18,7 @@ import com.powsybl.cgmes.model.statement.CgmesDifference;
 import com.powsybl.cgmes.model.statement.CgmesDifferenceModel;
 import com.powsybl.cgmes.model.statement.CgmesDifferenceXmlReader;
 import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Network;
@@ -137,6 +138,27 @@ class SteadyStateHypothesisDifferenceApplyTest {
         CgmesDifferenceModel difference = CgmesDifferenceXmlReader.read(new ByteArrayInputStream(os.toByteArray()));
 
         planAndApply(exchange.receiver(), difference);
+
+        assertEquals(iidmDataWithoutMetadata(exchange.sender()), iidmDataWithoutMetadata(exchange.receiver()));
+        assertEquals(DIFFERENCE_ID, sshModelId(exchange.receiver()));
+    }
+
+    /**
+     * T1: the receiver updates its network with the file of the difference of the sender, by {@link Network#update}.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("com.powsybl.cgmes.conversion.export.SteadyStateHypothesisDifferencePlanTest#supportedChangesWithDifferenceRoundTrip")
+    void updateWithTheFileGivesTheDataOfTheSender(String description, Supplier<Network> networkSupplier,
+                                                  Function<Network, SshExportedIdentifiablesTest.Change> changeBuilder) throws XMLStreamException {
+        Exchange exchange = SteadyStateHypothesisDifferencePlanTest.exchange(networkSupplier, changeBuilder);
+        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
+        SteadyStateHypothesisExport.write(exchange.sender(), writer, exchange.context(), exchange.header());
+        writer.close();
+        MemDataSource file = new MemDataSource();
+        file.putData("difference_SSH.xml", os.toByteArray());
+
+        exchange.receiver().update(file);
 
         assertEquals(iidmDataWithoutMetadata(exchange.sender()), iidmDataWithoutMetadata(exchange.receiver()));
         assertEquals(DIFFERENCE_ID, sshModelId(exchange.receiver()));
