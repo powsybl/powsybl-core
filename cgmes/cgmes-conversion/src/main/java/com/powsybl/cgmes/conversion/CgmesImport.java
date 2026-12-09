@@ -11,12 +11,15 @@ package com.powsybl.cgmes.conversion;
 import com.google.auto.service.AutoService;
 import com.google.common.io.ByteStreams;
 import com.powsybl.cgmes.conversion.export.CgmesExportContext;
+import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior;
 import com.powsybl.cgmes.conversion.naming.NamingStrategyFactory;
 import com.powsybl.cgmes.model.CgmesModel;
 import com.powsybl.cgmes.model.CgmesModelFactory;
 import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.CgmesOnDataSource;
 import com.powsybl.cgmes.model.CgmesSubset;
+import com.powsybl.cgmes.model.statement.CgmesDifferenceModel;
+import com.powsybl.cgmes.model.statement.CgmesDifferenceXmlReader;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.compress.SafeZipInputStream;
 import com.powsybl.commons.concurrent.CleanableExecutors;
@@ -296,8 +299,26 @@ public class CgmesImport implements Importer {
         }
     }
 
+    /**
+     * Update the network with the CGMES files of the data source.
+     * <p>If the data source contains a difference model file, the update imports the difference with {@link CgmesDifferenceImport}:
+     * it reads the file, makes the plan, and applies the plan.
+     * {@link #DIFFERENCE_CONFLICT_BEHAVIOR} tells what to do with a conflict or with content that the import does not support.
+     * The data source must contain only this file: the update refuses a difference model with other CGMES files,
+     * and a difference model in a zip file inside the data source.
+     * The other import parameters do not apply to a difference model.</p>
+     */
     @Override
     public void update(Network network, ReadOnlyDataSource ds, Properties p, ReportNode reportNode) {
+        Optional<String> differenceModelFile = differenceModelFile(ds);
+        if (differenceModelFile.isPresent()) {
+            updateWithDifferenceModel(network, ds, differenceModelFile.get(), p, reportNode);
+        } else {
+            updateWithCgmesFiles(network, ds, p, reportNode);
+        }
+    }
+
+    private void updateWithCgmesFiles(Network network, ReadOnlyDataSource ds, Properties p, ReportNode reportNode) {
         // Identifiers must be read as during the import, otherwise the CGMES data does not match the network elements
         TripleStoreOptions tripleStoreOptions = tripleStoreOptions(p);
         tripleStoreOptions.setQueryCatalog(Conversion.QUERY_CATALOG_NAME_UPDATE);
@@ -311,6 +332,65 @@ public class CgmesImport implements Importer {
         Conversion conversion = new Conversion(cgmes, config(p));
         conversion.update(network, reportNode);
         cgmes.close();
+    }
+
+    /**
+     * The name of the difference model file of the data source, if the data source contains one.
+     *
+     * @throws PowsyblException if the data source contains a difference model file and another CGMES file
+     */
+    private static Optional<String> differenceModelFile(ReadOnlyDataSource ds) {
+        Set<String> names = new CgmesOnDataSource(ds).names();
+        List<String> differenceModels = names.stream()
+                .filter(name -> isDifferenceModelFile(ds, name))
+                .sorted()
+                .toList();
+        if (!differenceModels.isEmpty() && names.size() > 1) {
+            throw new PowsyblException("An update with a difference model needs a data source with only the file of one difference model. "
+                    + "The data source contains the CGMES files " + names.stream().sorted().toList()
+                    + ", with the difference models " + differenceModels);
+        }
+        return differenceModels.stream().findFirst();
+    }
+
+    /**
+     * Tell if the CGMES file of the data source is a difference model. For a zip file, the method reads its first entry, as {@link CgmesOnDataSource} does.
+     */
+    private static boolean isDifferenceModelFile(ReadOnlyDataSource ds, String name) {
+        boolean differenceModel;
+        try (InputStream in = ds.newInputStream(name)) {
+            if (isZip(name)) {
+                try (SafeZipInputStream zis = new SafeZipInputStream(new ZipInputStream(in), 1, 1024000L)) {
+                    zis.getNextEntry();
+                    differenceModel = CgmesDifferenceXmlReader.isDifferenceModel(zis);
+                }
+            } else {
+                differenceModel = CgmesDifferenceXmlReader.isDifferenceModel(in);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return differenceModel;
+    }
+
+    private static boolean isZip(String name) {
+        return name.substring(name.lastIndexOf('.') + 1).equals(CompressionFormat.ZIP.getExtension());
+    }
+
+    private void updateWithDifferenceModel(Network network, ReadOnlyDataSource ds, String name, Properties p, ReportNode reportNode) {
+        if (isZip(name)) {
+            throw new PowsyblException("The difference model file " + name + " is a zip file in the data source. "
+                    + "The update reads a difference model only from an XML file");
+        }
+        CgmesDifferenceModel difference;
+        try (InputStream is = ds.newInputStream(name)) {
+            difference = CgmesDifferenceXmlReader.read(is);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        UnsupportedChangeBehavior behavior = UnsupportedChangeBehavior.valueOf(
+                Parameter.readString(getFormat(), p, DIFFERENCE_CONFLICT_BEHAVIOR_PARAMETER, defaultValueConfig));
+        CgmesDifferenceImport.apply(network, CgmesDifferenceImport.plan(network, difference, behavior), reportNode);
     }
 
     static class FilteredReadOnlyDataSource implements ReadOnlyDataSource {
@@ -838,6 +918,7 @@ public class CgmesImport implements Importer {
     public static final String REMOVE_PROPERTIES_AND_ALIASES_AFTER_IMPORT = "iidm.import.cgmes.remove-properties-and-aliases-after-import";
     public static final String USE_DETAILED_DC_MODEL = "iidm.import.cgmes.use-detailed-dc-model";
     public static final String SILENCE_FREQUENT_ISSUES_WARNINGS = "iidm.import.cgmes.silence-frequent-issues-warnings";
+    public static final String DIFFERENCE_CONFLICT_BEHAVIOR = "iidm.import.cgmes.difference-conflict-behavior";
 
     public static final String SOURCE_FOR_IIDM_ID_MRID = "mRID";
     public static final String SOURCE_FOR_IIDM_ID_RDFID = "rdfID";
@@ -981,6 +1062,13 @@ public class CgmesImport implements Importer {
             "Do not issue warning logs for frequent issues",
             Boolean.FALSE);
 
+    private static final Parameter DIFFERENCE_CONFLICT_BEHAVIOR_PARAMETER = new Parameter(
+            DIFFERENCE_CONFLICT_BEHAVIOR,
+            ParameterType.STRING,
+            "What to do with a conflict or an unsupported change in the update with a difference model: fail or ignore it",
+            UnsupportedChangeBehavior.FAIL.name(),
+            Arrays.stream(UnsupportedChangeBehavior.values()).map(Enum::name).collect(Collectors.toList()));
+
     private static final List<Parameter> STATIC_PARAMETERS = List.of(
             CONVERT_BOUNDARY_PARAMETER,
             CONVERT_SV_INJECTIONS_PARAMETER,
@@ -1005,7 +1093,8 @@ public class CgmesImport implements Importer {
             USE_PREVIOUS_VALUES_DURING_UPDATE_PARAMETER,
             REMOVE_PROPERTIES_AND_ALIASES_AFTER_IMPORT_PARAMETER,
             USE_DETAILED_DC_MODEL_PARAMETER,
-            SILENCE_FREQUENT_ISSUES_WARNINGS_PARAMETER);
+            SILENCE_FREQUENT_ISSUES_WARNINGS_PARAMETER,
+            DIFFERENCE_CONFLICT_BEHAVIOR_PARAMETER);
 
     private final Parameter boundaryLocationParameter;
     private final Parameter preProcessorsParameter;

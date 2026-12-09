@@ -98,6 +98,41 @@ public final class CgmesDifferenceXmlReader {
         }
     }
 
+    /**
+     * Tell if the file of the given stream is a difference model: the first element in its {@code rdf:RDF} root is a {@code dm:DifferenceModel}.
+     * The method reads only the start of the file. It does not check the rest of the file.
+     * It returns false for a file that is not valid XML. The caller closes the stream.
+     */
+    public static boolean isDifferenceModel(InputStream is) {
+        Objects.requireNonNull(is);
+        try {
+            XMLStreamReader reader = getXMLInputFactory().createXMLStreamReader(is);
+            try {
+                return nextStartElement(reader) && isElement(reader, RDF_NAMESPACE, CgmesNames.RDF)
+                    && nextStartElement(reader) && isElement(reader, DM_NAMESPACE, DIFFERENCE_MODEL);
+            } finally {
+                reader.close();
+                XmlUtil.gcXmlInputFactory(getXMLInputFactory());
+            }
+        } catch (XMLStreamException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Go to the next start element, as {@code NamespaceReader} does. Return false at an end element or at the end of the file.
+     */
+    private static boolean nextStartElement(XMLStreamReader reader) throws XMLStreamException {
+        boolean startElement = false;
+        boolean endElement = false;
+        while (!startElement && !endElement && reader.hasNext()) {
+            int event = reader.next();
+            startElement = event == XMLStreamConstants.START_ELEMENT;
+            endElement = event == XMLStreamConstants.END_ELEMENT;
+        }
+        return startElement;
+    }
+
     private static CgmesDifferenceModel readDocument(XMLStreamReader reader) throws XMLStreamException {
         reader.nextTag();
         if (!isElement(reader, RDF_NAMESPACE, CgmesNames.RDF)) {

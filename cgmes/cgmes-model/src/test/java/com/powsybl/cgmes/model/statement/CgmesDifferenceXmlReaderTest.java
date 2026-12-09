@@ -489,4 +489,27 @@ class CgmesDifferenceXmlReaderTest {
         CgmesModelException e = refused(withContainers("", "text"));
         assertEquals("A difference model contains the text 'text' outside a property", e.getMessage());
     }
+
+    private static boolean isDifferenceModel(String xml) {
+        return CgmesDifferenceXmlReader.isDifferenceModel(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void differenceModelFileIsRecognised() {
+        assertTrue(isDifferenceModel(withContainers("", "")));
+    }
+
+    @Test
+    void otherFilesAreNotDifferenceModels() {
+        assertFalse(isDifferenceModel(START + "<md:FullModel rdf:about=\"urn:uuid:full\"/><dm:DifferenceModel rdf:about=\"urn:uuid:diff\"/></rdf:RDF>"));
+        assertFalse(isDifferenceModel(START + "</rdf:RDF>"));
+        assertFalse(isDifferenceModel("<dm:DifferenceModel xmlns:dm=\"" + DM_NAMESPACE + "\"/>"));
+        assertFalse(isDifferenceModel("not xml"));
+    }
+
+    @Test
+    void textAndDoctypeBeforeTheDifferenceModelAreSkipped() {
+        assertTrue(isDifferenceModel(START + "text" + HEADER + END));
+        assertTrue(isDifferenceModel("<?xml version=\"1.0\"?><!DOCTYPE rdf:RDF>" + START.substring(START.indexOf("<rdf:RDF")) + HEADER + END));
+    }
 }

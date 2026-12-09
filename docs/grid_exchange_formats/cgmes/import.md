@@ -49,6 +49,13 @@ Then, we perform an update for each of the remaining SSH files using the `networ
 However, before each update, we must create a new variant by cloning the initial one and set it as the working variant.
 At the end, PowSyBl will contain the operational data for all 24 hours, with each hour recorded in a different variant.
 
+**Update with an SSH difference model**
+If the data source contains a difference model file (`dm:DifferenceModel`), `network.update` imports the difference with `CgmesDifferenceImport`: it reads the file, checks it against the network, and applies it.
+
+- The data source must contain only the file of one difference model. The update refuses a data source with a difference model file and other CGMES files, and a difference model in a zip file inside the data source.
+- A chain of differences is a sequence of updates. Each difference must supersede the SSH model of the network after the previous update.
+- The property `iidm.import.cgmes.difference-conflict-behavior` tells what to do with a conflict or with an unsupported change. The other import parameters do not apply to a difference model.
+
 
 (cgmes-import-level-of-detail)=
 ## Levels of detail: node/breaker and bus/branch
@@ -927,6 +934,15 @@ Removing properties and aliases invalidates all subsequent updates but reduces t
 thereby improving performance. This option is suitable when the user does not need to preserve CGMES data for persistency purposes
 or does not intend to perform further network updates.
 `false` by default.
+
+**iidm.import.cgmes.difference-conflict-behavior**<br>
+Optional property that applies to `network.update` with a data source that contains a difference model file (`dm:DifferenceModel`).
+The update refuses a data source with a difference model file and other CGMES files.
+The property tells what to do with a conflict (a reverse value that is not the value of the network) or with a change that the import does not support:
+`FAIL` throws an exception at the first one, and the network does not change.
+`IGNORE` logs a warning: it applies the forward value of a conflict, and it leaves out the object of an unsupported change.
+A difference model that does not supersede the SSH model of the network always fails, also with `IGNORE`.
+`FAIL` by default.
 
 **iidm.import.cgmes.silence-frequent-issues-warnings**  
 Optional property that defines whether a warning log should be issued for the following issues that happen frequently on real cases:
