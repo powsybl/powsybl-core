@@ -584,8 +584,9 @@ public final class HypotheticalTopology {
     private int[] componentSize;
     private int[] synchronousComponentNumber;
     private int[] synchronousComponentSize;
-    // for a bus/breaker view: the bus view under the same hypothesis
+    // for a bus/breaker view: the bus view under the same hypothesis, computed when needed
     private HypotheticalTopology busViewTopology;
+    private TopologyHypothesis hypothesis;
 
     private HypotheticalTopology(Network network, boolean busBreakerView, Predicate<Switch> isRetained) {
         this.network = network;
@@ -667,7 +668,11 @@ public final class HypotheticalTopology {
                     busIndexes[1] >= 0 ? voltageLevelBuses.get(busIndexes[1]) : null}));
                 topology.recomputedBuses.put(voltageLevel, voltageLevelBuses);
                 topology.findCorrespondingCurrentBuses(voltageLevelBuses);
-                topology.findConnectionChanges(voltageLevel);
+                // in the voltage levels the hypothesis does not change, which are only computed again for the retained
+                // switches of a bus/breaker view, the terminals are connected as they are now
+                if (voltageLevelsToRecompute.contains(voltageLevel)) {
+                    topology.findConnectionChanges(voltageLevel);
+                }
             } else {
                 for (Bus currentBus : voltageLevel.getBusView().getBuses()) {
                     HypotheticalBus bus = topology.new HypotheticalBus(topology.buses.size(), voltageLevel, currentBus.getId(), currentBus.getOptionalName().orElse(null),
@@ -680,8 +685,14 @@ public final class HypotheticalTopology {
 
         if (busBreakerView) {
             // 4-5. the components are the ones of the bus view under the same hypothesis, as in a network
-            topology.busViewTopology = compute(network, hypothesis);
-            topology.takeComponentsFrom(topology.busViewTopology);
+            topology.hypothesis = hypothesis;
+            if (topology.changesNothing()) {
+                // the hypothesis changes nothing (the switches are only retained): the bus view is the one of the
+                // network, and so are the components
+                topology.takeComponentsFromNetwork();
+            } else {
+                topology.takeComponentsFrom(topology.getBusViewTopology());
+            }
             return topology;
         }
 
@@ -745,6 +756,59 @@ public final class HypotheticalTopology {
                 }
             }
         }
+        propagateComponentsThroughClosedSwitches();
+    }
+
+    /**
+     * Whether the hypothesis changes neither the position of a switch nor the connection of a terminal
+     */
+    private boolean changesNothing() {
+        for (Map.Entry<String, Boolean> e : switchOpen.entrySet()) {
+            if (network.getSwitch(e.getKey()).isOpen() != e.getValue()) {
+                return false;
+            }
+        }
+        for (Map.Entry<Terminal, Boolean> e : terminalConnected.entrySet()) {
+            if (e.getKey().isConnected() != e.getValue()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Gives to the buses of this bus/breaker view the components of the bus view of the network, when the hypothesis
+     * changes nothing.
+     */
+    private void takeComponentsFromNetwork() {
+        componentSize = getSizes(network.getBusView().getConnectedComponents());
+        synchronousComponentSize = getSizes(network.getBusView().getSynchronousComponents());
+        componentNumber = new int[buses.size()];
+        synchronousComponentNumber = new int[buses.size()];
+        for (HypotheticalBus bus : buses) {
+            componentNumber[bus.num] = -1;
+            synchronousComponentNumber[bus.num] = -1;
+            for (Terminal terminal : bus.terminals) {
+                Bus busViewBus = terminal.getBusView().getBus();
+                if (busViewBus != null && busViewBus.getConnectedComponent() != null && busViewBus.getSynchronousComponent() != null) {
+                    componentNumber[bus.num] = busViewBus.getConnectedComponent().getNum();
+                    synchronousComponentNumber[bus.num] = busViewBus.getSynchronousComponent().getNum();
+                    break;
+                }
+            }
+        }
+        propagateComponentsThroughClosedSwitches();
+    }
+
+    private static int[] getSizes(Collection<Component> components) {
+        int[] sizes = new int[components.size()];
+        for (Component component : components) {
+            sizes[component.getNum()] = component.getSize();
+        }
+        return sizes;
+    }
+
+    private void propagateComponentsThroughClosedSwitches() {
         // buses without any terminal of their own on the bus view: they are in the component of the buses they are
         // merged with in the bus view, i.e. the ones linked to them by closed switches
         boolean changed = true;
@@ -934,7 +998,13 @@ public final class HypotheticalTopology {
      * The hypothetical bus view under the same hypothesis: this topology itself if it is a bus view
      */
     public HypotheticalTopology getBusViewTopology() {
-        return busBreakerView ? busViewTopology : this;
+        if (!busBreakerView) {
+            return this;
+        }
+        if (busViewTopology == null) {
+            busViewTopology = compute(network, hypothesis);
+        }
+        return busViewTopology;
     }
 
     public Network getNetwork() {
