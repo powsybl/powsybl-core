@@ -288,6 +288,31 @@ class SteadyStateHypothesisSubsetExportTest {
         assertEquals(written, sent.stream().map(SteadyStateHypothesisSubsetExportTest::sshObject).toList());
     }
 
+    @Test
+    void writerWritesTheExportedObjectsAsTheSameFile() throws XMLStreamException {
+        Network network = cgmesRoundTrip(EurostagTutorialExample1Factory.create());
+        CgmesExportContext context = new CgmesExportContext(network)
+            .setSshExportedIdentifiables(List.of(network.getGenerators().iterator().next(), network.getLoads().iterator().next()));
+        context.setModelCreated(ZonedDateTime.parse("2026-12-09T10:00:00Z"));
+        CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, false);
+
+        // The objects of the export, written in a second stage
+        List<CgmesObject> objects = new ArrayList<>();
+        SteadyStateHypothesisExport.export(network, objects::add, context);
+        StringWriter stringWriter = new StringWriter();
+        new SteadyStateHypothesisWriter(XmlUtil.initializeWriter(true, "    ", stringWriter), context).writeObjects(network, model, objects);
+        StringWriter expected = new StringWriter();
+        SteadyStateHypothesisExport.write(network, XmlUtil.initializeWriter(true, "    ", expected), context, model);
+        assertEquals(expected.toString(), stringWriter.toString());
+
+        // A subset of the objects
+        List<CgmesObject> terminals = objects.stream().filter(o -> o.type().equals("Terminal")).toList();
+        StringWriter subset = new StringWriter();
+        new SteadyStateHypothesisWriter(XmlUtil.initializeWriter(true, "    ", subset), context).writeObjects(network, model, terminals);
+        assertFalse(terminals.isEmpty());
+        assertEquals(terminals.stream().map(SteadyStateHypothesisSubsetExportTest::sshObject).toList(), sshObjects(subset.toString()));
+    }
+
     // The object as the XML writer writes it, in the form of sshObjects
     private static SshObject sshObject(CgmesObject cgmesObject) {
         StringBuilder content = new StringBuilder();

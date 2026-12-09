@@ -63,23 +63,18 @@ public final class SteadyStateHypothesisExport {
     public static void write(Network network, XMLStreamWriter writer, CgmesExportContext context, CgmesMetadataModel model) {
         SteadyStateHypothesisWriter sshWriter = new SteadyStateHypothesisWriter(writer, context);
         try {
-            DeferredCgmesObjectSink partialObjects = null;
             if (context.isPartialSshExport()) {
                 // A partial export collects the CGMES objects before it writes the header:
                 // it writes each object only once, and it writes nothing if an object can not be exported
-                partialObjects = new DeferredCgmesObjectSink();
+                DeferredCgmesObjectSink partialObjects = new DeferredCgmesObjectSink();
                 export(network, partialObjects, context);
-            }
-
-            sshWriter.writeRdfRoot();
-            sshWriter.writeModelDescription(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, model);
-
-            if (partialObjects != null) {
-                partialObjects.sendAll(sshWriter::write);
+                sshWriter.writeObjects(network, model, partialObjects.getObjects());
             } else {
+                sshWriter.writeRdfRoot();
+                sshWriter.writeModelDescription(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, model);
                 export(network, sshWriter::write, context);
+                sshWriter.writeEndDocument();
             }
-            sshWriter.writeEndDocument();
         } catch (XMLStreamException e) {
             throw new UncheckedXmlStreamException(e);
         }
