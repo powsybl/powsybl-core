@@ -922,7 +922,7 @@ A VSC converter station is made with switching devices that can be turned both o
 
 ```{note}
 Currently, this model is only available in the IIDM representation.
-Support in exchange formats (CGMES, ...) as well as in downstream projects (e.g., `powsybl-diagram`, `powsybl-open-loadflow`, etc.) may vary.
+Support in exchange formats (CGMES, ...) as well as in downstream projects (e.g., `powsybl-diagram`, `powsybl-network-analysis`, etc.) may vary.
 Please consult the documentation of each project to verify support. In general, lack of explicit mention means no support.
 
 If you’re unsure, feel free to reach out to the PowSyBl community [here](https://www.powsybl.org/pages/community/contact.html).
