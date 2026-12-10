@@ -44,7 +44,7 @@ public class DcLineSerDe extends AbstractSimpleIdentifiableSerDe<DcLine, DcLineA
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcLine dcLine) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcLine dcLine, NetworkSerializerContext context) {
         DcTerminal dcTerminal1 = dcLine.getDcTerminal1();
         DcTerminal dcTerminal2 = dcLine.getDcTerminal2();
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };

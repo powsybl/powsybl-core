@@ -118,7 +118,7 @@ class GeneratorSerDe extends AbstractComplexIdentifiableSerDe<Generator, Generat
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final Generator generator) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final Generator generator, NetworkSerializerContext context) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(3) { };
         trackedAttributes.add(TrackedAttribute.ofDouble("targetP", generator::getTargetP));
         trackedAttributes.add(TrackedAttribute.ofDouble("localTargetQ", generator::getLocalTargetQ));

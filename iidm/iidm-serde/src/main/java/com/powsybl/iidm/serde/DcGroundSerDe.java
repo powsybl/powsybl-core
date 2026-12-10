@@ -38,7 +38,7 @@ public class DcGroundSerDe extends AbstractSimpleIdentifiableSerDe<DcGround, DcG
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcGround dcGround) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcGround dcGround, NetworkSerializerContext context) {
         DcTerminal dcTerminal = dcGround.getDcTerminal();
         return Stream.concat(
                         Stream.of(TrackedAttribute.ofBoolean("connected", dcTerminal::isConnected)),

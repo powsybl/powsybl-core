@@ -56,11 +56,11 @@ abstract class AbstractIdentifiableSerDe<T extends Identifiable<T>, A extends Id
 
         context.addExportedEquipment(identifiable);
         if (context.getOptions().hasExportedVariants()) {
-            context.registerVariantCandidate(getRootElementName(), identifiable.getId(), this.getVariantAttributes(identifiable));
+            context.registerVariantCandidate(getRootElementName(), identifiable.getId(), this.getVariantAttributes(identifiable, context));
         }
     }
 
-    protected Stream<TrackedAttribute<?>> getVariantAttributes(T identifiable) {
+    protected Stream<TrackedAttribute<?>> getVariantAttributes(T identifiable, NetworkSerializerContext context) {
         return Stream.empty();
     }
 

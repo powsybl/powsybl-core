@@ -59,7 +59,7 @@ public class VoltageSourceConverterSerDe extends AbstractAcDcConverterSerDe<Volt
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final VoltageSourceConverter vsc) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final VoltageSourceConverter vsc, NetworkSerializerContext context) {
         return Stream.concat(Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_V, vsc::getLocalTargetV)),
                 Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_Q, vsc::getLocalTargetQ)));
     }

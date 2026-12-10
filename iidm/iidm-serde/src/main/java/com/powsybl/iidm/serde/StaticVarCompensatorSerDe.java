@@ -117,7 +117,7 @@ public class StaticVarCompensatorSerDe extends AbstractComplexIdentifiableSerDe<
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final StaticVarCompensator svc) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final StaticVarCompensator svc, NetworkSerializerContext context) {
         return Stream.concat(
                 Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_V, svc::getLocalTargetV)),
                 Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_Q, svc::getLocalTargetQ)));

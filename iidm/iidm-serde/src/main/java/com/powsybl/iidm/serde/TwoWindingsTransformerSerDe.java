@@ -80,7 +80,7 @@ class TwoWindingsTransformerSerDe extends AbstractTransformerSerDe<TwoWindingsTr
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final TwoWindingsTransformer twt) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final TwoWindingsTransformer twt, NetworkSerializerContext context) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
         ///FIXME add bus and connectableBus
         trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getTerminal1()::getP));

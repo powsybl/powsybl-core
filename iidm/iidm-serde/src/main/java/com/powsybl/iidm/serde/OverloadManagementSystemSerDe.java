@@ -49,7 +49,7 @@ class OverloadManagementSystemSerDe extends AbstractComplexIdentifiableSerDe<Ove
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final OverloadManagementSystem oms) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final OverloadManagementSystem oms, NetworkSerializerContext context) {
         return Stream.of(TrackedAttribute.ofBoolean("v", oms::isEnabled));
     }
 

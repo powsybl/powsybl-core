@@ -38,7 +38,7 @@ public class DcSwitchSerDe extends AbstractSimpleIdentifiableSerDe<DcSwitch, DcS
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcSwitch dcSwitch) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcSwitch dcSwitch, NetworkSerializerContext context) {
         return Stream.of(TrackedAttribute.ofBoolean("open", dcSwitch::isOpen));
     }
 

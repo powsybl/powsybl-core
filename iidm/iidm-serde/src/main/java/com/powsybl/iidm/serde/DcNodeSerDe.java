@@ -33,7 +33,7 @@ public class DcNodeSerDe extends AbstractSimpleIdentifiableSerDe<DcNode, DcNodeA
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcNode dcNode) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final DcNode dcNode, NetworkSerializerContext context) {
         return Stream.of(TrackedAttribute.ofDouble("v", dcNode::getV));
     }
 

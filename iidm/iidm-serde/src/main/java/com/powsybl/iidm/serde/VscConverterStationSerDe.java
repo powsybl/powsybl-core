@@ -73,7 +73,7 @@ class VscConverterStationSerDe extends AbstractComplexIdentifiableSerDe<VscConve
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final VscConverterStation vsc) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final VscConverterStation vsc, NetworkSerializerContext context) {
         return Stream.concat(Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_V, vsc::getLocalTargetV)),
                 Stream.of(TrackedAttribute.ofDouble(LOCAL_TARGET_Q, vsc::getLocalTargetQ)));
     }

@@ -115,7 +115,7 @@ class BoundaryLineSerDe extends AbstractSimpleIdentifiableSerDe<BoundaryLine, Bo
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final BoundaryLine boundaryLine) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final BoundaryLine boundaryLine, NetworkSerializerContext context) {
         Generation generation = boundaryLine.getGeneration();
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
         trackedAttributes.add(TrackedAttribute.ofDouble("p0", boundaryLine::getP0));

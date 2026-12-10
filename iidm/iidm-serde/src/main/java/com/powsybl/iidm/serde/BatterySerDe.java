@@ -70,7 +70,7 @@ class BatterySerDe extends AbstractSimpleIdentifiableSerDe<Battery, BatteryAdder
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final Battery battery) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final Battery battery, NetworkSerializerContext context) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(3) { };
         trackedAttributes.add(TrackedAttribute.ofDouble("targetP", battery::getTargetP));
         trackedAttributes.add(TrackedAttribute.ofDouble("localTargetQ", battery::getLocalTargetQ));

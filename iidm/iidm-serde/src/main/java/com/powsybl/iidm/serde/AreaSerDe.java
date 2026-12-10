@@ -46,7 +46,7 @@ public class AreaSerDe extends AbstractSimpleIdentifiableSerDe<Area, AreaAdder, 
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final Area area) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final Area area, NetworkSerializerContext context) {
         return Stream.of(TrackedAttribute.ofDouble("interchangeTarget", area.getInterchangeTarget()::getAsDouble));
     }
 

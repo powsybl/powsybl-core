@@ -127,7 +127,7 @@ abstract class AbstractShuntCompensatorSerDe extends AbstractComplexIdentifiable
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final ShuntCompensator shuntCompensator) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final ShuntCompensator shuntCompensator, NetworkSerializerContext context) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(3) { };
         trackedAttributes.add(TrackedAttribute.ofInt(SECTION_COUNT, shuntCompensator::getSectionCount));
         trackedAttributes.add(TrackedAttribute.ofOptionalInt("solvedSectionCount", shuntCompensator::getSolvedSectionCount));

@@ -126,7 +126,7 @@ class ThreeWindingsTransformerSerDe extends AbstractTransformerSerDe<ThreeWindin
     }
 
     @Override
-    public Stream<TrackedAttribute<?>> getVariantAttributes(final ThreeWindingsTransformer twt) {
+    public Stream<TrackedAttribute<?>> getVariantAttributes(final ThreeWindingsTransformer twt, NetworkSerializerContext context) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
         ///FIXME add bus and connectableBus
         trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getLeg1().getTerminal()::getP));
