@@ -203,9 +203,9 @@ an [`EquivalentBranch`](#equivalentbranch) or a [`PowerTransformer`](#powertrans
 
 Attributes of the PowSyBl generator or of the PowSyBl boundary line generation are created as such:
 - `MinP`/`MaxP` are copied from CGMES `minP`/`maxP` if defined, otherwise they are set to `-Double.MAX_VALUE`/`Double.MAX_VALUE`.
-- `TargetP`/`TargetQ` are set from `SSH` or `SV` values depending on which are defined. CGMES values for `p`/`q` are given with load sign convention, so a change in sign is applied when copying them to `TargetP`/`TargetQ`.
-- `TargetV` The `regulationTarget` property is copied if it is not equal to zero. Otherwise, the nominal voltage associated to the connected terminal of the `equivalentInjection` is assigned. For CGMES Equivalent Injections, the voltage regulation is allowed only at the point of connection.
-- `VoltageRegulatorOn` It is assigned to `true` if both properties, `regulationCapability` and `regulationStatus` are `true` and the terminal is connected.
+- `TargetP`/`LocalTargetQ` are set from `SSH` or `SV` values depending on which are defined. CGMES values for `p`/`q` are given with load sign convention, so a change in sign is applied when copying them to `TargetP`/`LocalTargetQ`.
+- `LocalTargetV` The `regulationTarget` property is copied if it is not equal to zero. Otherwise, the nominal voltage associated to the connected terminal of the `equivalentInjection` is assigned. For CGMES Equivalent Injections, the voltage regulation is allowed only at the point of connection.
+- [`VoltageRegulation`](../../grid_model/additional.md#voltage-regulation) `regulating` is set to `true` if both `regulationCapability` and `regulationStatus` are `true` and the terminal is connected (mode `VOLTAGE`).
 - `EnergySource` is set to `OTHER`.
 
 (cgmes-ac-line-segment-import)=
@@ -320,7 +320,7 @@ A `SynchronousMachine` is mapped to a PowSyBl [`Generator`](../../grid_model/net
 
 #### Regulating control
 
-In CGMES, a `SynchronousMachine` can be associated with a `RegulatingControl` via `RegulatingCondEq.RegulatingControl`. The regulation is mapped to a PowSyBl [`VoltageRegulation`](../../grid_model/network_subnetwork.md#voltage-regulation) on the generator:
+In CGMES, a `SynchronousMachine` can be associated with a `RegulatingControl` via `RegulatingCondEq.RegulatingControl`. The regulation is mapped to a PowSyBl [`VoltageRegulation`](../../grid_model/additional.md#voltage-regulation) on the generator:
 
 - **Voltage regulation** (`RegulatingControl.mode` is `RegulatingControlModeKind.voltage`):
   - The regulation mode is set to `VOLTAGE`.
@@ -383,7 +383,7 @@ The created PowSyBl shunt compensator is linear, and its attributes are defined 
 
 #### Regulating control
 
-In CGMES, a `LinearShuntCompensator` can be associated with a `RegulatingControl` via `RegulatingCondEq.RegulatingControl`. The regulation is mapped to a PowSyBl [`VoltageRegulation`](../../grid_model/network_subnetwork.md#voltage-regulation) on the shunt compensator:
+In CGMES, a `LinearShuntCompensator` can be associated with a `RegulatingControl` via `RegulatingCondEq.RegulatingControl`. The regulation is mapped to a PowSyBl [`VoltageRegulation`](../../grid_model/additional.md#voltage-regulation) on the shunt compensator:
 
 - **Voltage regulation** (`RegulatingControl.mode` is `RegulatingControlModeKind.voltage`):
   - The regulation mode is set to `VOLTAGE`.
@@ -411,7 +411,7 @@ Sections are created from the lowest CGMES `sectionNumber` to the highest and ea
 
 #### Regulating control
 
-The regulation for a `NonlinearShuntCompensator` is mapped to a PowSyBl [`VoltageRegulation`](../../grid_model/network_subnetwork.md#voltage-regulation) following the same rules as for a [`LinearShuntCompensator`](#linearshuntcompensator).
+The regulation for a `NonlinearShuntCompensator` is mapped to a PowSyBl [`VoltageRegulation`](../../grid_model/additional.md#voltage-regulation) following the same rules as for a [`LinearShuntCompensator`](#linearshuntcompensator).
 
 (cgmes-operational_limit-import)=
 ### OperationalLimits

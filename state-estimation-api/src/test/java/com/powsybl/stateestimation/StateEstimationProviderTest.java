@@ -151,8 +151,8 @@ class StateEstimationProviderTest {
         StateEstimationResult stale = new StateEstimationResultImpl(
                 network.getVariantManager().getWorkingVariantId(),
                 List.of(),
-                List.of(new StateEstimationResultImpl.BusResultImpl("GONE_0", "GONE", 400.0, 0.0),
-                        new StateEstimationResultImpl.BusResultImpl("ALSO_GONE", "VLHV1", 400.0, 0.0)),
+                List.of(new StateEstimationResultImpl.BusResultImpl("GONE_0", "GONE", 400.0, 0.0, Double.NaN, Double.NaN),
+                        new StateEstimationResultImpl.BusResultImpl("ALSO_GONE", "VLHV1", 400.0, 0.0, Double.NaN, Double.NaN)),
                 List.of(new StateEstimationResultImpl.BranchResultImpl("GONE_LINE", 1.0, 2.0, 3.0, 4.0)),
                 List.of(), List.of(), List.of(), List.of());
 
@@ -168,7 +168,7 @@ class StateEstimationProviderTest {
         StateEstimationResult result = new StateEstimationResultImpl(
                 network.getVariantManager().getWorkingVariantId(),
                 List.of(),
-                List.of(new StateEstimationResultImpl.BusResultImpl(busId, "VLGEN", 24.5, 1.5)),
+                List.of(new StateEstimationResultImpl.BusResultImpl(busId, "VLGEN", 24.5, 1.5, Double.NaN, Double.NaN)),
                 List.of(), List.of(), List.of(), List.of(), List.of());
 
         bareProvider().writeResultsToNetwork(network,
@@ -188,7 +188,7 @@ class StateEstimationProviderTest {
         StateEstimationResult result = new StateEstimationResultImpl(
                 network.getVariantManager().getWorkingVariantId(),
                 List.of(),
-                List.of(new StateEstimationResultImpl.BusResultImpl("NGEN", "VLGEN", 24.5, 1.5)),
+                List.of(new StateEstimationResultImpl.BusResultImpl("NGEN", "VLGEN", 24.5, 1.5, Double.NaN, Double.NaN)),
                 List.of(), List.of(), List.of(), List.of(), List.of());
 
         bareProvider().writeResultsToNetwork(network,
@@ -259,7 +259,7 @@ class StateEstimationProviderTest {
         String busId = busViewBusId(network);
         StateEstimationResult result = new StateEstimationResultImpl(
                 variantId, List.of(),
-                List.of(new StateEstimationResultImpl.BusResultImpl(busId, "VLGEN", 24.5, 1.5)),
+                List.of(new StateEstimationResultImpl.BusResultImpl(busId, "VLGEN", 24.5, 1.5, Double.NaN, Double.NaN)),
                 List.of(), List.of(), List.of(), List.of(), List.of());
 
         ExecutorService executor = Executors.newSingleThreadExecutor();
