@@ -386,7 +386,7 @@ The table below maps every UCTE-DEF angle regulation attribute to its source in 
 
 | UCTE-DEF attribute      | Source in IIDM                            | Computation                                                                                                                                  |
 |-------------------------|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| Regulation type         | Phase tap changer's tap steps' ρ and α    | `SYMM` if the ρ of every tap is `1` and some α is not `0°`, `ASYM` otherwise (a δu of `0` is exported as `ASYM`).                            |
+| Regulation type         | Phase tap changer's tap steps' ρ          | `SYMM` if the ρ of every tap is `1`, `ASYM` otherwise.                                                                                       |
 | δu (%)                  | Phase tap changer's tap steps' α and/or ρ | See the formulas in [SYMM regulation δu formula](#symm-regulation-δu-formula) and [ASYM regulation δu formula](#asym-regulation-δu-formula). |
 | Angle θ (°)             | Phase tap changer's tap steps' α and/or ρ | Fixed at `90°` for a `SYMM` regulation; see the [ASYM regulation δu formula](#asym-regulation-δu-formula) otherwise.                         |
 | n (number of taps)      | Phase tap changer's tap positions         | Distance between the neutral tap and the furthest end of the tap range, see [Tap numbering](#tap-numbering).                                 |
@@ -411,7 +411,6 @@ $N - 1$, and the angle θ is the direction of the line joining these two points.
 `ucte.export.combine-phase-angle-regulation`](#options)
 option is enabled and the transformer also has a ratio tap changer, the computed δu (%) is divided by the ρ of the ratio
 tap changer's current step.
-When the δu (%) is `0`, the angle is undefined and is exported as `90°`.
 
 **Note:** the sign of α is inverted in both cases, because the phase tap changer is on side 2 in the
 [UCTE-DEF specification](https://eepublicdownloads.entsoe.eu/clean-documents/pre2015/publications/ce/otherreports/UCTE-format.pdf),
@@ -431,8 +430,7 @@ export:
    - for a phase tap changer, it is the tap whose ρ is equal to `1` and α is equal to `0°`, or, if there is none, the
      tap whose α is the closest to `0°`.
 
-   If several taps are equally close (including several taps that are exactly neutral, as with a δu of `0`), the one
-   closest to the middle of the tap range is chosen.
+   If several taps are equally close, the one closest to the middle of the tap range is chosen.
 2. All the tap positions are shifted, so that the neutral tap is at position `0`.
 3. The number of taps n is the distance between the neutral tap and the furthest end of the tap range, so that the range
    from -n to +n covers all the IIDM taps.
