@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 
 public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWriter<T> writer) {
 
-    public record Group<T>(String name, List<TrackedAttribute<T>> trackedAttribute) {
+    public record Group<T>(String id, List<TrackedAttribute<T>> trackedAttribute) {
         public boolean hasVariantDiff(Network network, NetworkSerializerContext context, String variantId) {
             return trackedAttribute().stream().anyMatch(a -> a.hasVariantDiff(network, context, variantId));
         }

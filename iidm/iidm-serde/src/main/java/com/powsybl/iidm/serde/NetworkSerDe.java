@@ -527,7 +527,7 @@ public final class NetworkSerDe {
         context.getWriter().writeStartNodes();
         for (String variantId : exportedVariantIds) {
             context.getWriter().writeStartNode(context.getVersion().getNamespaceURI(context.isValid()), VARIANT_ROOT_ELEMENT_NAME);
-            context.getWriter().writeStringAttribute("id", variantId);
+            context.getWriter().writeStringAttribute(ID, variantId);
             writeVariantAttributes(network, context, variantId);
             context.getWriter().writeEndNode();
         }
@@ -546,7 +546,7 @@ public final class NetworkSerDe {
                 network.getVariantManager().setWorkingVariant(variantId);
                 TreeDataWriter writer = context.getWriter();
                 writer.writeStartNode(context.getNamespaceURI(), variant.getKey());
-                writer.writeStringAttribute("id", attributes.name());
+                writer.writeStringAttribute(ID, attributes.id());
                 changed.forEach(change -> change.writeAttribute(writer));
                 writer.writeEndNode();
                 network.getVariantManager().setWorkingVariant(workingVariant);
