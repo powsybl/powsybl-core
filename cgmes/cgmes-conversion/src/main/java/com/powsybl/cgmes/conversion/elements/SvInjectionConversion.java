@@ -52,8 +52,15 @@ public final class SvInjectionConversion {
 
     private static void createNodeBreakerLoad(Terminal terminal, PropertyBag svInjection) {
         String id = svInjection.getId(CgmesNames.SV_INJECTION);
-        double p0 = svInjection.asDouble("pInjection");
-        double q0 = svInjection.asDouble("qInjection", 0.0);
+        // #1099. SvInjection objects define injections, not consumptions
+        // According to CGMES documentation,
+        // the attribute pInjection of SvInjection objects represent
+        // The active power injected into the bus in addition to injections from equipment terminals.
+        // Positive sign means injection into the TopologicalNode (bus).
+        // Because P0, Q0 represent a consumption, and follow load sign convention,
+        // when pInjection, qInjection are used to initialize P0, Q0, a sign change must be performed
+        double p0 = -svInjection.asDouble("pInjection");
+        double q0 = -svInjection.asDouble("qInjection", 0.0);
         int node = terminal.getNodeBreakerView().getNode();
         int newNode = terminal.getVoltageLevel().getNodeBreakerView().getMaximumNodeIndex() + 1;
 

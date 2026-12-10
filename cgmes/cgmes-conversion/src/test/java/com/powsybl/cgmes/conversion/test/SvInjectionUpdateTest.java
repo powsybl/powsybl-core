@@ -35,7 +35,7 @@ class SvInjectionUpdateTest {
         Network network = readCgmesResources(DIR, "svInjection_EQ.xml", "svInjection_TP.xml", "svInjection_SV.xml");
         assertEquals(1, network.getLoadCount());
 
-        assertLoad(network.getLoad("ConnectivityNode-TN-SvInjection"), 9.0, 1.2);
+        assertLoad(network.getLoad("ConnectivityNode-TN-SvInjection"), -9.0, -1.2, -9.0, -1.2);
     }
 
     @Test
@@ -45,19 +45,19 @@ class SvInjectionUpdateTest {
 
         readCgmesResources(network, DIR, "svInjection_TP.xml", "svInjection_SV.xml");
         assertEquals(1, network.getLoadCount());
-        assertLoad(network.getLoad("ConnectivityNode-TN-SvInjection"), 9.0, 1.2);
+        assertLoad(network.getLoad("ConnectivityNode-TN-SvInjection"), -9.0, -1.2, -9.0, -1.2);
     }
 
     @Test
     void importTwoSvsTest() {
         Network network = readCgmesResources(DIR, "svInjection_EQ.xml", "svInjection_TP.xml", "svInjection_SV.xml");
         assertEquals(1, network.getLoadCount());
-        assertLoad(network.getLoad("ConnectivityNode-TN-SvInjection"), 9.0, 1.2);
+        assertLoad(network.getLoad("ConnectivityNode-TN-SvInjection"), -9.0, -1.2, -9.0, -1.2);
 
         readCgmesResources(network, DIR, "svInjection_TP.xml", "svInjection_SV_1.xml");
         assertEquals(2, network.getLoadCount());
-        assertLoad(network.getLoad("ConnectivityNode-TN-SvInjection"), 0.0, 0.0);
-        assertLoad(network.getLoad("ConnectivityNode-TN-SvInjection-1"), 9.0, 1.2);
+        assertLoad(network.getLoad("ConnectivityNode-TN-SvInjection"), 0.0, 0.0, -9.0, -1.2);
+        assertLoad(network.getLoad("ConnectivityNode-TN-SvInjection-1"), -9.0, -1.2, -9.0, -1.2);
     }
 
     @Test
@@ -65,12 +65,12 @@ class SvInjectionUpdateTest {
         Network network = readCgmesResources(DIR, "svInjection_EQ.xml", "svInjection_TP.xml", "svInjection_SV.xml");
         assertEquals(1, network.getLoadCount());
         Load load = network.getLoad("ConnectivityNode-TN-SvInjection");
-        assertLoad(load, 9.0, 1.2);
+        assertLoad(load, -9.0, -1.2, -9.0, -1.2);
 
         Properties properties = new Properties();
         properties.put("iidm.import.cgmes.use-previous-values-during-update", "true");
         readCgmesResources(network, properties, DIR, "../empty_SSH.xml", "../empty_SV.xml");
-        assertLoad(load, 0.0, 0.0);
+        assertLoad(load, 0.0, 0.0, -9.0, -1.2);
     }
 
     @Test
@@ -100,14 +100,14 @@ class SvInjectionUpdateTest {
         assertTrue(network.getLoadStream().allMatch(load -> load.getAliases().isEmpty()));
     }
 
-    private static void assertLoad(Load load, double expectedP0, double expectedQ0) {
+    private static void assertLoad(Load load, double expectedP0, double expectedQ0, double expectedTerminalP, double expectedTerminalQ) {
         assertNotNull(load);
         double tol = 0.0000001;
         assertSame(LoadType.FICTITIOUS, load.getLoadType());
         assertTrue(load.isFictitious());
         assertEquals(expectedP0, load.getP0(), tol);
         assertEquals(expectedQ0, load.getQ0(), tol);
-        assertEquals(9.0, load.getTerminal().getP(), tol);
-        assertEquals(1.2, load.getTerminal().getQ(), tol);
+        assertEquals(expectedTerminalP, load.getTerminal().getP(), tol);
+        assertEquals(expectedTerminalQ, load.getTerminal().getQ(), tol);
     }
 }
