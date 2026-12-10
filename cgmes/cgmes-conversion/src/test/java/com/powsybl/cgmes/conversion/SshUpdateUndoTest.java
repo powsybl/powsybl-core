@@ -1,0 +1,297 @@
+/**
+ * Copyright (c) 2026, Elia Group (http://www.eliagroup.eu)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * SPDX-License-Identifier: MPL-2.0
+ */
+package com.powsybl.cgmes.conversion;
+
+import com.powsybl.cgmes.conversion.export.CgmesTestModels;
+import com.powsybl.cgmes.conversion.export.SshExportedIdentifiablesTest.Change;
+import com.powsybl.cgmes.extensions.CgmesMetadataModels;
+import com.powsybl.commons.PowsyblException;
+import com.powsybl.iidm.network.*;
+import com.powsybl.iidm.network.events.ExtensionCreationNetworkEvent;
+import com.powsybl.iidm.network.events.ExtensionUpdateNetworkEvent;
+import com.powsybl.iidm.network.events.UpdateNetworkEvent;
+import com.powsybl.iidm.network.extensions.ActivePowerControl;
+import com.powsybl.iidm.network.extensions.ActivePowerControlAdder;
+import com.powsybl.iidm.network.extensions.ReferencePriorities;
+import com.powsybl.iidm.network.extensions.ReferencePriority;
+import com.powsybl.iidm.network.regulation.RegulationMode;
+import com.powsybl.iidm.network.test.BoundaryLineNetworkFactory;
+import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
+import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerFactory;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
+ */
+class SshUpdateUndoTest {
+
+    /**
+     * The whole XIIDM after the change and its undo is the XIIDM before the change.
+     */
+    private static void assertUndoSetsBack(Network network, Runnable change) {
+        String before = CgmesTestModels.xiidm(network);
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        change.run();
+        undo.stop();
+        assertNotEquals(before, CgmesTestModels.xiidm(network), "The change gives no difference");
+
+        undo.undo();
+
+        assertEquals(before, CgmesTestModels.xiidm(network));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("com.powsybl.cgmes.conversion.export.SshExportedIdentifiablesTest#supportedChanges")
+    void undoSetsBackASupportedChange(String description, Supplier<Network> networkSupplier, Function<Network, Change> changeBuilder) {
+        Network network = networkSupplier.get();
+        Change change = changeBuilder.apply(network);
+        assertUndoSetsBack(network, change.action());
+    }
+
+    /**
+     * The SSH update sets the generation of a boundary line from the flows of its equivalent injection.
+     */
+    @Test
+    void undoSetsBackTheGenerationOfABoundaryLine() {
+        Network network = BoundaryLineNetworkFactory.createWithGeneration();
+        BoundaryLine.Generation generation = network.getBoundaryLines().iterator().next().getGeneration();
+        assertUndoSetsBack(network, () -> generation.setTargetP(generation.getTargetP() + 1.0).setTargetQ(generation.getTargetQ() + 1.0));
+    }
+
+    /**
+     * The SSH update sets the loss factor of an HVDC converter station again.
+     */
+    @Test
+    void undoSetsBackALossFactor() {
+        Network network = FourSubstationsNodeBreakerFactory.create();
+        VscConverterStation station = network.getVscConverterStations().iterator().next();
+        assertUndoSetsBack(network, () -> station.setLossFactor(station.getLossFactor() + 0.5f));
+    }
+
+    /**
+     * The SSH update gives the load tap changing capabilities to a tap changer that regulates.
+     */
+    @Test
+    void undoSetsBackTheLoadTapChangingCapabilities() {
+        Network network = EurostagTutorialExample1Factory.create();
+        RatioTapChanger tapChanger = network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger();
+        tapChanger.getVoltageRegulation().setRegulating(false);
+        tapChanger.setLoadTapChangingCapabilities(false);
+        assertUndoSetsBack(network, () -> {
+            tapChanger.setLoadTapChangingCapabilities(true);
+            tapChanger.getVoltageRegulation().setRegulating(true);
+        });
+    }
+
+    /**
+     * The SSH update builds a voltage regulation again.
+     */
+    @Test
+    void undoSetsBackARegulationThatIsBuiltAgain() {
+        Network network = EurostagTutorialExample1Factory.create();
+        Generator generator = network.getGenerator("GEN");
+        Terminal remote = network.getLoad("LOAD").getTerminal();
+        assertUndoSetsBack(network, () -> generator.newVoltageRegulation()
+            .withMode(RegulationMode.VOLTAGE)
+            .withTerminal(remote)
+            .withTargetValue(150.0)
+            .withTargetDeadband(1.0)
+            .withRegulating(true)
+            .build());
+    }
+
+    @Test
+    void undoRemovesANewRegulation() {
+        Network network = EurostagTutorialExample1Factory.create();
+        Generator generator = network.getGenerator("GEN");
+        generator.removeVoltageRegulation();
+        assertUndoSetsBack(network, () -> generator.newVoltageRegulation()
+            .withMode(RegulationMode.VOLTAGE)
+            .withRegulating(false)
+            .build());
+    }
+
+    /**
+     * The SSH update does not remove a regulation.
+     */
+    @Test
+    void removalOfARegulationHasNoUndo() {
+        Network network = EurostagTutorialExample1Factory.create();
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        network.getGenerator("GEN").removeVoltageRegulation();
+        undo.stop();
+
+        PowsyblException e = assertThrows(PowsyblException.class, undo::undo);
+
+        assertTrue(e.getMessage().contains("attribute=VoltageRegulation.removed"), e.getMessage());
+    }
+
+    @Test
+    void eventWithNoUndoThrowsBeforeAnyUndo() {
+        Network network = EurostagTutorialExample1Factory.create();
+        Load load = network.getLoad("LOAD");
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        network.getLine("NHV1_NHV2_1").setR(5.0);
+        load.setP0(610.0);
+        undo.stop();
+
+        PowsyblException e = assertThrows(PowsyblException.class, undo::undo);
+
+        assertTrue(e.getMessage().startsWith("The SSH update can not be undone: the event UpdateNetworkEvent[id=NHV1_NHV2_1, attribute=r"), e.getMessage());
+        assertEquals(610.0, load.getP0());
+    }
+
+    /**
+     * The events that the setters send from PR 4173 on, not yet in this branch.
+     */
+    @Test
+    void undoOfTheEventsOfTheCaseDateAndOfTheParticipationFactor() {
+        Network network = EurostagTutorialExample1Factory.create();
+        Generator generator = network.getGenerator("GEN");
+        generator.newExtension(ActivePowerControlAdder.class).withParticipate(true).withParticipationFactor(0.8).add();
+        ActivePowerControl<Generator> activePowerControl = generator.getExtension(ActivePowerControl.class);
+        ZonedDateTime caseDate = network.getCaseDate();
+        int forecastDistance = network.getForecastDistance();
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        network.setCaseDate(caseDate.plusHours(1));
+        network.setForecastDistance(forecastDistance + 60);
+        activePowerControl.setParticipationFactor(0.5);
+        undo.stop();
+
+        undo.undoEvents(List.of(
+            new UpdateNetworkEvent(network.getId(), "caseDate", null, caseDate, caseDate.plusHours(1)),
+            new UpdateNetworkEvent(network.getId(), "forecastDistance", null, forecastDistance, forecastDistance + 60),
+            new ExtensionUpdateNetworkEvent("GEN", ActivePowerControl.NAME, "participationFactor", VariantManagerConstants.INITIAL_VARIANT_ID, 0.8, 0.5)));
+
+        assertEquals(caseDate, network.getCaseDate());
+        assertEquals(forecastDistance, network.getForecastDistance());
+        assertEquals(0.8, activePowerControl.getParticipationFactor());
+    }
+
+    /**
+     * The events that issue 4244 proposes.
+     */
+    @Test
+    void undoOfTheEventsOfTheReferencePriority() {
+        Network network = EurostagTutorialExample1Factory.create();
+        Generator generator = network.getGenerator("GEN");
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        ReferencePriority.set(generator, 1);
+        ReferencePriority.set(generator, 2);
+        undo.stop();
+
+        undo.undoEvents(List.of(
+            new ExtensionCreationNetworkEvent("GEN", ReferencePriorities.NAME),
+            new ExtensionUpdateNetworkEvent("GEN", ReferencePriorities.NAME, "referencePriority", VariantManagerConstants.INITIAL_VARIANT_ID, 1, 2)));
+
+        assertNull(generator.getExtension(ReferencePriorities.class));
+    }
+
+    @Test
+    void undoSetsBackADisconnection() {
+        Network network = EurostagTutorialExample1Factory.create();
+        Load load = network.getLoad("LOAD");
+        load.getTerminal().disconnect();
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        load.getTerminal().connect();
+        undo.stop();
+
+        undo.undo();
+
+        assertFalse(load.getTerminal().isConnected());
+    }
+
+    @Test
+    void undoUnsetsASolvedTapPosition() {
+        Network network = EurostagTutorialExample1Factory.create();
+        RatioTapChanger tapChanger = network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger();
+        assertNull(tapChanger.getSolvedTapPosition());
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        tapChanger.setSolvedTapPosition(2);
+        undo.stop();
+
+        undo.undo();
+
+        assertNull(tapChanger.getSolvedTapPosition());
+    }
+
+    @Test
+    void undoSetsBackTheProperties() {
+        Network network = EurostagTutorialExample1Factory.create();
+        Load load = network.getLoad("LOAD");
+        load.setProperty("replaced", "a");
+        load.setProperty("removed", "b");
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        load.setProperty("replaced", "c");
+        load.removeProperty("removed");
+        load.setProperty("added", "d");
+        undo.stop();
+
+        undo.undo();
+
+        assertEquals("a", load.getProperty("replaced"));
+        assertEquals("b", load.getProperty("removed"));
+        assertFalse(load.hasProperty("added"));
+    }
+
+    @Test
+    void undoSetsBackTheVoltagesOfNodeBreakerBuses() {
+        Network network = FourSubstationsNodeBreakerFactory.create();
+        Bus bus = network.getVoltageLevel("S1VL2").getBusView().getBuses().iterator().next();
+        double v = bus.getV();
+        double angle = bus.getAngle();
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        bus.setV(Double.NaN).setAngle(Double.NaN);
+        undo.stop();
+
+        undo.undo();
+
+        Bus busAfter = network.getVoltageLevel("S1VL2").getBusView().getBus(bus.getId());
+        assertEquals(v, busAfter.getV());
+        assertEquals(angle, busAfter.getAngle());
+    }
+
+    @Test
+    void undoSetsBackTheHeader() {
+        Network network = CgmesTestModels.cgmesRoundTrip(EurostagTutorialExample1Factory.create());
+        ZonedDateTime caseDate = network.getCaseDate();
+        int forecastDistance = network.getForecastDistance();
+        CgmesMetadataModels metadata = network.getExtension(CgmesMetadataModels.class);
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        network.setCaseDate(caseDate.plusHours(1));
+        network.setForecastDistance(forecastDistance + 60);
+        network.removeExtension(CgmesMetadataModels.class);
+        undo.stop();
+
+        undo.undo();
+
+        assertEquals(caseDate, network.getCaseDate());
+        assertEquals(forecastDistance, network.getForecastDistance());
+        assertSame(metadata, network.getExtension(CgmesMetadataModels.class));
+    }
+
+    @Test
+    void undoOfANetworkWithNoMetadata() {
+        Network network = EurostagTutorialExample1Factory.create();
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        undo.stop();
+
+        undo.undo();
+
+        assertNull(network.getExtension(CgmesMetadataModels.class));
+    }
+}
