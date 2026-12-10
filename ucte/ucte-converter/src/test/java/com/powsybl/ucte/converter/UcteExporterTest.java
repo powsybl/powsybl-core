@@ -306,6 +306,21 @@ class UcteExporterTest extends AbstractSerDeTest {
     }
 
     @Test
+    void roundTripOfNetworkWithZeroDuTapChangers() throws IOException {
+        // Tap changers with a zero δu only have neutral steps: their tap range and regulation type must not change
+        Network network = loadNetworkFromResourceFile("/zeroDuTapChangers.uct");
+        testExporter(network, "/zeroDuTapChangers.uct");
+    }
+
+    @Test
+    void exportOfNetworkWithZeroDuAsymTapChangers() throws IOException {
+        // A zero δu angle regulation only has neutral steps, so its regulation type can't be recovered: an ASYM one is
+        // exported as SYMM, but its tap range and position must not change
+        Network network = loadNetworkFromResourceFile("/zeroDuAsymTapChangers.uct");
+        testExporter(network, "/zeroDuTapChangers.uct");
+    }
+
+    @Test
     void testTapChangers() {
         Network network = loadNetworkFromResourceFile("/expectedExport2.uct");
         Network exportedNetwork = loadNetworkFromResourceFile("/expectedExport3.uct"); // because of asymmetrical phase shifter
