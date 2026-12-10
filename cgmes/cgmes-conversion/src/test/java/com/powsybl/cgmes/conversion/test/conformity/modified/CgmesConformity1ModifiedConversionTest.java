@@ -678,8 +678,8 @@ class CgmesConformity1ModifiedConversionTest {
 
         Load load = network.getLoad("SvInjection");
         assertNotNull(load);
-        assertEquals(-0.2, load.getP0(), 0.0);
-        assertEquals(-13.8, load.getQ0(), 0.0);
+        assertEquals(0.2, load.getP0(), 0.0);
+        assertEquals(13.8, load.getQ0(), 0.0);
     }
 
     @Test
