@@ -15,6 +15,7 @@ public record TrackedAttribute<T>(String name, Supplier<T> getter, AttributeWrit
         public boolean hasVariantDiff(Network network, NetworkSerializerContext context, String variantId) {
             return trackedAttribute().stream().anyMatch(a -> a.hasVariantDiff(network, context, variantId));
         }
+
         public Stream<TrackedAttribute<T>> streamVariantDiff(Network network, NetworkSerializerContext context, String variantId) {
             return trackedAttribute.stream().filter(a -> a.hasVariantDiff(network, context, variantId));
         }

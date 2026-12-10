@@ -10,10 +10,12 @@ package com.powsybl.iidm.serde;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.ThreeWindingsTransformerAdder.LegAdder;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TopologyLevelUtil;
 import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
@@ -128,7 +130,9 @@ class ThreeWindingsTransformerSerDe extends AbstractTransformerSerDe<ThreeWindin
     @Override
     public Stream<TrackedAttribute<?>> getVariantAttributes(final ThreeWindingsTransformer twt, NetworkSerializerContext context) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
-        ///FIXME add bus and connectableBus
+        addConnectableBusAttribute(twt, trackedAttributes, ThreeSides.ONE, context);
+        addConnectableBusAttribute(twt, trackedAttributes, ThreeSides.TWO, context);
+        addConnectableBusAttribute(twt, trackedAttributes, ThreeSides.THREE, context);
         trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getLeg1().getTerminal()::getP));
         trackedAttributes.add(TrackedAttribute.ofDouble("q1", twt.getLeg1().getTerminal()::getQ));
         trackedAttributes.add(TrackedAttribute.ofDouble("p2", twt.getLeg2().getTerminal()::getP));
@@ -136,6 +140,22 @@ class ThreeWindingsTransformerSerDe extends AbstractTransformerSerDe<ThreeWindin
         trackedAttributes.add(TrackedAttribute.ofDouble("p3", twt.getLeg3().getTerminal()::getP));
         trackedAttributes.add(TrackedAttribute.ofDouble("q3", twt.getLeg3().getTerminal()::getQ));
         return trackedAttributes.stream();
+    }
+
+    private static void addConnectableBusAttribute(ThreeWindingsTransformer twt, List<TrackedAttribute<?>> trackedAttributes,
+                                                   ThreeSides side, NetworkSerializerContext context) {
+        Terminal terminal = twt.getTerminal(side);
+        TopologyLevel topologyLevel = TopologyLevelUtil.determineTopologyLevel(terminal.getVoltageLevel(), context);
+        if (topologyLevel == TopologyLevel.BUS_BREAKER) {
+            addConnectableBusAttribute(trackedAttributes, terminal.getBusBreakerView().getConnectableBus(), side);
+        } else if (topologyLevel == TopologyLevel.BUS_BRANCH) {
+            addConnectableBusAttribute(trackedAttributes, terminal.getBusView().getConnectableBus(), side);
+        }
+    }
+
+    private static void addConnectableBusAttribute(List<TrackedAttribute<?>> trackedAttributes, Bus bus, ThreeSides side) {
+        trackedAttributes.add(TrackedAttribute.ofString("connectableBus" + side,
+                () -> Optional.ofNullable(bus).map(Bus::getId).orElse("")));
     }
 
     private static void writeRatioTapChanger(RatioTapChanger rtc, int index, NetworkSerializerContext context) {

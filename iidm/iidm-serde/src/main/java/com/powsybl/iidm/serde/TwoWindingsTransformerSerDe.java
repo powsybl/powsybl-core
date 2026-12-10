@@ -9,10 +9,12 @@ package com.powsybl.iidm.serde;
 
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.serde.util.IidmSerDeUtil;
+import com.powsybl.iidm.serde.util.TopologyLevelUtil;
 import com.powsybl.iidm.serde.util.TrackedAttribute;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import static com.powsybl.iidm.serde.ConnectableSerDeUtil.*;
@@ -82,12 +84,29 @@ class TwoWindingsTransformerSerDe extends AbstractTransformerSerDe<TwoWindingsTr
     @Override
     public Stream<TrackedAttribute<?>> getVariantAttributes(final TwoWindingsTransformer twt, NetworkSerializerContext context) {
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
-        ///FIXME add bus and connectableBus
+        addConnectableBusAttribute(twt, trackedAttributes, TwoSides.ONE, context);
+        addConnectableBusAttribute(twt, trackedAttributes, TwoSides.TWO, context);
         trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getTerminal1()::getP));
         trackedAttributes.add(TrackedAttribute.ofDouble("q1", twt.getTerminal1()::getQ));
         trackedAttributes.add(TrackedAttribute.ofDouble("p2", twt.getTerminal2()::getP));
         trackedAttributes.add(TrackedAttribute.ofDouble("q2", twt.getTerminal2()::getQ));
         return trackedAttributes.stream();
+    }
+
+    private static void addConnectableBusAttribute(TwoWindingsTransformer twt, List<TrackedAttribute<?>> trackedAttributes,
+                                                   TwoSides side, NetworkSerializerContext context) {
+        Terminal terminal = twt.getTerminal(side);
+        TopologyLevel topologyLevel = TopologyLevelUtil.determineTopologyLevel(terminal.getVoltageLevel(), context);
+        if (topologyLevel == TopologyLevel.BUS_BREAKER) {
+            addConnectableBusAttribute(trackedAttributes, terminal.getBusBreakerView().getConnectableBus(), side);
+        } else if (topologyLevel == TopologyLevel.BUS_BRANCH) {
+            addConnectableBusAttribute(trackedAttributes, terminal.getBusView().getConnectableBus(), side);
+        }
+    }
+
+    private static void addConnectableBusAttribute(List<TrackedAttribute<?>> trackedAttributes, Bus bus, TwoSides side) {
+        trackedAttributes.add(TrackedAttribute.ofString("connectableBus" + side,
+                () -> Optional.ofNullable(bus).map(Bus::getId).orElse("")));
     }
 
     @Override
