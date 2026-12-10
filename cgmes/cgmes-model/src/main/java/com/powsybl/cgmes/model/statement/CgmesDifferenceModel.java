@@ -14,15 +14,11 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A CGMES difference model: the header and the statements of its two containers, as they are written.
- * The receiver removes the reverse statements and adds the forward statements.
+ * A CGMES difference model: the header and the statements of its reverse and forward containers.
  *
- * <p>This record knows no network. {@link CgmesDifferenceXmlReader} makes it from a file.
- * A caller can also make it from statements, without XML.</p>
- *
- * @param header the metadata of the model: id, description, version, modeling authority set, profiles, dependencies and superseded models
- * @param scenarioTime the scenario time of the model, or {@code null} if the header has no scenario time
- * @param created the creation time of the model, or {@code null} if the header has no creation time
+ * @param header the metadata of the model
+ * @param scenarioTime the scenario time, or {@code null} if the header has none
+ * @param created the creation time, or {@code null} if the header has none
  * @param reverse the statements of {@code dm:reverseDifferences}, in the order of the file
  * @param forward the statements of {@code dm:forwardDifferences}, in the order of the file
  *

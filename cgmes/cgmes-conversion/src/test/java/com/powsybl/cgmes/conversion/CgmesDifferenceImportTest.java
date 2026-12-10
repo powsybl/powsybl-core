@@ -198,7 +198,7 @@ class CgmesDifferenceImportTest {
         assertEquals(List.of(new CgmesObjectChange(loadObject, withValue(loadObject, P, "610"))), CgmesDifferenceImport.plan(network, difference, FAIL).changes());
     }
 
-    // T4: a conflict is caught
+    // A conflict is caught
 
     @Test
     void conflictFails() {
@@ -238,7 +238,7 @@ class CgmesDifferenceImportTest {
         assertTrue(e.getMessage().endsWith("[EnergyConsumer.p: no reverse value, network " + value(loadObject, P) + "]"), e.getMessage());
     }
 
-    // T5, check part: the superseded model and the id of the difference
+    // The superseded model and the id of the difference
 
     @Test
     void wrongSupersedesFails() {
@@ -295,7 +295,7 @@ class CgmesDifferenceImportTest {
             + "so the plan can not check the superseded model", e.getMessage());
     }
 
-    // T10: unsupported content is refused before any write
+    // Unsupported content is refused before any write
 
     private void assertUnsupported(CgmesDifferenceModel difference, String reason) {
         String before = CgmesTestModels.iidmData(network);
