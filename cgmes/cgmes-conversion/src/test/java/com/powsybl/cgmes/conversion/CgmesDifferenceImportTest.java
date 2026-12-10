@@ -72,6 +72,8 @@ class CgmesDifferenceImportTest {
     private static final String STEP = "TapChanger.step";
     private static final String TARGET_VALUE = "RegulatingControl.targetValue";
     private static final String UNSUPPORTED = "The difference model can not be imported: ";
+    private static final String APPLY_FAILURE_DOC = "See the section \"Apply of a plan\" of the CGMES import documentation "
+        + "(docs/grid_exchange_formats/cgmes/import.md).";
 
     private Network network;
     private String sshModelId;
@@ -720,7 +722,7 @@ class CgmesDifferenceImportTest {
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
 
         assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RatioTapChanger "
-            + tapChanger + " TapChanger.step: target 99, network 1]", e.getMessage());
+            + tapChanger + " TapChanger.step: target 99, network 1]. " + APPLY_FAILURE_DOC, e.getMessage());
         assertEquals(before, CgmesTestModels.xiidm(network));
     }
 
@@ -732,7 +734,7 @@ class CgmesDifferenceImportTest {
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, failingReportNode));
 
-        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update fails: Failure in the update",
+        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update fails: Failure in the update. " + APPLY_FAILURE_DOC,
             e.getMessage());
         assertEquals("Failure in the update", e.getCause().getMessage());
         assertEquals(before, CgmesTestModels.xiidm(network));
@@ -830,7 +832,7 @@ class CgmesDifferenceImportTest {
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
 
         assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RatioTapChanger "
-            + tapChanger + " TapChanger.step: target 2.0, network 2]", e.getMessage());
+            + tapChanger + " TapChanger.step: target 2.0, network 2]. " + APPLY_FAILURE_DOC, e.getMessage());
         assertEquals(1, network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger().getTapPosition());
     }
 
@@ -883,7 +885,7 @@ class CgmesDifferenceImportTest {
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(chain, plan, ReportNode.NO_OP));
 
         assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RegulatingControl "
-            + control.subject() + " RegulatingControl.targetValue: target -5, network " + value(control, TARGET_VALUE) + "]",
+            + control.subject() + " RegulatingControl.targetValue: target -5, network " + value(control, TARGET_VALUE) + "]. " + APPLY_FAILURE_DOC,
             e.getMessage());
         assertEquals(before, CgmesTestModels.xiidm(chain));
     }

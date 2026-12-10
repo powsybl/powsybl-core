@@ -65,6 +65,9 @@ public final class CgmesDifferenceImport {
     private static final String SUPPORTED_CONTENT_DOC = "The import supports only the content of the SSH difference export. "
         + "See the section \"SSH difference export\" of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
 
+    private static final String APPLY_FAILURE_DOC = "See the section \"Apply of a plan\" of the CGMES import documentation "
+        + "(docs/grid_exchange_formats/cgmes/import.md).";
+
     /**
      * The CGMES import finds the SSH subset by the "_SSH" in the name.
      */
@@ -163,7 +166,7 @@ public final class CgmesDifferenceImport {
             List<String> mismatches = mismatches(network, plan);
             if (!mismatches.isEmpty()) {
                 throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update does not give the target values "
-                    + mismatches);
+                    + mismatches + ". " + APPLY_FAILURE_DOC);
             }
         } catch (Exception e) {
             undo.stop();
@@ -190,7 +193,7 @@ public final class CgmesDifferenceImport {
             new CgmesImport().update(network, partialSsh, parameters, reportNode);
         } catch (PowsyblException e) {
             throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update fails: "
-                + Objects.toString(e.getMessage(), e.getClass().getSimpleName()), e);
+                + Objects.toString(e.getMessage(), e.getClass().getSimpleName()) + ". " + APPLY_FAILURE_DOC, e);
         }
     }
 

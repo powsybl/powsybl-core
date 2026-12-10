@@ -183,6 +183,25 @@ class CgmesDifferenceUpdateTest {
     }
 
     @Test
+    void refusalsOfTheDataSourceAndOfTheReaderFailAlsoWithIgnore() throws XMLStreamException {
+        byte[] file = differenceFile(610.0, FIRST, sshModelId(receiver));
+        MemDataSource withOtherFiles = CgmesTestModels.cgmesFiles(receiver);
+        withOtherFiles.putData(DIFFERENCE_FILE, file);
+        String secondContainer = "<dm:forwardDifferences rdf:parseType=\"Statements\"/></dm:DifferenceModel>";
+        MemDataSource notValid = dataSource(new String(file, StandardCharsets.UTF_8)
+            .replace("</dm:DifferenceModel>", secondContainer).getBytes(StandardCharsets.UTF_8));
+        Properties ignore = behavior("IGNORE");
+
+        PowsyblException dataSourceRefusal = assertThrows(PowsyblException.class, () -> receiver.update(withOtherFiles, ignore));
+        PowsyblException readerRefusal = assertThrows(PowsyblException.class, () -> receiver.update(notValid, ignore));
+
+        assertTrue(dataSourceRefusal.getMessage().startsWith("An update with a difference model needs a data source with only the file of one difference model"),
+            dataSourceRefusal.getMessage());
+        assertEquals("The dm:DifferenceModel contains more than one dm:forwardDifferences", readerRefusal.getMessage());
+        assertEquals(600.0, receiver.getLoad(LOAD).getP0());
+    }
+
+    @Test
     void twoDifferenceModelsAreRefused() throws XMLStreamException {
         MemDataSource dataSource = dataSource(differenceFile(610.0, FIRST, sshModelId(receiver)));
         dataSource.putData("second_SSH.xml", differenceFile(620.0, SECOND, FIRST));
