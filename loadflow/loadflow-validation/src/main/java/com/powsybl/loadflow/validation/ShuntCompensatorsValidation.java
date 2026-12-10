@@ -9,17 +9,15 @@ package com.powsybl.loadflow.validation;
 
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.iidm.network.*;
+import com.powsybl.loadflow.validation.data.ShuntData;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Objects;
 
 import static com.powsybl.loadflow.validation.ValidationUtils.*;
@@ -32,56 +30,30 @@ public final class ShuntCompensatorsValidation {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ShuntCompensatorsValidation.class);
 
-    public static final ShuntCompensatorsValidation INSTANCE = new ShuntCompensatorsValidation();
-
     private ShuntCompensatorsValidation() {
     }
 
-    public boolean checkShunts(Network network, ValidationConfig config, Path file) throws IOException {
-        Objects.requireNonNull(file);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(file);
-        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            return checkShunts(network, config, writer);
-        }
+    public static boolean checkShunts(Network network, ValidationConfig config, Path file) throws IOException {
+        return ValidationUtils.check(network, config, file, ValidationType.SHUNTS);
     }
 
-    public boolean checkShunts(Network network, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-        try (ValidationWriter shuntsWriter = ValidationUtils.createValidationWriter(network.getId(), config, writer, ValidationType.SHUNTS)) {
-            return checkShunts(network, config, shuntsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public static boolean checkShunts(Network network, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(network, config, writer, ValidationType.SHUNTS);
     }
 
-    public boolean checkShunts(Network network, ValidationConfig config, ValidationWriter shuntsWriter) {
+    public static boolean checkShunts(Network network, ValidationConfig config, ValidationWriter shuntsWriter) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(config);
         Objects.requireNonNull(shuntsWriter);
         LOGGER.info("Checking shunt compensators of network {}", network.getId());
-        return network.getShuntCompensatorStream()
-                .sorted(Comparator.comparing(ShuntCompensator::getId))
-                .map(shunt -> checkShunt(shunt, config, shuntsWriter))
-                .reduce(Boolean::logicalAnd)
-                .orElse(true);
+        return ValidationUtils.checkAll(network.getShuntCompensatorStream(), shunt -> checkShunt(shunt, config, shuntsWriter));
     }
 
-    public boolean checkShunt(ShuntCompensator shunt, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(shunt);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter shuntsWriter = ValidationUtils.createValidationWriter(shunt.getId(), config, writer, ValidationType.SHUNTS)) {
-            return checkShunt(shunt, config, shuntsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public static boolean checkShunt(ShuntCompensator shunt, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(shunt, ShuntCompensator::getId, config, writer, ValidationType.SHUNTS, ShuntCompensatorsValidation::checkShunt);
     }
 
-    public boolean checkShunt(ShuntCompensator shunt, ValidationConfig config, ValidationWriter shuntsWriter) {
+    public static boolean checkShunt(ShuntCompensator shunt, ValidationConfig config, ValidationWriter shuntsWriter) {
         Objects.requireNonNull(shunt);
         Objects.requireNonNull(config);
         Objects.requireNonNull(shuntsWriter);
@@ -98,27 +70,19 @@ public final class ShuntCompensatorsValidation {
         double nominalV = shunt.getTerminal().getVoltageLevel().getNominalV();
         double qMax = bPerSection * maximumSectionCount * nominalV * nominalV;
         TerminalState terminalState = getTerminalState(shunt.getTerminal());
-        return checkShunt(shunt.getId(), p, q, currentSectionCount, maximumSectionCount, bPerSection, qMax, nominalV, terminalState, config, shuntsWriter);
+        ShuntData d = new ShuntData(shunt.getId(),
+                p, q,
+                currentSectionCount, maximumSectionCount,
+                bPerSection,
+                qMax,
+                terminalState.v(), terminalState.connected(),
+                nominalV,
+                terminalState.mainComponent());
+        return checkShunt(d, config, shuntsWriter);
     }
 
-    public boolean checkShunt(String id, double p, double q, int currentSectionCount, int maximumSectionCount, double bPerSection,
-                              double v, double qMax, double nominalV, boolean connected, boolean mainComponent, ValidationConfig config,
-                              Writer writer) {
-        Objects.requireNonNull(id);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter shuntsWriter = ValidationUtils.createValidationWriter(id, config, writer, ValidationType.SHUNTS)) {
-            return checkShunt(id, p, q, currentSectionCount, maximumSectionCount, bPerSection, v, qMax, nominalV, connected, mainComponent, config, shuntsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    private boolean checkShunt(String id, double p, double q, int currentSectionCount, int maximumSectionCount, double bPerSection,
-                               double qMax, double nominalV, TerminalState terminalState, ValidationConfig config, ValidationWriter shuntsWriter) {
-        return checkShunt(id, p, q, currentSectionCount, maximumSectionCount, bPerSection, terminalState.v(), qMax, nominalV, terminalState.connected(),
-                terminalState.mainComponent(), config, shuntsWriter);
+    public static boolean checkShunt(ShuntData d, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(d, ShuntData::shuntId, config, writer, ValidationType.SHUNTS, ShuntCompensatorsValidation::checkShunt);
     }
 
     /**
@@ -127,40 +91,33 @@ public final class ShuntCompensatorsValidation {
      * - Rule: q must match expectedQ <br/>
      * - Rule: if the shunt is disconnected, q should be NaN or 0
      */
-    public boolean checkShunt(String id, double p, double q, int currentSectionCount, int maximumSectionCount, double bPerSection,
-                              double v, double qMax, double nominalV, boolean connected, boolean mainComponent, ValidationConfig config,
-                              ValidationWriter shuntsWriter) {
+    public static boolean checkShunt(ShuntData d, ValidationConfig config,
+                               ValidationWriter shuntsWriter) {
+        Objects.requireNonNull(d);
+        Objects.requireNonNull(config);
+        Objects.requireNonNull(shuntsWriter);
         boolean validated = true;
         double threshold = config.getThreshold();
+        String id = d.shuntId();
+
         // Rule: if the shunt is disconnected, q should be NaN or 0
-        if (!connected && !isNaNOrZero(q, threshold)) {
-            LOGGER.warn("{} {}: {}: disconnected shunt Q {}", ValidationType.SHUNTS, ValidationUtils.VALIDATION_ERROR, id, q);
+        if (!d.connected() && !isNaNOrZero(d.q(), threshold)) {
+            LOGGER.warn("{} {}: {}: disconnected shunt Q {}", ValidationType.SHUNTS, ValidationUtils.VALIDATION_ERROR, id, d.q());
             validated = false;
         }
-
-        double expectedQ = computeShuntExpectedQ(bPerSection, currentSectionCount, v);
-        if (isConnectedAndMainComponent(connected, mainComponent, config)) {
+        if (isConnectedAndMainComponent(d.connected(), d.mainComponent(), config)) {
             // Rule: |p| < e
-            if (!Double.isNaN(p) && Math.abs(p) > threshold) {
-                LOGGER.warn("{} {}: {}: P={}", ValidationType.SHUNTS, ValidationUtils.VALIDATION_ERROR, id, p);
+            if (!Double.isNaN(d.p()) && Math.abs(d.p()) > threshold) {
+                LOGGER.warn("{} {}: {}: P={}", ValidationType.SHUNTS, ValidationUtils.VALIDATION_ERROR, id, d.p());
                 validated = false;
             }
             // Rule: q must match expectedQ
-            if (areNaN(config, q, expectedQ) || isOutsideTolerance(q, expectedQ, threshold)) {
-                LOGGER.warn("{} {}: {}:  Q {} {}", ValidationType.SHUNTS, ValidationUtils.VALIDATION_ERROR, id, q, expectedQ);
+            if (areNaN(config, d.q(), d.expectedQ()) || isOutsideTolerance(d.q(), d.expectedQ(), threshold)) {
+                LOGGER.warn("{} {}: {}:  Q {} {}", ValidationType.SHUNTS, ValidationUtils.VALIDATION_ERROR, id, d.q(), d.expectedQ());
                 validated = false;
             }
         }
-        try {
-            shuntsWriter.write(id, q, expectedQ, p, currentSectionCount, maximumSectionCount, bPerSection, v, connected, qMax, nominalV, mainComponent, validated);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ValidationUtils.write(shuntsWriter::writeShunt, new ValidationResult<>(d, validated));
         return validated;
-    }
-
-    // expectedQ = - #sections * B * v^2
-    private static double computeShuntExpectedQ(double bPerSection, int sectionCount, double v) {
-        return -bPerSection * sectionCount * v * v;
     }
 }

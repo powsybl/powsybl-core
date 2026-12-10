@@ -9,6 +9,7 @@ package com.powsybl.loadflow.validation;
 
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.Terminal.BusView;
+import com.powsybl.loadflow.validation.data.ShuntData;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.apache.commons.io.output.NullWriter;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,7 @@ import java.io.IOException;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
@@ -33,117 +35,127 @@ import static org.mockito.Mockito.when;
  */
 class ShuntCompensatorsValidationTest extends AbstractValidationTest {
 
-    private double q = 170.50537;
-    private double p = Float.NaN;
-    private final int currentSectionCount = 1;
-    private final int maximumSectionCount = 1;
-    private final double bPerSection = -0.0010387811;
-    private final double v = 405.14175;
-    private final double qMax = -150;
-    private final double nominalV = 380;
-    private final boolean connected = true;
-    private boolean mainComponent = true;
+    private static final double P = Double.NaN;
+    private static final double Q = 170.50537;
+    private static final int CURRENT_SECTION_COUNT = 1;
+    private static final int MAXIMUM_SECTION_COUNT = 1;
+    private static final double B_PER_SECTION = -0.0010387811;
+    private static final double V = 405.14175;
+    private static final double Q_MAX = -150;
+    private static final double NOMINAL_V = 380;
+    private static final boolean CONNECTED = true;
+    private static final boolean MAIN_COMPONENT = true;
+    private static final double EXPECTED_Q = -B_PER_SECTION * CURRENT_SECTION_COUNT * V * V;
 
     private ShuntCompensator shunt;
     private Terminal shuntTerminal;
     private BusView shuntBusView;
 
+    private static ShuntData defaultShuntData() {
+        return shuntData(P, Q, B_PER_SECTION, V, MAIN_COMPONENT);
+    }
+
+    private static ShuntData shuntData(double p, double q, double bPerSection, double v, boolean mainComponent) {
+        return new ShuntData("test", p, q, CURRENT_SECTION_COUNT, MAXIMUM_SECTION_COUNT, bPerSection, Q_MAX, v,
+                CONNECTED, NOMINAL_V, mainComponent);
+    }
+
+    @Override
     @BeforeEach
     void setUp() throws IOException {
         super.setUp();
+        setUpShuntMocks();
+    }
 
-        Bus shuntBus = Mockito.mock(Bus.class);
-        when(shuntBus.getV()).thenReturn(v);
-        when(shuntBus.isInMainConnectedComponent()).thenReturn(mainComponent);
+    private void setUpShuntMocks() {
+        Bus shuntBus = mock(Bus.class);
+        when(shuntBus.getV()).thenReturn(V);
+        when(shuntBus.isInMainConnectedComponent()).thenReturn(MAIN_COMPONENT);
 
-        shuntBusView = Mockito.mock(BusView.class);
+        shuntBusView = mock(BusView.class);
         when(shuntBusView.getBus()).thenReturn(shuntBus);
         when(shuntBusView.getConnectableBus()).thenReturn(shuntBus);
 
-        VoltageLevel shuntVoltageLevel = Mockito.mock(VoltageLevel.class);
-        when(shuntVoltageLevel.getNominalV()).thenReturn(nominalV);
+        VoltageLevel shuntVoltageLevel = mock(VoltageLevel.class);
+        when(shuntVoltageLevel.getNominalV()).thenReturn(NOMINAL_V);
 
-        shuntTerminal = Mockito.mock(Terminal.class);
-        when(shuntTerminal.getP()).thenReturn(p);
-        when(shuntTerminal.getQ()).thenReturn(q);
+        shuntTerminal = mock(Terminal.class);
+        when(shuntTerminal.getP()).thenReturn(P);
+        when(shuntTerminal.getQ()).thenReturn(Q);
         when(shuntTerminal.getBusView()).thenReturn(shuntBusView);
         when(shuntTerminal.getVoltageLevel()).thenReturn(shuntVoltageLevel);
 
-        ShuntCompensatorLinearModel shuntModel = Mockito.mock(ShuntCompensatorLinearModel.class);
-        when(shuntModel.getBPerSection()).thenReturn(bPerSection);
+        ShuntCompensatorLinearModel shuntModel = mock(ShuntCompensatorLinearModel.class);
+        when(shuntModel.getBPerSection()).thenReturn(B_PER_SECTION);
 
-        shunt = Mockito.mock(ShuntCompensator.class);
+        shunt = mock(ShuntCompensator.class);
         when(shunt.getId()).thenReturn("shunt");
         when(shunt.getTerminal()).thenReturn(shuntTerminal);
-        when(shunt.getSectionCount()).thenReturn(currentSectionCount);
-        when(shunt.getMaximumSectionCount()).thenReturn(maximumSectionCount);
-        when(shunt.getProperty("qMax")).thenReturn(Double.toString(qMax));
+        when(shunt.getSectionCount()).thenReturn(CURRENT_SECTION_COUNT);
+        when(shunt.getMaximumSectionCount()).thenReturn(MAXIMUM_SECTION_COUNT);
         when(shunt.getModelType()).thenReturn(ShuntCompensatorModelType.LINEAR);
-        when(shunt.getModel()).thenReturn(shuntModel);
         when(shunt.getModel(ShuntCompensatorLinearModel.class)).thenReturn(shuntModel);
     }
 
     @Test
-    void checkShuntsValues() {
-        // “p” is always NaN
-        assertTrue(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, bPerSection, v, qMax, nominalV, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        p = 1;
-        assertFalse(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, bPerSection, v, qMax, nominalV, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        p = Float.NaN;
+    void checkShuntValues() {
+        assertTrue(ShuntCompensatorsValidation.checkShunt(defaultShuntData(), strictConfig, NullWriter.INSTANCE));
+    }
 
-        // “q” = - bPerSection * currentSectionCount * v^2
-        assertTrue(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, bPerSection, v, qMax, nominalV, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        q = 170.52;
-        assertFalse(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, bPerSection, v, qMax, nominalV, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        assertTrue(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, bPerSection, v, qMax, nominalV, connected, mainComponent, looseConfig, NullWriter.INSTANCE));
-        q = 171.52;
-        assertFalse(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, bPerSection, v, qMax, nominalV, connected, mainComponent, looseConfig, NullWriter.INSTANCE));
-        // check main component
-        mainComponent = false;
-        assertTrue(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, bPerSection, v, qMax, nominalV, connected, mainComponent, looseConfig, NullWriter.INSTANCE));
-        mainComponent = true;
-        q = 170.50537;
+    @Test
+    void checkShuntValuesWhenPNotZero() {
+        // |p| < epsilon
+        assertFalse(ShuntCompensatorsValidation.checkShunt(shuntData(1, Q, B_PER_SECTION, V, MAIN_COMPONENT), strictConfig, NullWriter.INSTANCE));
+    }
 
-        // check with NaN values
-        assertFalse(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, Float.NaN, v, qMax, nominalV, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        assertFalse(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, bPerSection, Float.NaN, qMax, nominalV, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
+    @Test
+    void checkShuntValuesWhenQNotMatchExpectedQ() {
+        // expectedQ = -bPerSection * currentSectionCount * v^2
+        ShuntData shuntDataSlightlyInvalid = shuntData(P, EXPECTED_Q + 0.05, B_PER_SECTION, V, MAIN_COMPONENT);
+        assertFalse(ShuntCompensatorsValidation.checkShunt(shuntDataSlightlyInvalid, strictConfig, NullWriter.INSTANCE));
+        assertTrue(ShuntCompensatorsValidation.checkShunt(shuntDataSlightlyInvalid, looseConfig, NullWriter.INSTANCE));
+        ShuntData shuntDataInvalid = shuntData(P, EXPECTED_Q + 1, B_PER_SECTION, V, MAIN_COMPONENT);
+        assertFalse(ShuntCompensatorsValidation.checkShunt(shuntDataInvalid, looseConfig, NullWriter.INSTANCE));
+    }
+
+    @Test
+    void checkShuntValuesOutsideMainComponentAreSkipped() {
+        assertFalse(ShuntCompensatorsValidation.checkShunt(shuntData(P, EXPECTED_Q + 1, B_PER_SECTION, V, true), looseConfig, NullWriter.INSTANCE));
+        assertTrue(ShuntCompensatorsValidation.checkShunt(shuntData(P, EXPECTED_Q + 1, B_PER_SECTION, V, false), looseConfig, NullWriter.INSTANCE));
+    }
+
+    @Test
+    void checkShuntValuesWithNaN() {
+        ShuntData nanBPerSection = shuntData(P, Q, Double.NaN, V, MAIN_COMPONENT);
+        ShuntData nanV = shuntData(P, Q, B_PER_SECTION, Double.NaN, MAIN_COMPONENT);
+        assertFalse(ShuntCompensatorsValidation.checkShunt(nanBPerSection, strictConfig, NullWriter.INSTANCE));
+        assertFalse(ShuntCompensatorsValidation.checkShunt(nanV, strictConfig, NullWriter.INSTANCE));
         strictConfig.setOkMissingValues(true);
-        assertTrue(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, Float.NaN, v, qMax, nominalV, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        assertTrue(ShuntCompensatorsValidation.INSTANCE.checkShunt("test", p, q, currentSectionCount,
-            maximumSectionCount, bPerSection, Float.NaN, qMax, nominalV, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
+        assertTrue(ShuntCompensatorsValidation.checkShunt(nanBPerSection, strictConfig, NullWriter.INSTANCE));
+        assertTrue(ShuntCompensatorsValidation.checkShunt(nanV, strictConfig, NullWriter.INSTANCE));
     }
 
     @Test
     void checkShunts() {
-        // “q” = - bPerSection * currentSectionCount * v^2
-        assertTrue(ShuntCompensatorsValidation.INSTANCE.checkShunt(shunt, strictConfig, NullWriter.INSTANCE));
-        when(shuntTerminal.getQ()).thenReturn(171.52);
-        assertFalse(ShuntCompensatorsValidation.INSTANCE.checkShunt(shunt, strictConfig, NullWriter.INSTANCE));
+        // expectedQ = -bPerSection * currentSectionCount * v^2
+        assertTrue(ShuntCompensatorsValidation.checkShunt(shunt, strictConfig, NullWriter.INSTANCE));
+        Mockito.when(shuntTerminal.getQ()).thenReturn(EXPECTED_Q + 0.05);
+        assertFalse(ShuntCompensatorsValidation.checkShunt(shunt, strictConfig, NullWriter.INSTANCE));
 
         // if the shunt is disconnected then either “q” is not defined or “q” is 0
-        when(shuntBusView.getBus()).thenReturn(null);
-        assertFalse(ShuntCompensatorsValidation.INSTANCE.checkShunt(shunt, strictConfig, NullWriter.INSTANCE));
-        when(shuntTerminal.getQ()).thenReturn(Double.NaN);
-        assertTrue(ShuntCompensatorsValidation.INSTANCE.checkShunt(shunt, strictConfig, NullWriter.INSTANCE));
+        Mockito.when(shuntBusView.getBus()).thenReturn(null);
+        assertFalse(ShuntCompensatorsValidation.checkShunt(shunt, strictConfig, NullWriter.INSTANCE));
+        Mockito.when(shuntTerminal.getQ()).thenReturn(Double.NaN);
+        assertTrue(ShuntCompensatorsValidation.checkShunt(shunt, strictConfig, NullWriter.INSTANCE));
     }
 
     @Test
     void checkNetworkShunts() throws IOException {
-        Network network = Mockito.mock(Network.class);
-        when(network.getId()).thenReturn("network");
-        when(network.getShuntCompensatorStream()).thenAnswer(dummy -> Stream.of(shunt));
+        Network network = mock(Network.class);
+        Mockito.when(network.getId()).thenReturn("network");
+        Mockito.when(network.getShuntCompensatorStream()).thenAnswer(dummy -> Stream.of(shunt));
 
-        assertTrue(ShuntCompensatorsValidation.INSTANCE.checkShunts(network, strictConfig, data));
+        assertTrue(ShuntCompensatorsValidation.checkShunts(network, strictConfig, data));
 
         assertTrue(ValidationType.SHUNTS.check(network, strictConfig, tmpDir));
 
@@ -156,7 +168,7 @@ class ShuntCompensatorsValidationTest extends AbstractValidationTest {
     @MethodSource("connectedShuntPCase")
     void checkShuntShouldSucceedRulePMustBeZero(double p, boolean expectedValid) {
         when(shuntTerminal.getP()).thenReturn(p);
-        boolean result = ShuntCompensatorsValidation.INSTANCE.checkShunt(shunt, strictConfig, NullWriter.INSTANCE);
+        boolean result = ShuntCompensatorsValidation.checkShunt(shunt, strictConfig, NullWriter.INSTANCE);
         assertEquals(expectedValid, result);
     }
 
@@ -177,9 +189,8 @@ class ShuntCompensatorsValidationTest extends AbstractValidationTest {
         // Given
         // connected and mainComponent = true, threshold = 0.01
         when(shuntTerminal.getP()).thenReturn(Double.NaN); // Rule1 OK
-        double expectedQ = -bPerSection * currentSectionCount * v * v;
-        when(shuntTerminal.getQ()).thenReturn(expectedQ + epsilon);
-        boolean result = ShuntCompensatorsValidation.INSTANCE.checkShunt(shunt, strictConfig, NullWriter.INSTANCE);
+        when(shuntTerminal.getQ()).thenReturn(EXPECTED_Q + epsilon);
+        boolean result = ShuntCompensatorsValidation.checkShunt(shunt, strictConfig, NullWriter.INSTANCE);
         assertEquals(expectedValid, result);
     }
 
@@ -191,7 +202,7 @@ class ShuntCompensatorsValidationTest extends AbstractValidationTest {
         // assert that shunt is disconnected
         assertFalse(shunt.getTerminal().isConnected());
         when(shuntTerminal.getQ()).thenReturn(qValue);
-        boolean valid = ShuntCompensatorsValidation.INSTANCE.checkShunt(shunt, strictConfig, NullWriter.INSTANCE);
+        boolean valid = ShuntCompensatorsValidation.checkShunt(shunt, strictConfig, NullWriter.INSTANCE);
         assertEquals(expectedValid, valid);
     }
 
