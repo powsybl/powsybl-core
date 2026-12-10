@@ -11,11 +11,7 @@ import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.ref.Ref;
 import com.powsybl.iidm.network.*;
 
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.*;
 import java.util.stream.Stream;
 
 /**
@@ -71,6 +67,11 @@ public class DcStationImpl extends AbstractIdentifiable<DcStation> implements Dc
         dcNodes.add(dcNode);
     }
 
+    void removeDcNode(DcNode dcNode) {
+        Objects.requireNonNull(dcNode);
+        dcNodes.remove(dcNode);
+    }
+
     @Override
     public DcNodeAdder newDcNode() {
         return new DcNodeAdderImpl(this);
@@ -88,19 +89,18 @@ public class DcStationImpl extends AbstractIdentifiable<DcStation> implements Dc
 
     @Override
     public Iterable<DcSwitch> getDcSwitches() {
-        return getDcSwitchStream().collect(Collectors.toSet());
+        return getDcSwitchStream().toList();
     }
 
     @Override
     public Stream<DcSwitch> getDcSwitchStream() {
         return getNetwork().getDcSwitchStream()
-            .filter(sw -> dcNodes.contains(sw.getDcNode1()) && dcNodes.contains(sw.getDcNode2()))
-            .distinct();
+            .filter(sw -> dcNodes.contains(sw.getDcNode1()) && dcNodes.contains(sw.getDcNode2()));
     }
 
     @Override
     public Iterable<VoltageSourceConverter> getVoltageSourceConverters() {
-        return getVoltageSourceConverterStream().collect(Collectors.toSet());
+        return getVoltageSourceConverterStream().toList();
     }
 
     @Override
@@ -113,7 +113,7 @@ public class DcStationImpl extends AbstractIdentifiable<DcStation> implements Dc
 
     @Override
     public Iterable<LineCommutatedConverter> getLineCommutatedConverters() {
-        return getLineCommutatedConverterStream().collect(Collectors.toSet());
+        return getLineCommutatedConverterStream().toList();
     }
 
     @Override
@@ -126,7 +126,7 @@ public class DcStationImpl extends AbstractIdentifiable<DcStation> implements Dc
 
     @Override
     public Iterable<DcGround> getDcGrounds() {
-        return getDcGroundStream().collect(Collectors.toSet());
+        return getDcGroundStream().toList();
     }
 
     @Override
@@ -147,8 +147,8 @@ public class DcStationImpl extends AbstractIdentifiable<DcStation> implements Dc
                 dcSwitch.remove();
             }
         }
-        // Remove DC lines and AC-DC converters, then the DC node
-        for (DcNode dcNode : dcNodes) {
+        // Remove DC lines and DC grounds, then the DC node
+        for (DcNode dcNode : new HashSet<>(dcNodes)) {
             for (DcConnectable<?> connectable : dcNode.getDcTerminals().stream().map(DcTerminal::getDcConnectable).toList()) {
                 connectable.remove();
             }

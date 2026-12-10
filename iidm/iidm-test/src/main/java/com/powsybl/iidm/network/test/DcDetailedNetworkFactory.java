@@ -982,17 +982,17 @@ public final class DcDetailedNetworkFactory {
         VoltageLevel vl2 = acDcNetwork.getVoltageLevel("VL2");
 
         // Create the DC network
-        DcStation dcStation1 = acDcNetwork.newDcStation().setId("dc_station1").add();
+        DcStation dcStation1 = acDcNetwork.newDcStation().setId("dcStation1").add();
         dcStation1.newDcNode().setId("dn1_pos").setNominalV(320).add();
         dcStation1.newDcNode().setId("dn1_neg").setNominalV(320).add();
         dcStation1.newDcNode().setId("dn1_neutral").setNominalV(320).add();
 
-        DcStation dcStation2 = acDcNetwork.newDcStation().setId("dc_station2").add();
+        DcStation dcStation2 = acDcNetwork.newDcStation().setId("dcStation2").add();
         dcStation2.newDcNode().setId("dn2_pos").setNominalV(320).add();
         dcStation2.newDcNode().setId("dn2_neg").setNominalV(320).add();
         dcStation2.newDcNode().setId("dn2_neutral").setNominalV(320).add();
 
-        DcStation dcStation3 = acDcNetwork.newDcStation().setId("dc_station3").add();
+        DcStation dcStation3 = acDcNetwork.newDcStation().setId("dcStation3").add();
         dcStation3.newDcNode().setId("dn3_pos").setNominalV(320).add();
         dcStation3.newDcNode().setId("dn3_neg").setNominalV(320).add();
         dcStation3.newDcNode().setId("dn3_neutral").setNominalV(320).add();
@@ -1148,7 +1148,7 @@ public final class DcDetailedNetworkFactory {
         Substation s4 = acDcNetwork.newSubstation().setId("S4").add();
         VoltageLevel vl4 = s4.newVoltageLevel().setId("VL4").setTopologyKind(TopologyKind.NODE_BREAKER).setNominalV(400.0).add();
 
-        DcStation dcStation4 = acDcNetwork.newDcStation().setId("dc_station4").add();
+        DcStation dcStation4 = acDcNetwork.newDcStation().setId("dcStation4").add();
         dcStation4.newDcNode().setId("dn4_pos").setNominalV(320).add();
         dcStation4.newDcNode().setId("dn4_neg").setNominalV(320).add();
         dcStation4.newDcNode().setId("dn4_neutral").setNominalV(320).add();

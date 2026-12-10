@@ -382,7 +382,7 @@ public abstract class AbstractNetworkTest {
 
         assertEquals(4, network.getDcStationCount());
         assertEquals(4, Iterables.size(network.getDcStations()));
-        DcStation dcStation = network.getDcStation("dc_station1");
+        DcStation dcStation = network.getDcStation("dcStation1");
         assertNotNull(dcStation);
     }
 

@@ -139,7 +139,7 @@ public class DcNodeImpl extends AbstractDcTopologyVisitable<DcNode> implements D
 
     @Override
     public Optional<DcStation> getDcStation() {
-        ValidationUtil.checkAccessOfRemovedEquipment(this.id, this.removed, "dcBus");
+        ValidationUtil.checkAccessOfRemovedEquipment(this.id, this.removed, "dcStation");
         return Optional.ofNullable(dcStation);
     }
 
@@ -271,6 +271,9 @@ public class DcNodeImpl extends AbstractDcTopologyVisitable<DcNode> implements D
 
         network.getListeners().notifyBeforeRemoval(this);
 
+        if (dcStation != null) {
+            dcStation.removeDcNode(this);
+        }
         network.getIndex().remove(this);
         ((AbstractNetwork) getParentNetwork()).getDcTopologyModel().removeDcNode(getId());
 

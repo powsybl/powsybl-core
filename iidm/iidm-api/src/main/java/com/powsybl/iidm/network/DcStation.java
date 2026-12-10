@@ -10,9 +10,9 @@ package com.powsybl.iidm.network;
 import java.util.stream.Stream;
 
 /**
- * A DC station is a collection of DC equipments located at the same geographical site.
- * <p>It is composed of several DC nodes, and of the DC switches and AC-DC converters that connects them. A station with AC-DC converters represents a converter station, that allows to connect to
- * an AC grid, while a station with DC switches only represents a switching station.
+ * A DC station is a collection of DC nodes located at the same geographical site.
+ * <p>It is composed of several DC nodes, and is associated to the DC switches and AC-DC converters that connects them. A station with AC-DC converters represents a converter station, that allows to
+ * connect to an AC grid, while a station with DC switches only represents a switching station.
  * <p>To create a DC station, see {@link DcStationAdder}
  *
  * @author Baptiste Perreyon {@literal <baptiste.perreyon at supergrid-institute.com>}

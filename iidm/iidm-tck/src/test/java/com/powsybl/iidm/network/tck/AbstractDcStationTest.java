@@ -74,12 +74,12 @@ public abstract class AbstractDcStationTest {
     @Test
     public void testBase() {
         DcStation station = network.newDcStation()
-            .setId("dc_station")
+            .setId("dcStation")
             .setName(STATION_NAME)
             .add();
 
         assertSame(IdentifiableType.DC_STATION, station.getType());
-        assertEquals("dc_station", station.getId());
+        assertEquals("dcStation", station.getId());
         assertEquals(STATION_NAME, station.getOptionalName().orElse(null));
         assertEquals(STATION_NAME, station.getNameOrId());
         assertEquals(ContainerType.DC_STATION, station.getContainerType());
@@ -107,52 +107,52 @@ public abstract class AbstractDcStationTest {
     @Test
     public void testRemoveFailsBecauseOfADcLine() {
         // Create a network with two DC stations connected via a DC line
-        DcStation dcStation1 = network.newDcStation().setId("dc_station1").add();
-        dcStation1.newDcNode().setId("dc_node1").setNominalV(500).add();
+        DcStation dcStation1 = network.newDcStation().setId("dcStation1").add();
+        dcStation1.newDcNode().setId("dcNode1").setNominalV(500).add();
 
-        DcStation dcStation2 = network.newDcStation().setId("dc_station2").add();
-        dcStation2.newDcNode().setId("dc_node2").setNominalV(500).add();
+        DcStation dcStation2 = network.newDcStation().setId("dcStation2").add();
+        dcStation2.newDcNode().setId("dcNode2").setNominalV(500).add();
 
         network.newDcLine()
-            .setId("dc_line1")
-            .setDcNode1("dc_node1")
-            .setDcNode2("dc_node2")
+            .setId("dcLine1")
+            .setDcNode1("dcNode1")
+            .setDcNode2("dcNode2")
             .setR(0.1)
             .add();
 
-        // Try to remove dc_station1 fails because it is still connected to dc_station2 via dc_line1
+        // Try to remove dcStation1 fails because it is still connected to dcStation2 via dc_line1
         PowsyblException e = assertThrows(PowsyblException.class, dcStation1::remove);
-        assertEquals("The DC station dc_station1 is still connected to another DC station", e.getMessage());
+        assertEquals("The DC station dcStation1 is still connected to another DC station", e.getMessage());
     }
 
     @Test
     public void testRemoveFailsBecauseOfADcSwitch() {
         // Create a network with two DC stations connected via a DC switch
-        DcStation dcStation1 = network.newDcStation().setId("dc_station1").add();
-        dcStation1.newDcNode().setId("dc_node1").setNominalV(500).add();
+        DcStation dcStation1 = network.newDcStation().setId("dcStation1").add();
+        dcStation1.newDcNode().setId("dcNode1").setNominalV(500).add();
 
-        DcStation dcStation2 = network.newDcStation().setId("dc_station2").add();
-        dcStation2.newDcNode().setId("dc_node2").setNominalV(500).add();
+        DcStation dcStation2 = network.newDcStation().setId("dcStation2").add();
+        dcStation2.newDcNode().setId("dcNode2").setNominalV(500).add();
 
         network.newDcSwitch()
-            .setId("dc_switch1")
-            .setDcNode1("dc_node1")
-            .setDcNode2("dc_node2")
+            .setId("dcSwitch1")
+            .setDcNode1("dcNode1")
+            .setDcNode2("dcNode2")
             .setKind(DcSwitchKind.BREAKER)
             .setOpen(true)
             .add();
 
-        // Try to remove dc_station1 fails because it is still connected to dc_station2 via dc_switch1
+        // Try to remove dcStation1 fails because it is still connected to dcStation2 via dcSwitch1
         PowsyblException e = assertThrows(PowsyblException.class, dcStation1::remove);
-        assertEquals("The DC station dc_station1 is still connected to another DC station", e.getMessage());
+        assertEquals("The DC station dcStation1 is still connected to another DC station", e.getMessage());
     }
 
     @Test
     public void testRemoveFailsBecauseOfAConverter() {
         // Create a network with one DC station connected to a voltage level
-        DcStation dcStation = network.newDcStation().setId("dc_station").add();
-        dcStation.newDcNode().setId("dc_node1").setNominalV(500).add();
-        dcStation.newDcNode().setId("dc_node2").setNominalV(500).add();
+        DcStation dcStation = network.newDcStation().setId("dcStation").add();
+        dcStation.newDcNode().setId("dcNode1").setNominalV(500).add();
+        dcStation.newDcNode().setId("dcNode2").setNominalV(500).add();
 
         VoltageLevel vl1 = network.newVoltageLevel()
             .setId("VL1")
@@ -166,30 +166,30 @@ public abstract class AbstractDcStationTest {
         vl1.newVoltageSourceConverter()
             .setId("VSC")
             .setBus1("b1")
-            .setDcNode1("dc_node1")
-            .setDcNode2("dc_node2")
+            .setDcNode1("dcNode1")
+            .setDcNode2("dcNode2")
             .setControlMode(AcDcConverter.ControlMode.P_PCC)
             .setTargetP(0)
             .setLocalTargetQ(0)
             .add();
 
-        // Try to remove dc_station1 fails because it is still connected to voltage level VL1 via the VSC
+        // Try to remove dcStation1 fails because it is still connected to voltage level VL1 via the VSC
         PowsyblException e = assertThrows(PowsyblException.class, dcStation::remove);
-        assertEquals("The DC station dc_station is still connected to a voltage level", e.getMessage());
+        assertEquals("The DC station dcStation is still connected to a voltage level", e.getMessage());
 
     }
 
     @Test
     public void testRemoveSucceeds() {
         // Create a network with one DC station
-        DcStation dcStation = network.newDcStation().setId("dc_station").add();
-        dcStation.newDcNode().setId("dc_node1").setNominalV(500).add();
-        dcStation.newDcNode().setId("dc_node2").setNominalV(500).add();
+        DcStation dcStation = network.newDcStation().setId("dcStation").add();
+        dcStation.newDcNode().setId("dcNode1").setNominalV(500).add();
+        dcStation.newDcNode().setId("dcNode2").setNominalV(500).add();
 
         DcSwitch dcSwitch = network.newDcSwitch()
-            .setId("dc_switch1")
-            .setDcNode1("dc_node1")
-            .setDcNode2("dc_node2")
+            .setId("dcSwitch1")
+            .setDcNode1("dcNode1")
+            .setDcNode2("dcNode2")
             .setKind(DcSwitchKind.BREAKER)
             .setOpen(true)
             .add();
@@ -198,31 +198,49 @@ public abstract class AbstractDcStationTest {
         dcStation.remove();
         assertNotNull(dcStation);
         PowsyblException e = assertThrows(PowsyblException.class, dcStation::getNetwork);
-        assertEquals("Cannot access network of removed DC station dc_station", e.getMessage());
+        assertEquals("Cannot access network of removed DC station dcStation", e.getMessage());
 
         assertNotNull(dcSwitch);
         PowsyblException e2 = assertThrows(PowsyblException.class, dcSwitch::getNetwork);
-        assertEquals("Cannot access network of removed equipment dc_switch1", e2.getMessage());
+        assertEquals("Cannot access network of removed equipment dcSwitch1", e2.getMessage());
 
+    }
+
+    @Test
+    public void testRemoveEdgeCase() {
+        // Create a network with one DC station
+        DcStation dcStation = network.newDcStation().setId("dcStation").add();
+        DcNode dcNode1 = dcStation.newDcNode().setId("dcNode1").setNominalV(500).add();
+        DcNode dcNode2 = dcStation.newDcNode().setId("dcNode2").setNominalV(500).add();
+
+        // Remove the first DC node and check that the station still has the other DC node
+        dcNode1.remove();
+        assertEquals(List.of(dcNode2), dcStation.getDcNodeStream().toList());
+
+        // DC station removal succeeds
+        dcStation.remove();
+        assertNotNull(dcStation);
+        PowsyblException e = assertThrows(PowsyblException.class, dcStation::getNetwork);
+        assertEquals("Cannot access network of removed DC station dcStation", e.getMessage());
     }
 
     @Test
     public void testGettingElementInsideTheStation() {
         DcStation station = network.newDcStation()
-            .setId("dc_station")
+            .setId("dcStation")
             .add();
 
         // Create 3 DC nodes, two AC-DC converter, a DC switch, and a DC ground
         DcNode dcNode1 = station.newDcNode()
-            .setId("dc_node1")
+            .setId("dcNode1")
             .setNominalV(500)
             .add();
         DcNode dcNode2 = station.newDcNode()
-            .setId("dc_node2")
+            .setId("dcNode2")
             .setNominalV(500)
             .add();
         DcNode dcNode3 = station.newDcNode()
-            .setId("dc_node3")
+            .setId("dcNode3")
             .setNominalV(500)
             .add();
 
@@ -238,8 +256,8 @@ public abstract class AbstractDcStationTest {
         VoltageSourceConverter vsc = vl1.newVoltageSourceConverter()
             .setId("VSC")
             .setBus1("b1")
-            .setDcNode1("dc_node1")
-            .setDcNode2("dc_node2")
+            .setDcNode1("dcNode1")
+            .setDcNode2("dcNode2")
             .setControlMode(AcDcConverter.ControlMode.P_PCC)
             .setTargetP(0)
             .setLocalTargetQ(0)
@@ -247,21 +265,21 @@ public abstract class AbstractDcStationTest {
         LineCommutatedConverter lcc = vl1.newLineCommutatedConverter()
             .setId("LCC")
             .setBus1("b1")
-            .setDcNode1("dc_node1")
-            .setDcNode2("dc_node2")
+            .setDcNode1("dcNode1")
+            .setDcNode2("dcNode2")
             .setControlMode(AcDcConverter.ControlMode.P_PCC)
             .setTargetP(0)
             .add();
         DcSwitch dcSwitch = network.newDcSwitch()
-            .setId("dc_switch")
-            .setDcNode1("dc_node1")
-            .setDcNode2("dc_node3")
+            .setId("dcSwitch")
+            .setDcNode1("dcNode1")
+            .setDcNode2("dcNode3")
             .setKind(DcSwitchKind.BREAKER)
             .setOpen(false)
             .add();
         DcGround dcGround = network.newDcGround()
             .setId("ground")
-            .setDcNode("dc_node2")
+            .setDcNode("dcNode2")
             .add();
 
         // Test getters
@@ -277,23 +295,23 @@ public abstract class AbstractDcStationTest {
     @Test
     public void testGettingElementOutsideTheStation() {
         DcStation station1 = network.newDcStation()
-            .setId("dc_station1")
+            .setId("dcStation1")
             .add();
         DcStation station2 = network.newDcStation()
-            .setId("dc_station2")
+            .setId("dcStation2")
             .add();
 
         // Create 3 DC nodes, a DC switch, two AC-DC converter and a DC ground
         DcNode dcNode1 = station1.newDcNode() // In the station
-            .setId("dc_node1")
+            .setId("dcNode1")
             .setNominalV(500)
             .add();
         DcNode dcNode2 = station2.newDcNode() // In another station
-            .setId("dc_node2")
+            .setId("dcNode2")
             .setNominalV(500)
             .add();
         DcNode dcNode3 = network.newDcNode() // In no station
-            .setId("dc_node3")
+            .setId("dcNode3")
             .setNominalV(500)
             .add();
 
@@ -310,7 +328,7 @@ public abstract class AbstractDcStationTest {
             vl1.newVoltageSourceConverter()
                 .setId("VSC_with_" + outsideDcNodeId)
                 .setBus1("b1")
-                .setDcNode1("dc_node1")
+                .setDcNode1("dcNode1")
                 .setDcNode2(outsideDcNodeId)
                 .setControlMode(AcDcConverter.ControlMode.P_PCC)
                 .setTargetP(0)
@@ -319,14 +337,14 @@ public abstract class AbstractDcStationTest {
             vl1.newLineCommutatedConverter()
                 .setId("LCC_with_" + outsideDcNodeId)
                 .setBus1("b1")
-                .setDcNode1("dc_node1")
+                .setDcNode1("dcNode1")
                 .setDcNode2(outsideDcNodeId)
                 .setControlMode(AcDcConverter.ControlMode.P_PCC)
                 .setTargetP(0)
                 .add();
             network.newDcSwitch()
-                .setId("dc_switch_with_" + outsideDcNodeId)
-                .setDcNode1("dc_node1")
+                .setId("dcSwitch_with_" + outsideDcNodeId)
+                .setDcNode1("dcNode1")
                 .setDcNode2(outsideDcNodeId)
                 .setKind(DcSwitchKind.BREAKER)
                 .setOpen(false)

@@ -1161,7 +1161,7 @@ Keep in mind that the `targetValue` is mandatory when a `voltage regulation term
 #### DC Station
 A `DcStation` represents a specific geographical location with DC nodes. Therefore:
 - Two `DcNodes` connected by `DcSwitch` or an `AcDcConverter` should belong to the same `DcStation`, whatever the switch state (open or closed), its resistance, or the connection state of the converter DC terminals.
-- Two `DcNodes` connected by a `DcLine` should belong to different `DcStation`
+- Two `DcNodes` connected by a `DcLine` should belong to different `DcStations`
 
 <u>Note:</u> These rules are common sense practice and are not enforced by the model.
 

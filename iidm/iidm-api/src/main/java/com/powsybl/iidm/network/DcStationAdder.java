@@ -15,8 +15,7 @@ package com.powsybl.iidm.network;
  *    Network n = ...
  *    DcStation s = n.newDcStation()
  *            .setId("s1")
- *            ...
- *        .add();
+ *            .add();
  * </pre>
  *
  * @author Baptiste Perreyon {@literal <baptiste.perreyon at supergrid-institute.com>}
