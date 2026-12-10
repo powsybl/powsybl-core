@@ -35,32 +35,7 @@ import static com.powsybl.commons.xml.XmlUtil.getXMLInputFactory;
 
 /**
  * Read a CGMES difference model from RDF/XML into a {@link CgmesDifferenceModel}.
- *
- * <p>The file contains one {@code dm:DifferenceModel}. The reader reads:</p>
- * <ul>
- *     <li>the {@code md:} properties of the header, with the names of {@link CgmesNames}
- *     ({@code Model.scenarioTime}, {@code Model.version}, ...);</li>
- *     <li>the containers {@code dm:reverseDifferences} and {@code dm:forwardDifferences}, with {@code rdf:parseType="Statements"};</li>
- *     <li>each object in a container: an {@code rdf:Description} without a class,
- *     or an element of a CIM class that gives a {@link CgmesStatement#TYPE} statement.
- *     The object has the attribute {@code rdf:ID} or {@code rdf:about}, and it can have {@code xml:} attributes;</li>
- *     <li>each property of an object: a CIM property with a literal or an {@code rdf:resource}.
- *     The property can also have the attribute {@code rdf:datatype} and {@code xml:} attributes.</li>
- * </ul>
- *
- * <p>The subject of a statement is the rdf:ID of the object: the value of {@code rdf:ID},
- * or the value of {@code rdf:about} without its first {@code #}.
- * The predicate is the local name of the property element in the CIM namespace,
- * and the class of a {@link CgmesStatement#TYPE} statement is the local name of the object element in the CIM namespace.
- * A CIM namespace is a namespace that {@link CgmesNamespace#isValid} accepts.
- * The object is the value as it is written in the file.
- * The reader resolves nothing in a network.</p>
- *
- * <p>The reader refuses all other content with a {@link CgmesModelException}:
- * a second model, a {@code md:FullModel}, {@code dm:preconditions}, a nested object, another {@code rdf:parseType},
- * an object or a property in the {@code rdf:}, {@code md:} or {@code dm:} namespace,
- * a class or a property in another namespace than CIM (for example {@code eu:}), an attribute that it does not know,
- * or a header value that is not valid.</p>
+ * The reader keeps each value as it is written and resolves nothing in a network.
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
@@ -82,6 +57,12 @@ public final class CgmesDifferenceXmlReader {
 
     /**
      * Read the difference model of the given stream. The caller closes the stream.
+     * The subject of a statement is the {@code rdf:ID} of the object, or its {@code rdf:about} without the first {@code #}.
+     *
+     * @param is the RDF/XML stream of one {@code dm:DifferenceModel}
+     * @return the header and the statements of the model
+     * @throws CgmesModelException if the content is not a difference model of CIM classes and properties that the reader supports
+     * @throws UncheckedXmlStreamException if the XML is not well formed
      */
     public static CgmesDifferenceModel read(InputStream is) {
         Objects.requireNonNull(is);
@@ -99,9 +80,8 @@ public final class CgmesDifferenceXmlReader {
     }
 
     /**
-     * Tell if the file of the given stream is a difference model: the first element in its {@code rdf:RDF} root is a {@code dm:DifferenceModel}.
-     * The method reads only the start of the file. It does not check the rest of the file.
-     * It returns false for a file that is not valid XML. The caller closes the stream.
+     * Tell if the file of the stream is a difference model: the first element in its {@code rdf:RDF} root is a {@code dm:DifferenceModel}.
+     * Return false for a file that is not valid XML. The caller closes the stream.
      */
     public static boolean isDifferenceModel(InputStream is) {
         Objects.requireNonNull(is);
@@ -120,7 +100,7 @@ public final class CgmesDifferenceXmlReader {
     }
 
     /**
-     * Go to the next start element, as {@code NamespaceReader} does. Return false at an end element or at the end of the file.
+     * Go to the next start element. Return false at an end element or at the end of the file.
      */
     private static boolean nextStartElement(XMLStreamReader reader) throws XMLStreamException {
         boolean startElement = false;
@@ -258,9 +238,6 @@ public final class CgmesDifferenceXmlReader {
         }
     }
 
-    /**
-     * The reader does not set the subset.
-     */
     private static CgmesMetadataModel metadataModel(Header header) {
         return new CgmesMetadataModelImpl(CgmesSubset.UNKNOWN, header.modelingAuthoritySet)
             .setId(header.id)
@@ -292,7 +269,6 @@ public final class CgmesDifferenceXmlReader {
         if (!description && !CgmesNamespace.isValid(reader.getNamespaceURI())) {
             throw new CgmesModelException("A container of a difference model contains the class " + name(reader) + ". " + ONLY_CIM);
         }
-        // A property can also be an attribute of the object element. The reader does not support this form.
         checkAttributes(reader, "The object " + subject, CgmesNames.ID, CgmesNames.ABOUT);
         if (!description) {
             statements.add(new CgmesStatement(subject, CgmesStatement.TYPE, reader.getLocalName(), true));
@@ -343,7 +319,7 @@ public final class CgmesDifferenceXmlReader {
     }
 
     /**
-     * Refuse each attribute of the current element that is not one of the given rdf: attributes, or an xml: attribute.
+     * Refuse each attribute that is not one of the given rdf: attributes or an xml: attribute.
      */
     private static void checkAttributes(XMLStreamReader reader, String owner, String... rdfAttributes) {
         Set<String> allowed = Set.of(rdfAttributes);
@@ -381,7 +357,7 @@ public final class CgmesDifferenceXmlReader {
     }
 
     /**
-     * Read the text of the current element up to its end, as it is written.
+     * Read the text of the current element as it is written.
      */
     private static String readText(XMLStreamReader reader, Supplier<CgmesModelException> onElement) throws XMLStreamException {
         StringBuilder text = new StringBuilder();
@@ -401,8 +377,7 @@ public final class CgmesDifferenceXmlReader {
     }
 
     /**
-     * Go to the next child element of the current element.
-     * Return {@code true} at the start of a child element, {@code false} at the end of the current element.
+     * Go to the next child element. Return {@code false} at the end of the current element.
      */
     private static boolean nextChild(XMLStreamReader reader) throws XMLStreamException {
         while (true) {
@@ -427,7 +402,7 @@ public final class CgmesDifferenceXmlReader {
     }
 
     /**
-     * Get the name of the current element as it is written in the file, for example {@code dm:preconditions}.
+     * Get the name of the current element as it is written, for example {@code dm:preconditions}.
      */
     private static String name(XMLStreamReader reader) {
         String prefix = reader.getPrefix();

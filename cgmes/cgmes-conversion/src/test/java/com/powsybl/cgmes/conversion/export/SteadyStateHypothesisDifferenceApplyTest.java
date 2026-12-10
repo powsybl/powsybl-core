@@ -47,8 +47,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * The apply of the SSH difference export of a sender, on a receiver in the same state, gives the IIDM data of the sender.
- * The comparison is {@link CgmesTestModels#iidmData}: it does not contain the state variables, because the SSH update sets them again.
- * The cases are the ones of {@link SteadyStateHypothesisDifferencePlanTest#supportedChangesWithDifferenceRoundTrip()}.
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
@@ -69,9 +67,6 @@ class SteadyStateHypothesisDifferenceApplyTest {
      */
     private static final Pattern METADATA = Pattern.compile("\\s*<cmm:cgmesMetadataModels>.*?</cmm:cgmesMetadataModels>", Pattern.DOTALL);
 
-    /**
-     * The IIDM data of {@link CgmesTestModels#iidmData} without the CGMES metadata.
-     */
     private static String iidmDataWithoutMetadata(Network network) {
         return METADATA.matcher(CgmesTestModels.iidmData(network)).replaceAll("");
     }
@@ -108,7 +103,7 @@ class SteadyStateHypothesisDifferenceApplyTest {
     }
 
     /**
-     * T1: the receiver applies the statements of the difference of the sender, with no XML file of the difference.
+     * The receiver applies the statements of the difference of the sender, with no XML file of the difference.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("com.powsybl.cgmes.conversion.export.SteadyStateHypothesisDifferencePlanTest#supportedChangesWithDifferenceRoundTrip")
@@ -124,7 +119,7 @@ class SteadyStateHypothesisDifferenceApplyTest {
     }
 
     /**
-     * T1: the receiver applies the file of the difference of the sender, read by {@link CgmesDifferenceXmlReader}.
+     * The receiver applies the file of the difference of the sender, read by {@link CgmesDifferenceXmlReader}.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("com.powsybl.cgmes.conversion.export.SteadyStateHypothesisDifferencePlanTest#supportedChangesWithDifferenceRoundTrip")
@@ -143,9 +138,6 @@ class SteadyStateHypothesisDifferenceApplyTest {
         assertEquals(DIFFERENCE_ID, sshModelId(exchange.receiver()));
     }
 
-    /**
-     * T1: the receiver updates its network with the file of the difference of the sender, by {@link Network#update}.
-     */
     @ParameterizedTest(name = "{0}")
     @MethodSource("com.powsybl.cgmes.conversion.export.SteadyStateHypothesisDifferencePlanTest#supportedChangesWithDifferenceRoundTrip")
     void updateWithTheFileGivesTheDataOfTheSender(String description, Supplier<Network> networkSupplier,
@@ -165,8 +157,7 @@ class SteadyStateHypothesisDifferenceApplyTest {
     }
 
     /**
-     * T2: the difference, then the same difference with the reverse and the forward swapped, give the network of before.
-     * The second difference supersedes the first one.
+     * The difference, then the swapped difference, give the network of before.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("supportedChangesWithUndo")
@@ -183,8 +174,7 @@ class SteadyStateHypothesisDifferenceApplyTest {
     }
 
     /**
-     * T7: a failure in the middle of the update leaves the receiver unchanged: the whole XIIDM, also the state variables,
-     * the case date and the CGMES metadata.
+     * A failure in the middle of the update leaves the whole XIIDM of the receiver unchanged.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("com.powsybl.cgmes.conversion.export.SteadyStateHypothesisDifferencePlanTest#supportedChangesWithDifferenceRoundTrip")
@@ -202,8 +192,7 @@ class SteadyStateHypothesisDifferenceApplyTest {
     }
 
     /**
-     * The case of {@link #NO_UNDO}: the swapped difference gives back the voltage mode,
-     * but the SSH update gives a local voltage regulation, with no terminal and no target value.
+     * The case of {@link #NO_UNDO}: the swapped difference gives a local voltage regulation with no terminal and no target value.
      */
     @Test
     @SuppressWarnings("unchecked")
@@ -230,9 +219,8 @@ class SteadyStateHypothesisDifferenceApplyTest {
     }
 
     /**
-     * T6: a receiver that records the events of the apply exports the same difference again, with {@code IGNORE}.
-     * The SSH update removes the CGMES metadata extension and adds it again. The partial SSH export does not support
-     * the event of this removal, so {@code FAIL} throws.
+     * A receiver that records the events of the apply exports the same difference again, with {@code IGNORE}:
+     * the event of the removal of the CGMES metadata is not supported.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("com.powsybl.cgmes.conversion.export.SteadyStateHypothesisDifferencePlanTest#supportedChangesWithDifferenceRoundTrip")

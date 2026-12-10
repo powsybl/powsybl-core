@@ -54,7 +54,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
-class SshExportedIdentifiablesTest {
+public class SshExportedIdentifiablesTest {
 
     private static final Pattern SSH_OBJECT_ID = Pattern.compile("<cim:\\w+ rdf:about=\"#_?([^\"]+)\">");
 
@@ -65,7 +65,7 @@ class SshExportedIdentifiablesTest {
      * A change of the network: the changed identifiable, and the action to record.
      * The network is prepared when the change is built, before the recording.
      */
-    record Change(Identifiable<?> identifiable, Runnable action) {
+    public record Change(Identifiable<?> identifiable, Runnable action) {
     }
 
     @BeforeEach
@@ -198,7 +198,7 @@ class SshExportedIdentifiablesTest {
     /**
      * The test cases of the supported changes, in the order of {@link SshExportedIdentifiables#capabilities()}.
      */
-    static Stream<Arguments> supportedChanges() {
+    public static Stream<Arguments> supportedChanges() {
         Map<String, List<Arguments>> testCases = testCases().stream()
             .collect(Collectors.groupingBy(SshExportedIdentifiablesTest::capabilityOf, LinkedHashMap::new, Collectors.toList()));
         return capabilities().flatMap(c -> testCases.getOrDefault(c, List.of()).stream());

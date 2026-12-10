@@ -301,12 +301,8 @@ public class CgmesImport implements Importer {
 
     /**
      * Update the network with the CGMES files of the data source.
-     * <p>If the data source contains a difference model file, the update imports the difference with {@link CgmesDifferenceImport}:
-     * it reads the file, makes the plan, and applies the plan.
-     * {@link #DIFFERENCE_CONFLICT_BEHAVIOR} tells what to do with a conflict or with content that the import does not support.
-     * The data source must contain only this file: the update refuses a difference model with other CGMES files,
-     * and a difference model in a zip file inside the data source.
-     * The other import parameters do not apply to a difference model.</p>
+     * A data source with a difference model file must contain only this XML file.
+     * The update imports it with {@link CgmesDifferenceImport} and {@link #DIFFERENCE_CONFLICT_BEHAVIOR}.
      */
     @Override
     public void update(Network network, ReadOnlyDataSource ds, Properties p, ReportNode reportNode) {
@@ -335,9 +331,7 @@ public class CgmesImport implements Importer {
     }
 
     /**
-     * The name of the difference model file of the data source, if the data source contains one.
-     *
-     * @throws PowsyblException if the data source contains a difference model file and another CGMES file
+     * The difference model file of the data source, if any. Throws if the data source also contains another CGMES file.
      */
     private static Optional<String> differenceModelFile(ReadOnlyDataSource ds) {
         Set<String> names = new CgmesOnDataSource(ds).names();
@@ -353,9 +347,6 @@ public class CgmesImport implements Importer {
         return differenceModels.stream().findFirst();
     }
 
-    /**
-     * Tell if the CGMES file of the data source is a difference model. For a zip file, the method reads its first entry, as {@link CgmesOnDataSource} does.
-     */
     private static boolean isDifferenceModelFile(ReadOnlyDataSource ds, String name) {
         boolean differenceModel;
         try (InputStream in = ds.newInputStream(name)) {

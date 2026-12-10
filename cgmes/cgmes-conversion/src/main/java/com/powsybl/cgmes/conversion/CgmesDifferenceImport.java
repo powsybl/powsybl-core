@@ -29,8 +29,6 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.iidm.network.NetworkFactory;
-import com.powsybl.iidm.serde.NetworkSerDe;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -55,12 +53,8 @@ import java.util.Set;
 
 /**
  * Import an SSH difference model into a network.
- *
- * <p>{@link #plan} checks the difference and makes the changes to apply. It writes nothing to the network.
+ * {@link #plan} checks the difference and makes the changes to apply. It writes nothing to the network.
  * {@link #apply} writes the changes of a plan to the network.
- * The import supports only the content of the SSH difference export: the SSH profile,
- * and the objects and properties of the partial SSH export of the network.
- * The reference of the plan is this export: the current object of each subject is the object of the export of the network now.</p>
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
@@ -72,7 +66,7 @@ public final class CgmesDifferenceImport {
         + "See the section \"SSH difference export\" of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
 
     /**
-     * The name of the partial SSH file that the apply gives to the SSH update. The CGMES import finds the SSH subset by the "_SSH" in the name.
+     * The CGMES import finds the SSH subset by the "_SSH" in the name.
      */
     private static final String PARTIAL_SSH_FILE_NAME = "difference_SSH.xml";
 
@@ -81,41 +75,23 @@ public final class CgmesDifferenceImport {
 
     /**
      * Check an SSH difference model against a network, and make the change of each subject. The network does not change.
-     * <ol>
-     *     <li>The header: each profile must be the SSH profile of the CIM version of the network. The difference must supersede the SSH model of the network
-     *     in its {@link CgmesMetadataModels}, and its id must not be the id of this model.</li>
-     *     <li>A subject with a class statement on one side only adds or removes an object: the import does not support this change.</li>
-     *     <li>The current object of each subject is the object of the partial SSH export of the network.
-     *     The difference can give the subject with or without the first "_" of its rdf:ID, and encoded as the export writes it.
-     *     The import does not support a subject that the network does not know, that the export does not write,
-     *     or that has more than one form in the difference.</li>
-     *     <li>Each property must be a property of the current object, with not more than one value on each side,
-     *     and with the same kind of value: a literal or a resource. A property in the reverse must also be in the forward.</li>
-     *     <li>Each reverse value must be equal to the current value, as a lexical value.
-     *     A property in the forward must also be in the reverse. If not, the change is a conflict.</li>
-     *     <li>The target object is the current object with the forward values.
-     *     Thus a difference can give only the changed properties of an object.
-     *     The plan contains no change for a subject whose target object is equal to its current object.</li>
-     * </ol>
-     * A header without an id, a difference without a superseded model, a superseded model that is not the SSH model of the network,
-     * and a difference with the id of the SSH model of the network always fail.
+     * The import supports only the content of the SSH difference export: the SSH profile,
+     * and the objects and properties of the partial SSH export of the network.
      *
      * @param network the network that receives the difference
-     * @param difference the difference model, for example of {@link com.powsybl.cgmes.model.statement.CgmesDifferenceXmlReader}
+     * @param difference the difference model
      * @param behavior what to do with a conflict or with content that the import does not support:
-     *                 {@link UnsupportedChangeBehavior#FAIL} throws at the first one,
-     *                 {@link UnsupportedChangeBehavior#IGNORE} logs a warning. It keeps the forward of a conflict,
-     *                 and it leaves out the subject of unsupported content. For a profile that the import does not support,
-     *                 it logs a warning and checks all the statements
-     * @throws PowsyblException if the check of the header fails, or with {@link UnsupportedChangeBehavior#FAIL},
-     *                          at the first conflict or unsupported content
+     *                 {@link UnsupportedChangeBehavior#FAIL} throws at the first one.
+     *                 {@link UnsupportedChangeBehavior#IGNORE} logs a warning, keeps the forward values of a conflict,
+     *                 and leaves out the subject of unsupported content
+     * @throws PowsyblException if the header has no id, if the difference does not supersede the SSH model of the network
+     *                          or has its id, or with {@link UnsupportedChangeBehavior#FAIL}, at the first conflict or unsupported content
      */
     public static CgmesDifferencePlan plan(Network network, CgmesDifferenceModel difference, UnsupportedChangeBehavior behavior) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(difference);
         Objects.requireNonNull(behavior);
         checkId(difference.header());
-        // The context of the export of the current objects: it gives the CIM version of the network
         CgmesExportContext context = new CgmesExportContext(network);
         String sshProfile = CgmesNamespace.getCim(context.getCimVersion()).getProfileUri(CgmesSubset.STEADY_STATE_HYPOTHESIS.getIdentifier());
         checkProfiles(difference.header(), sshProfile, behavior);
@@ -134,26 +110,14 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * Apply the changes of a plan to the network, with the SSH update of the CGMES import.
-     * <ol>
-     *     <li>The difference of the plan must supersede the SSH model of the network. Thus the same plan can not apply two times.</li>
-     *     <li>The method writes the target objects of the plan as a partial SSH file in memory,
-     *     with a header that gives the SSH model of the network after the apply, and the dates of the difference.</li>
-     *     <li>The SSH update of the CGMES import reads this file with {@link CgmesImport#USE_PREVIOUS_VALUES_DURING_UPDATE},
-     *     so the elements without a target object keep their SSH values.
-     *     The update sets the state variables of all the elements again.
-     *     It also emits the events of the IIDM setters to the listeners of the network.</li>
-     *     <li>The update runs first on a copy of the network. If the update of the copy fails, the method throws, and the network does not change.
-     *     See {@code updateOrLeaveUnchanged} for the detection of a failed update.</li>
-     * </ol>
-     * A plan without changes changes only the SSH model, the dates and the state variables of the network.
-     * The method does not compare the network with the reverse values again: it overwrites a change of the network after the plan.
+     * Apply the changes of a plan to the network with the SSH update of the CGMES import, as a partial SSH file.
+     * After the apply, the SSH model and the dates of the network are those of the difference, and the state variables are not set.
      *
      * @param network the network that receives the difference: the network of the plan
      * @param plan the plan of the difference, from {@link #plan}
      * @param reportNode the report node of the update
      * @throws PowsyblException if the header of the difference has no id, if the difference does not supersede the SSH model of the network,
-     *                          or if the update of the copy of the network fails. Then the network does not change
+     *                          or if the update fails. Then the network does not change
      */
     public static void apply(Network network, CgmesDifferencePlan plan, ReportNode reportNode) {
         Objects.requireNonNull(network);
@@ -186,49 +150,56 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * Update the network with the partial SSH of a plan, or throw and leave the network unchanged.
-     * This method is the only place of the detection and of the rollback of a failed update:
-     * <ol>
-     *     <li>The update runs first on a copy of the network, with the connectables in the same order.
-     *     The report node gets the reports of this update.</li>
-     *     <li>The update of the copy fails if it throws, or if the partial SSH export of the copy does not give the target object
-     *     of each change. The SSH update ignores some invalid values with no exception, for example a tap step out of range:
-     *     then the export gives the old value. If the update of the copy fails, the method throws, and the network does not change.
-     *     A {@link PowsyblException} of the update, for example a validation exception, comes with the id of the difference.
-     *     Another exception of the update comes as it is.</li>
-     *     <li>Else the update runs on the network. It reads the same partial SSH, so it gives the same result.
-     *     This update is not checked again.</li>
-     * </ol>
-     * The copy costs time and memory in proportion to the size of the network.
-     * The listeners of the network get only the events of an update of the network, after the update of the copy did not fail.
+     * Update the network, or throw and set the network back. The update fails if it throws,
+     * or if it ignores a target value with no exception, for example a tap step out of range.
      */
     private static void updateOrLeaveUnchanged(Network network, CgmesDifferencePlan plan, MemDataSource partialSsh, ReportNode reportNode) {
         String id = plan.difference().header().getId();
-        Network copy = NetworkSerDe.copy(network, NetworkFactory.findDefault(), true);
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        // No undo in the finally block after a successful update, or after the undo of a PowsyblException
+        boolean done = false;
         try {
-            sshUpdate(copy, partialSsh, reportNode);
+            sshUpdate(network, partialSsh, reportNode, id);
+            List<String> mismatches = mismatches(network, plan);
+            if (!mismatches.isEmpty()) {
+                throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update does not give the target values "
+                    + mismatches + ". The network does not change");
+            }
+            done = true;
+        } catch (PowsyblException e) {
+            done = true;
+            undo.stop();
+            undoAfter(undo, e);
+            throw e;
+        } finally {
+            undo.stop();
+            if (!done) {
+                undo.undo();
+            }
+        }
+    }
+
+    private static void undoAfter(SshUpdateUndo undo, PowsyblException failure) {
+        try {
+            undo.undo();
+        } catch (PowsyblException e) {
+            failure.addSuppressed(e);
+        }
+    }
+
+    private static void sshUpdate(Network network, MemDataSource partialSsh, ReportNode reportNode, String id) {
+        Properties parameters = new Properties();
+        parameters.put(CgmesImport.USE_PREVIOUS_VALUES_DURING_UPDATE, "true");
+        try {
+            new CgmesImport().update(network, partialSsh, parameters, reportNode);
         } catch (PowsyblException e) {
             throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update fails: "
                 + Objects.toString(e.getMessage(), e.getClass().getSimpleName()) + ". The network does not change", e);
         }
-        List<String> mismatches = mismatches(copy, plan);
-        if (!mismatches.isEmpty()) {
-            throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update does not give the target values "
-                + mismatches + ". The network does not change");
-        }
-        sshUpdate(network, partialSsh, ReportNode.NO_OP);
-    }
-
-    private static void sshUpdate(Network network, MemDataSource partialSsh, ReportNode reportNode) {
-        Properties parameters = new Properties();
-        parameters.put(CgmesImport.USE_PREVIOUS_VALUES_DURING_UPDATE, "true");
-        new CgmesImport().update(network, partialSsh, parameters, reportNode);
     }
 
     /**
-     * The target values that the partial SSH export of the network does not give, as "class subject property: target value, network value".
-     * The comparison is on the lexical values, as the comparison of the reverse values in {@link #plan}.
-     * Thus a target value must have the form of the export: for example, a step "2.0" does not match the exported step "2".
+     * The target values that the SSH export of the network does not give. The comparison is lexical, as in {@link #plan}.
      */
     private static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
         Set<String> subjects = new LinkedHashSet<>();
@@ -251,17 +222,8 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * The SSH model of the network after the apply of the difference, and the dates of the update.
-     * The SSH update reads them from the header of the partial SSH file. Thus they become:
-     * <ul>
-     *     <li>the SSH model of the {@link CgmesMetadataModels} of the network: the current SSH model,
-     *     with the id, the version, the description and the superseded models of the difference.
-     *     Its profiles, its dependencies and its modeling authority set stay. Thus the next difference supersedes this difference;</li>
-     *     <li>the case date of the network: the scenario time of the difference;</li>
-     *     <li>the forecast distance of the network: the time from the creation of the difference to its scenario time.</li>
-     * </ul>
-     * A date that the difference does not give keeps the instant of the network.
-     * The header contains the dates in UTC and to the second, so the case date is in UTC and to the second.
+     * The header of the partial SSH file: the current SSH model with the id, the version, the description and the superseded models
+     * of the difference, and the dates of the difference. A date that the difference does not give keeps the date of the network.
      */
     private static CgmesMetadataModel sshModelAfterTheApply(Network network, CgmesDifferenceModel difference, CgmesExportContext context) {
         CgmesMetadataModel header = difference.header();
@@ -296,9 +258,7 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * Check that the difference supersedes the SSH model of the network, and that its id is new.
-     * <p>A difference without a superseded model always fails, also with {@link UnsupportedChangeBehavior#IGNORE},
-     * because a receiver must apply a difference only on the model that it supersedes.</p>
+     * Check that the difference supersedes the SSH model of the network and has a new id. It fails also with IGNORE.
      */
     private static void checkSupersedes(Network network, CgmesMetadataModel header) {
         CgmesMetadataModels models = network.getExtension(CgmesMetadataModels.class);
@@ -337,7 +297,7 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * Group the statements by subject, in the order of the first statement of each subject in the forward, then in the reverse.
+     * Group the statements by subject, in the order of the forward, then of the reverse.
      */
     private static Map<String, SubjectStatements> statementsBySubject(CgmesDifferenceModel difference) {
         Map<String, SubjectStatements> statementsBySubject = new LinkedHashMap<>();
@@ -391,7 +351,7 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * Why the import does not support the statements of a subject, or null if it supports them.
+     * Why the import does not support the statements of a subject, or null.
      */
     private static String unsupportedReason(SubjectStatements statements, CurrentObjects currentObjects) {
         String subject = statements.subject;
@@ -443,8 +403,7 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * Why the statements of one side of a subject are not supported: a property that the current object does not have,
-     * or a property with more than one value. Null if they are supported.
+     * Why the statements of one side of a subject are not supported, or null.
      */
     private static String unsupportedStatementsReason(List<CgmesStatement> statements, String type, Map<String, CgmesProperty> currentProperties) {
         Set<String> predicates = new LinkedHashSet<>();
@@ -488,7 +447,7 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * The current objects of the subjects of a difference: the objects of the partial SSH export of the identifiables of the subjects.
+     * The current objects of the subjects of a difference, from the partial SSH export of the network.
      */
     private static final class CurrentObjects {
 
@@ -498,8 +457,6 @@ public final class CgmesDifferenceImport {
 
         /**
          * Find the identifiable of each subject, then export the SSH objects of these identifiables once.
-         * The identifiable of a subject has the subject as id or as alias (a terminal, a tap changer),
-         * or as the CGMES id of its regulating control, its generating unit or its tap changer control.
          */
         static CurrentObjects of(Network network, CgmesExportContext context, Set<String> subjects) {
             CurrentObjects currentObjects = new CurrentObjects();
@@ -531,9 +488,7 @@ public final class CgmesDifferenceImport {
         }
 
         /**
-         * The ids of a subject in the network: the subject, then the subject with or without its first "_",
-         * then the same two ids decoded. A file gives the rdf:ID of the subject: the export adds a "_" to an id without it,
-         * and it encodes the id as a URL.
+         * The possible ids of a subject: the subject with and without its first "_", then the same ids decoded as a URL.
          */
         private static List<String> ids(String subject) {
             Set<String> ids = new LinkedHashSet<>();
@@ -557,7 +512,6 @@ public final class CgmesDifferenceImport {
 
         /**
          * The identifiables by the CGMES ids of their regulating control, their generating unit and their tap changers.
-         * The network has no index of these ids: the method visits all the identifiables once.
          */
         private static Map<String, Identifiable<?>> identifiablesByCgmesId(Network network) {
             Map<String, Identifiable<?>> identifiablesByCgmesId = new HashMap<>();

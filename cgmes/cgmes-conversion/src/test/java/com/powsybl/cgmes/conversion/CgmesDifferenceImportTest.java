@@ -32,11 +32,14 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.test.PowsyblTestReportResourceBundle;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Identifiable;
+import com.powsybl.iidm.network.Line;
 import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.NetworkEventRecorder;
+import com.powsybl.iidm.network.NetworkListener;
 import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.VoltageLevel;
+import com.powsybl.iidm.network.events.UpdateNetworkEvent;
 import com.powsybl.iidm.network.extensions.ActivePowerControlAdder;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import org.junit.jupiter.api.AfterEach;
@@ -195,7 +198,7 @@ class CgmesDifferenceImportTest {
         assertEquals(List.of(new CgmesObjectChange(loadObject, withValue(loadObject, P, "610"))), CgmesDifferenceImport.plan(network, difference, FAIL).changes());
     }
 
-    // T4: a conflict is caught
+    // A conflict is caught
 
     @Test
     void conflictFails() {
@@ -235,7 +238,7 @@ class CgmesDifferenceImportTest {
         assertTrue(e.getMessage().endsWith("[EnergyConsumer.p: no reverse value, network " + value(loadObject, P) + "]"), e.getMessage());
     }
 
-    // T5, check part: the superseded model and the id of the difference
+    // The superseded model and the id of the difference
 
     @Test
     void wrongSupersedesFails() {
@@ -292,7 +295,7 @@ class CgmesDifferenceImportTest {
             + "so the plan can not check the superseded model", e.getMessage());
     }
 
-    // T10: unsupported content is refused before any write
+    // Unsupported content is refused before any write
 
     private void assertUnsupported(CgmesDifferenceModel difference, String reason) {
         String before = CgmesTestModels.iidmData(network);
@@ -657,8 +660,7 @@ class CgmesDifferenceImportTest {
     }
 
     /**
-     * T5, chain part: the second difference supersedes the first one, and it applies.
-     * A difference that supersedes the SSH model of before the first difference fails.
+     * A second difference that supersedes the first one applies; one that supersedes the SSH model of before fails.
      */
     @Test
     void secondDifferenceOfAChainApplies() {
@@ -685,10 +687,10 @@ class CgmesDifferenceImportTest {
         assertEquals(600.0, load.getP0());
     }
 
-    // T7: a failed apply leaves the network unchanged
+    // A failed apply leaves the network unchanged
 
     /**
-     * The difference of the active power of the load, from its current value to 610, and of the step of the ratio tap changer of NHV2_NLOAD.
+     * The active power of the load to 610, and the step of the ratio tap changer of NHV2_NLOAD.
      */
     private CgmesDifferenceModel loadAndTapStepDifference(String step) {
         String loadSubject = "_" + load.getId();
@@ -736,8 +738,11 @@ class CgmesDifferenceImportTest {
         assertEquals(before, CgmesTestModels.xiidm(network));
     }
 
+    /**
+     * The listeners get the events of the update, then the events of the undo.
+     */
     @Test
-    void failedApplyEmitsNoEvent() {
+    void failedApplyEmitsTheEventsOfTheUpdateAndOfTheUndo() {
         CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("99"), FAIL);
         NetworkEventRecorder recorder = new NetworkEventRecorder();
         network.addListener(recorder);
@@ -745,19 +750,46 @@ class CgmesDifferenceImportTest {
         assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
 
         network.removeListener(recorder);
-        assertTrue(recorder.getEvents().isEmpty());
+        List<Object> p0Values = recorder.getEvents().stream()
+            .filter(UpdateNetworkEvent.class::isInstance)
+            .map(UpdateNetworkEvent.class::cast)
+            .filter(e -> e.id().equals(load.getId()) && e.attribute().equals("p0"))
+            .map(UpdateNetworkEvent::newValue)
+            .toList();
+        assertEquals(List.of(610.0, 600.0), p0Values);
     }
 
     /**
-     * The number of the report nodes with the given message key in the tree of the report node.
+     * A listener changes a line resistance during the update: this change has no undo.
      */
+    @Test
+    void failedUndoIsASuppressedException() {
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("99"), FAIL);
+        Line line = network.getLines().iterator().next();
+        network.addListener(new NetworkListener() {
+            @Override
+            public void onUpdate(Identifiable<?> identifiable, String attribute, String variantId, Object oldValue, Object newValue) {
+                if (identifiable == load && "p0".equals(attribute)) {
+                    line.setR(line.getR() + 1.0);
+                }
+            }
+        });
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
+
+        assertTrue(e.getMessage().contains("the SSH update does not give the target values"), e.getMessage());
+        assertEquals(1, e.getSuppressed().length);
+        assertTrue(e.getSuppressed()[0].getMessage().startsWith("The SSH update can not be undone: the event UpdateNetworkEvent[id=" + line.getId() + ", attribute=r"),
+            e.getSuppressed()[0].getMessage());
+    }
+
     private static long count(ReportNode reportNode, String messageKey) {
         return (messageKey.equals(reportNode.getMessageKey()) ? 1 : 0)
             + reportNode.getChildren().stream().mapToLong(child -> count(child, messageKey)).sum();
     }
 
     /**
-     * The update runs two times, on the copy and on the network, but the report node gets the reports of one update only.
+     * The report node gets the reports of the update.
      */
     @Test
     void reportNodeGetsTheReportsOfOneUpdate() {
@@ -773,7 +805,6 @@ class CgmesDifferenceImportTest {
     }
 
     /**
-     * The check of the target values compares the lexical values, as the plan compares the reverse values.
      * A target in another form than the export gives a mismatch, also if the update applies it.
      */
     @Test
@@ -813,8 +844,7 @@ class CgmesDifferenceImportTest {
     }
 
     /**
-     * A difference with many objects: the active power of all the loads, then a target voltage of -5 for the regulating control
-     * of the last generator. The SSH update ignores this target voltage with no exception.
+     * The active power of all the loads, then a target voltage of -5 for the last generator, that the SSH update ignores.
      */
     @Test
     void failureOfTheLastObjectLeavesTheNetworkUnchanged() {

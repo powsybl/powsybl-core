@@ -59,7 +59,7 @@ class SteadyStateHypothesisDifferenceReadTest {
     }
 
     /**
-     * The statements of the sender, with the subject that the file gives: the rdf:about of the writer without its first "#".
+     * The statements with the subject that the file gives: the rdf:about without its first "#".
      */
     private static List<CgmesStatement> asWritten(List<CgmesStatement> statements, CgmesExportContext context) {
         return statements.stream()

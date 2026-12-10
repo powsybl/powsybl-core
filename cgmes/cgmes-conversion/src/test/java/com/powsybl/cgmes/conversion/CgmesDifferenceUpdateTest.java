@@ -96,8 +96,7 @@ class CgmesDifferenceUpdateTest {
     }
 
     /**
-     * T5, chain part: each update supersedes the SSH model of the previous update.
-     * A difference that supersedes the SSH model of before the first update fails.
+     * T5. A difference that supersedes the SSH model of before the first update fails.
      */
     @Test
     void chainOfDifferenceFilesApplies() throws XMLStreamException {
@@ -152,9 +151,6 @@ class CgmesDifferenceUpdateTest {
         assertEquals(605.0, receiver.getLoad(LOAD).getP0());
     }
 
-    /**
-     * T8, refusal part: the update refuses a difference that adds an object.
-     */
     @Test
     void addedObjectIsRefused() throws XMLStreamException {
         String file = new String(differenceFile(610.0, FIRST, sshModelId(receiver)), StandardCharsets.UTF_8);
@@ -171,9 +167,6 @@ class CgmesDifferenceUpdateTest {
         assertEquals(before, CgmesTestModels.xiidm(receiver));
     }
 
-    /**
-     * The update refuses a data source with a difference model file and other CGMES files.
-     */
     @Test
     void differenceModelWithOtherCgmesFilesIsRefused() throws XMLStreamException {
         MemDataSource dataSource = CgmesTestModels.cgmesFiles(receiver);
@@ -220,9 +213,6 @@ class CgmesDifferenceUpdateTest {
         assertEquals(600.0, receiver.getLoad(LOAD).getP0());
     }
 
-    /**
-     * A data source without a difference model file gives the SSH update of before: here a complete SSH file.
-     */
     @Test
     void sshFileWithoutDifferenceModelGivesTheSshUpdate() {
         sender.getLoad(LOAD).setP0(610.0);

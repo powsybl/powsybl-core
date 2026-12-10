@@ -189,9 +189,7 @@ public final class CgmesTestModels {
     }
 
     /**
-     * A report node that throws when the SSH update starts the fix of the boundary lines.
-     * The update reaches this step ({@code CgmesReports.fixingBoundaryLinesIssuesReport} in {@code Conversion.update})
-     * after the update of all the equipment, so the failure is in the middle of the update.
+     * A report node that throws at the fix of the boundary lines, after the update of all the equipment.
      */
     public static ReportNode failingReportNode() {
         ReportNodeAdder adder = mock(ReportNodeAdder.class, RETURNS_SELF);

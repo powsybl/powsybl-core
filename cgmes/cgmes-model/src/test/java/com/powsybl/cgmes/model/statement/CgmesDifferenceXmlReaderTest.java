@@ -81,7 +81,6 @@ class CgmesDifferenceXmlReaderTest {
             .build();
     }
 
-    // The difference writer writes the containers. The reader gives back the statements of the difference.
     @Test
     void writtenContainersAreReadBack() throws XMLStreamException {
         CgmesDifference difference = new CgmesDifference(List.of(
@@ -117,8 +116,6 @@ class CgmesDifferenceXmlReaderTest {
         assertEquals(3, model.header().getVersion());
     }
 
-    // All the header properties, two profiles, a version with leading zeros, untyped changed objects with only the changed properties,
-    // typed added and removed objects with rdf:ID
     @Test
     void typedAndUntypedObjectsAndFullHeader() {
         CgmesDifferenceModel model = read(START + """
@@ -195,7 +192,7 @@ class CgmesDifferenceXmlReaderTest {
             + "The reader reads only the classes and the properties of the CIM namespace", e.getMessage());
     }
 
-    // The CIM 16 namespace is also a CIM namespace
+    /** The CIM 16 namespace is also a CIM namespace. */
     @Test
     void cim16Namespace() {
         CgmesDifferenceModel model = read(withContainers("", """
@@ -209,7 +206,7 @@ class CgmesDifferenceXmlReaderTest {
             model.forward());
     }
 
-    // A typed element with rdf:about also gives a class statement
+    /** A typed element with rdf:about also gives a class statement. */
     @Test
     void typedObjectWithAbout() {
         CgmesDifferenceModel model = read(withContainers("", """
@@ -221,7 +218,7 @@ class CgmesDifferenceXmlReaderTest {
             model.forward());
     }
 
-    // An rdf:about without "#" is the subject as it is written
+    /** An rdf:about without "#" is the subject as it is written. */
     @Test
     void aboutWithoutHash() {
         CgmesDifferenceModel model = read(withContainers("", """
@@ -230,7 +227,7 @@ class CgmesDifferenceXmlReaderTest {
         assertEquals(List.of(new CgmesStatement("urn:uuid:t1", "ACDCTerminal.connected", "true", false)), model.forward());
     }
 
-    // A comment is not part of a value. A resource can have white space in its element.
+    /** A comment is not part of a value, and a resource element can contain white space. */
     @Test
     void commentsAndWhiteSpace() {
         CgmesDifferenceModel model = read(withContainers("", """
@@ -245,7 +242,7 @@ class CgmesDifferenceXmlReaderTest {
             model.forward());
     }
 
-    // The dates and the version of the header can have white space around their value
+    /** The dates and the version of the header can have white space around their value. */
     @Test
     void headerValuesWithWhiteSpace() {
         CgmesDifferenceModel model = read(withHeader("""
@@ -263,7 +260,7 @@ class CgmesDifferenceXmlReaderTest {
         assertThrows(UncheckedXmlStreamException.class, () -> read(START + HEADER));
     }
 
-    // A header without dates, profiles or containers gives no dates and empty lists
+    /** A header without dates, profiles or containers gives no dates and empty lists. */
     @Test
     void minimalModel() {
         CgmesDifferenceModel model = read(START + HEADER + END);
@@ -274,7 +271,7 @@ class CgmesDifferenceXmlReaderTest {
         assertTrue(model.forward().isEmpty());
     }
 
-    // A caller can make a difference model from statements, without XML. The lists cannot be changed.
+    /** A caller can make a difference model without XML, and its lists cannot be changed. */
     @Test
     void modelFromStatements() {
         CgmesDifferenceModel model = read(START + HEADER + END);
@@ -384,7 +381,7 @@ class CgmesDifferenceXmlReaderTest {
             refused(withContainers("", "<dm:DifferenceModel rdf:about=\"urn:uuid:other\"/>")).getMessage());
     }
 
-    // An rdf:datatype and an xml:lang are allowed. Other attributes are refused, because the reader would lose their statements.
+    /** The reader accepts rdf:datatype and xml:lang, and refuses other attributes. */
     @Test
     void attributes() {
         CgmesDifferenceModel model = read(withContainers("", """
@@ -407,7 +404,6 @@ class CgmesDifferenceXmlReaderTest {
                 """)).getMessage());
     }
 
-    // The reader does not close the stream: the caller closes it
     @Test
     void streamIsNotClosed() {
         boolean[] closed = {false};
