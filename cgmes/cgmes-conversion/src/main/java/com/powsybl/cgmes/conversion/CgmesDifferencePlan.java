@@ -18,9 +18,8 @@ import java.util.Objects;
  * {@link CgmesDifferenceImport#plan} makes it, and it writes nothing to the network.
  *
  * @param difference the difference model of the plan, with its header
- * @param changes one change for each subject of the difference whose target object is not equal to its current object,
- *                in the order of its first statement in the forward, then in the reverse. The {@code reverse} of a change is the current object of the subject in the network,
- *                and its {@code forward} is the target object: the current object with the forward values
+ * @param changes one change for each subject whose target object is not equal to its current object, in the order of the difference.
+ *                The {@code reverse} of a change is the current object, and its {@code forward} is the current object with the forward values
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */

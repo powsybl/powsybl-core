@@ -131,9 +131,6 @@ class SteadyStateHypothesisDifferencePlanTest {
         assertEquals(forwardObjects(exchange.difference()), targets(plan));
     }
 
-    /**
-     * T9: a difference with only the changed properties of each object, as in the ENTSO-E files, gives the same plan as the whole objects.
-     */
     @ParameterizedTest(name = "{0}")
     @MethodSource("supportedChangesWithDifferenceRoundTrip")
     void changedPropertiesGiveTheSamePlanAsTheWholeObjects(String description, Supplier<Network> networkSupplier,
