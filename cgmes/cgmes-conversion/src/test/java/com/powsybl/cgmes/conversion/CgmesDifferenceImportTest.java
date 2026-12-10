@@ -728,13 +728,28 @@ class CgmesDifferenceImportTest {
     void failureInTheUpdateLeavesTheNetworkUnchanged() {
         String before = CgmesTestModels.xiidm(network);
         CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("2"), FAIL);
-        ReportNode failingReportNode = CgmesTestModels.failingReportNode();
+        ReportNode failingReportNode = CgmesTestModels.failingReportNode(new PowsyblException("Failure in the update"));
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, failingReportNode));
 
         assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update fails: Failure in the update",
             e.getMessage());
         assertEquals("Failure in the update", e.getCause().getMessage());
+        assertEquals(before, CgmesTestModels.xiidm(network));
+    }
+
+    /**
+     * An exception of the update that is not a PowsyblException comes as it is.
+     */
+    @Test
+    void otherExceptionInTheUpdateLeavesTheNetworkUnchanged() {
+        String before = CgmesTestModels.xiidm(network);
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("2"), FAIL);
+        ReportNode failingReportNode = CgmesTestModels.failingReportNode(new IllegalStateException("Failure in the update"));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> CgmesDifferenceImport.apply(network, plan, failingReportNode));
+
+        assertEquals("Failure in the update", e.getMessage());
         assertEquals(before, CgmesTestModels.xiidm(network));
     }
 

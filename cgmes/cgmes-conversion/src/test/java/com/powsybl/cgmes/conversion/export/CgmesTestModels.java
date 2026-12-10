@@ -7,7 +7,6 @@
  */
 package com.powsybl.cgmes.conversion.export;
 
-import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.report.ReportNodeAdder;
@@ -191,9 +190,9 @@ public final class CgmesTestModels {
     /**
      * A report node that throws at the fix of the boundary lines, after the update of all the equipment.
      */
-    public static ReportNode failingReportNode() {
+    public static ReportNode failingReportNode(RuntimeException failure) {
         ReportNodeAdder adder = mock(ReportNodeAdder.class, RETURNS_SELF);
-        when(adder.withMessageTemplate("core.cgmes.conversion.fixingBoundaryLinesIssues")).thenThrow(new PowsyblException("Failure in the update"));
+        when(adder.withMessageTemplate("core.cgmes.conversion.fixingBoundaryLinesIssues")).thenThrow(failure);
         when(adder.add()).thenReturn(ReportNode.NO_OP);
         ReportNode reportNode = spy(new ReportNodeNoOp());
         doReturn(adder).when(reportNode).newReportNode();
