@@ -152,8 +152,7 @@ If the apply fails, it sets back the old value of each event with the IIDM sette
 It also sets back the case date, the forecast distance, the CGMES metadata and the voltages of the buses.
 Then it throws an exception, and the network is as before the apply.
 The listeners of the network get the events of the update, then the events of the undo.
-If an event of the update has no undo, the apply does not set back the network. An example is a change that a listener makes during the update.
-Then the network keeps the values of the update, and the exception contains the failure of the undo as a suppressed exception.
+If the undo fails, the exception contains the failure of the undo as a suppressed exception.
 
 ### Network after the apply
 
