@@ -325,7 +325,7 @@ public final class ValidationUtil {
                         localTargetQName,
                         "voltageRegulation is set with REACTIVE_POWER mode and regulating true and the terminal is unset",
                         actionOnError,
-                        id -> NetworkReports.invalidLocalTargetQLocalVoltageRegulationReactivePowerRegulatingOn(reportNode, id, localTargetV));
+                        id -> NetworkReports.invalidLocalTargetQLocalVoltageRegulationReactivePowerRegulatingOn(reportNode, id, localTargetQ));
                     return ValidationLevel.EQUIPMENT;
                 }
             }
@@ -367,6 +367,22 @@ public final class ValidationUtil {
                                                         VoltageRegulation voltageRegulation,
                                                         ValidationLevel validationLevel,
                                                         ReportNode reportNode) {
+        return checkLocalTargetQandV(validable,
+                classHolder,
+                localTargetV,
+                localTargetQ,
+                voltageRegulation,
+                checkValidationActionOnError(validationLevel),
+                reportNode);
+    }
+
+    private static ValidationLevel checkLocalTargetQandV(Validable validable,
+                                                         Class<? extends VoltageRegulationHolder<?>> classHolder,
+                                                         double localTargetV,
+                                                         double localTargetQ,
+                                                         VoltageRegulation voltageRegulation,
+                                                         ActionOnError actionOnError,
+                                                         ReportNode reportNode) {
         boolean regulating = false;
         boolean withTerminal = false;
         RegulationMode mode = null;
@@ -384,7 +400,7 @@ public final class ValidationUtil {
                 regulating,
                 withTerminal,
                 mode,
-                validationLevel,
+                actionOnError,
                 reportNode);
     }
 
@@ -550,6 +566,16 @@ public final class ValidationUtil {
         if (lowVoltageLimit > highVoltageLimit) {
             throw new ValidationException(validable, "Inconsistent voltage limit range ["
                     + lowVoltageLimit + ", " + highVoltageLimit + "]");
+        }
+    }
+
+    public static void checkPermanentCurrentLimit(Validable validable, double permanentCurrentLimit) {
+        if (permanentCurrentLimit < 0) {
+            throw new ValidationException(validable, "permanent current limit is < 0");
+        }
+        if (permanentCurrentLimit == 0) {
+            // log if zero, as for AC permanent limits
+            LOGGER.info("{}permanent current limit is set to 0", validable.getMessageHeader());
         }
     }
 
@@ -886,7 +912,8 @@ public final class ValidationUtil {
     /**
      * Check that the provided limit has correct values.
      * @param validable used to get the error message header in case the limit is invalid
-     * @param permanentLimit the value of the permanent limit. Must be strictly positive.
+     * @param permanentLimit the value of the permanent limit. For a HIGH detection kind, it must be positive or zero,
+     *                       and defined if temporary limits are present.
      * @param permanentLimitName the name of the permanent limit. Must be empty if the detection kind is LOW.
      * @param detectionKind the kind of the limit
      * @param temporaryLimits all the temporary limits. Each one must be higher than the permanent limit,
@@ -1119,7 +1146,7 @@ public final class ValidationUtil {
                                                                                                        ActionOnError actionOnError, ReportNode reportNode) {
         ValidationLevel validationLevel = previous;
         validationLevel = ValidationLevel.min(validationLevel,
-                checkLocalTargetQandV(validable, holderClass, holder.getLocalTargetV(), holder.getLocalTargetQ(), holder.getVoltageRegulation(), validationLevel, reportNode));
+                checkLocalTargetQandV(validable, holderClass, holder.getLocalTargetV(), holder.getLocalTargetQ(), holder.getVoltageRegulation(), actionOnError, reportNode));
         validationLevel = ValidationLevel.min(validationLevel,
                 checkVoltageRegulation(validable, holder.getVoltageRegulation(), network, holderClass, actionOnError, reportNode));
         return validationLevel;
@@ -1132,9 +1159,8 @@ public final class ValidationUtil {
         if (generation != null) {
             validationLevel = ValidationLevel.min(validationLevel,
                 checkActivePowerSetpoint(validable, generation.getTargetP(), actionOnError, reportNode));
-            validationLevel = ValidationLevel.min(validationLevel,
-                checkVoltageControl(validable, generation.isVoltageRegulationOn(), generation.getTargetV(), generation.getTargetQ(),
-                    actionOnError, reportNode));
+            validationLevel = checkVoltageRegulationHolder(validationLevel, validable, generation, boundaryLine.getNetwork(),
+                BoundaryLine.Generation.class, actionOnError, reportNode);
         }
         return validationLevel;
     }
@@ -1296,7 +1322,7 @@ public final class ValidationUtil {
     }
 
     private static ValidationLevel checkVoltageRegulationSlope(@NonNull Validable owner, RegulationMode mode, boolean regulating, double slope, ActionOnError actionOnError, ReportNode reportNode) {
-        Set<RegulationMode> slopeMode = Set.of(RegulationMode.VOLTAGE_PER_REACTIVE_POWER); // REACTIVE_POWER_PER_ACTIVE_POWER not yet supported
+        Set<RegulationMode> slopeMode = Set.of(RegulationMode.VOLTAGE_PER_REACTIVE_POWER, RegulationMode.REACTIVE_POWER_PER_ACTIVE_POWER);
         if (mode != null && Double.isNaN(slope) && slopeMode.contains(mode) && regulating) {
             throwExceptionOrLogError(owner,
                 "Undefined value for voltageRegulation.slope. Must be not null for regulationMode VOLTAGE_PER_REACTIVE_POWER and REACTIVE_POWER_PER_ACTIVE_POWER",

@@ -137,6 +137,65 @@ public abstract class AbstractGeneratorTest {
     }
 
     @Test
+    public void undefinedLocalTargetQ() {
+        network.setMinimumAcceptableValidationLevel(ValidationLevel.EQUIPMENT);
+        voltageLevel.newGenerator()
+                .setId("GEN")
+                .setMaxP(Double.MAX_VALUE)
+                .setMinP(-Double.MAX_VALUE)
+                .setTargetP(30.0)
+                .setNode(1)
+                .add();
+
+        // Ignore when validation level is EQUIPMENT
+        assertEquals(ValidationLevel.EQUIPMENT, network.getValidationLevel());
+        // Log error with report node passed as argument
+        ReportNode reportNode = ReportNode.newRootReportNode()
+                .withResourceBundles(PowsyblTestReportResourceBundle.TEST_BASE_NAME, PowsyblCoreReportResourceBundle.BASE_NAME)
+                .withMessageTemplate("reportTest")
+                .build();
+        assertEquals(ValidationLevel.EQUIPMENT, network.runValidationChecks(false, reportNode));
+        assertFalse(reportNode.getChildren().getFirst().getChildren().isEmpty());
+        assertEquals("core.iidm.network.invalidLocalTargetQVoltageRegulationUnset", reportNode.getChildren().getFirst().getChildren().getFirst().getMessageKey());
+        // Test throw exception
+        ValidationException e = assertThrows(ValidationException.class, () -> network.runValidationChecks(true));
+        assertEquals("Generator 'GEN': invalid value (NaN) for localTargetQ (voltageRegulation is not set)", e.getMessage());
+    }
+
+    @Test
+    public void undefinedLocalTargetV() {
+        network.setMinimumAcceptableValidationLevel(ValidationLevel.EQUIPMENT);
+        Generator generator = voltageLevel.newGenerator()
+                .setId("GEN")
+                .setMaxP(Double.MAX_VALUE)
+                .setMinP(-Double.MAX_VALUE)
+                .setTargetP(30.0)
+                .setLocalTargetQ(40.0)
+                .setNode(1)
+                .add();
+        generator.newVoltageRegulation()
+                .withMode(RegulationMode.VOLTAGE)
+                .withRegulating(true)
+                .build();
+        assertTrue(Double.isNaN(generator.getLocalTargetV()));
+
+        // The error should be ignored at equipment level
+        assertEquals(ValidationLevel.EQUIPMENT, network.getValidationLevel());
+        // It should log an error with a report node
+        ReportNode reportNode = ReportNode.newRootReportNode()
+                .withResourceBundles(PowsyblTestReportResourceBundle.TEST_BASE_NAME, PowsyblCoreReportResourceBundle.BASE_NAME)
+                .withMessageTemplate("reportTest")
+                .build();
+        assertEquals(ValidationLevel.EQUIPMENT, network.runValidationChecks(false, reportNode));
+        assertFalse(reportNode.getChildren().getFirst().getChildren().isEmpty());
+        assertEquals("core.iidm.network.invalidLocalTargetVLocalVoltageRegulationVoltageRegulatingOn", reportNode.getChildren().getFirst().getChildren().getFirst().getMessageKey());
+        // Can throw exception
+        ValidationException e = assertThrows(ValidationException.class, () -> network.runValidationChecks(true));
+        assertEquals("Generator 'GEN': invalid value (NaN) for localTargetV (voltageRegulation is set with VOLTAGE mode and regulating true and the terminal is unset)", e.getMessage());
+        assertThrows(ValidationException.class, () -> network.setMinimumAcceptableValidationLevel(ValidationLevel.STEADY_STATE_HYPOTHESIS));
+    }
+
+    @Test
     public void invalidMaxP() {
         ValidationException e = assertThrows(ValidationException.class, () -> createGenerator(INVALID, EnergySource.HYDRO, Double.NaN, 10.0, 20.0,
                 30.0, 40.0, false, 20.0));
@@ -442,7 +501,7 @@ public abstract class AbstractGeneratorTest {
     }
 
     @Test
-    void testNewVoltageRegulationInMultiVariants() {
+    public void testNewVoltageRegulationInMultiVariants() {
         // GIVEN
         VariantManager variantManager = network.getVariantManager();
         createGenerator("testMultiVariant", EnergySource.HYDRO, 20.0, 11., 2.0,
@@ -482,7 +541,7 @@ public abstract class AbstractGeneratorTest {
     }
 
     @Test
-    void testRemoveVoltageRegulationInMultiVariant() {
+    public void testRemoveVoltageRegulationInMultiVariant() {
         // GIVEN
         VariantManager variantManager = network.getVariantManager();
         createGenerator("testMultiVariant", EnergySource.HYDRO, 20.0, 11., 2.0,
@@ -508,7 +567,7 @@ public abstract class AbstractGeneratorTest {
     }
 
     @Test
-    void testNewVoltageRegulationInMonoVariant() {
+    public void testNewVoltageRegulationInMonoVariant() {
         // GIVEN
         createGenerator("testMonoVariant", EnergySource.HYDRO, 20.0, 11., 2.0,
             15.0, 40.0, true, 2.0);
@@ -526,7 +585,7 @@ public abstract class AbstractGeneratorTest {
     }
 
     @Test
-    void invalidLocalTargetVAdder() {
+    public void invalidLocalTargetVAdder() {
         // GIVEN
         double targetV = -10.0;
         GeneratorAdder generatorAdder = voltageLevel.newGenerator()
@@ -544,7 +603,7 @@ public abstract class AbstractGeneratorTest {
     }
 
     @Test
-    void invalidLocalTargetV() {
+    public void invalidLocalTargetV() {
         // GIVEN
         Terminal remoteTerminal = network.getGenerator("CB").getTerminal();
         double targetV = -17.6;
@@ -572,7 +631,7 @@ public abstract class AbstractGeneratorTest {
     }
 
     @Test
-    void equivalentGenerator() {
+    public void equivalentGenerator() {
         Generator generator = createGeneratorAdder("testGenerator", EnergySource.OTHER, 20.0, 10., 2.0,
             15.0, 40.0, true, 2.0)
             .setEquivalent(true)
@@ -581,7 +640,7 @@ public abstract class AbstractGeneratorTest {
     }
 
     @Test
-    void testSignOnRemoteReactiveMode() {
+    public void testSignOnRemoteReactiveMode() {
         Terminal remoteTerminal = network.getGenerator("CB").getTerminal();
         double localTargetQ = 40.0;
         double remoteTargetQGeneratorSignConvention = 10.0;

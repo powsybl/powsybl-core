@@ -35,7 +35,7 @@ To generate the executable tool from the sources, follow these steps:
 - Checkout the latest stable version by referencing the tag
 - Generate the executable with the maven command
 
-```
+```console
 $ git clone https://github.com/powsybl/powsybl-distribution.git
 $ cd powsybl-distribution
 $ git checkout tags/<LATEST_RELEASE_TAG> -b latest-release
@@ -49,7 +49,7 @@ The distribution is generated in the `target` folder.
 
 Launch the `itools --help` command in your terminal to check that everything went smoothly.
 
-```
+```console
 $> itools --help
 usage: itools [OPTIONS] COMMAND [ARGS]
 
@@ -77,7 +77,7 @@ Script:
 
 ## Usage
 The `iTools` script is available in the `bin` directory.
-```
+```console
 $> ./bin/itools
 usage: itools [OPTIONS] COMMAND [ARGS]
 
@@ -109,7 +109,7 @@ java_xmx=8G
 
 You can set a default configuration `config.yml` by copying the provided configuration file in your `<HOME>/.itools` repository (note that you will need to create this repository if it does not exist):
 
-```
+```console
 $ mkdir <HOME>/.itools
 $ cp <INSTALL_DIR>/resources/config/config.yml <HOME>/.itools/config.yml
 ```
@@ -172,7 +172,7 @@ In this example, you will convert a UCTE file describing the Belgian network to 
 The `beTestGridForMerging.uct` file available in `<POWSYBL-CORE_DIR>/ucte/ucte-util/src/test/resources` repository will be used.
 
 Run the following command:
-```
+```console
 $ itools convert-network --input-file <POWSYBL-CORE_DIR>/ucte/ucte-util/src/test/resources/beTestGridForMerging.uct --output-file <HOME>/beTestGridForMerging --output-format XIIDM
 Generating file <POWSYBL-CORE_DIR>/beTestGridForMerging.xiidm...
 ```
@@ -184,12 +184,12 @@ Once the command is completed, the XIIDM file describing the Belgian network wil
 In this example, you will update an XIIDM file describing the example Eurostag network after running a load-flow using `powsybl-open-loadflow`.
 The `eurostag-tutorial-example1.xml` file available in `<POWSYBL-CORE_DIR>/iidm/iidm-serde/src/test/resources/V1_0` repository. Please note that this will permanently
 change the file. In order to keep it, you can start by copying it:
-```
+```console
 $ cp <POWSYBL-CORE_DIR>/iidm/iidm-serde/src/test/resources/V1_0/eurostag-tutorial-example1.xml <HOME>/eurostag-tutorial-example1.xiidm
 ```
 
 Run the following command:
-```
+```console
 $ itools loadflow --case-file <HOME>/eurostag-tutorial-example1.xiidm --output-case-file <HOME>/eurostag-tutorial-example1.xiidm --output-case-format XIIDM
 Loading network '/home/caronali/Téléchargements/eurostag-tutorial-example1.xiidm'
 ERROR c.p.o.a.o.DistributedSlackOuterLoop - Failed to distribute slack bus active power mismatch, -1.44 MW remains

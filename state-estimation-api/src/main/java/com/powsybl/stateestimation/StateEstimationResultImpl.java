@@ -187,7 +187,7 @@ public class StateEstimationResultImpl extends AbstractExtendable<StateEstimatio
         private final Status status;
         private final String statusText;
         private final int iterationCount;
-        private final String referenceBusId;
+        private final List<String> referenceBusIds;
         private final double objectiveFunctionValue;
 
         /**
@@ -196,15 +196,19 @@ public class StateEstimationResultImpl extends AbstractExtendable<StateEstimatio
          * @param status the outcome being recorded
          * @param statusText implementation-defined text explaining the status, or null for none
          * @param iterationCount how many iterations the estimation took on this component
-         * @param referenceBusId the identifier of the bus whose voltage angle was held fixed
+         * @param referenceBusIds the identifiers of the buses whose voltage angles were held fixed, the one identifying the component first
          * @param objectiveFunctionValue the weighted sum of squared residuals at the solution
+         * @throws IllegalArgumentException if {@code referenceBusIds} is empty
          */
         public ComponentResultImpl(Status status, String statusText, int iterationCount,
-                                   String referenceBusId, double objectiveFunctionValue) {
+                                   List<String> referenceBusIds, double objectiveFunctionValue) {
             this.status = Objects.requireNonNull(status);
             this.statusText = Objects.requireNonNullElse(statusText, "");
             this.iterationCount = iterationCount;
-            this.referenceBusId = Objects.requireNonNull(referenceBusId);
+            this.referenceBusIds = List.copyOf(Objects.requireNonNull(referenceBusIds));
+            if (this.referenceBusIds.isEmpty()) {
+                throw new IllegalArgumentException("A component has at least one reference bus");
+            }
             this.objectiveFunctionValue = objectiveFunctionValue;
         }
 
@@ -224,8 +228,8 @@ public class StateEstimationResultImpl extends AbstractExtendable<StateEstimatio
         }
 
         @Override
-        public String getReferenceBusId() {
-            return referenceBusId;
+        public List<String> getReferenceBusIds() {
+            return referenceBusIds;
         }
 
         @Override
@@ -242,20 +246,27 @@ public class StateEstimationResultImpl extends AbstractExtendable<StateEstimatio
         private final String voltageLevelId;
         private final double v;
         private final double angle;
+        private final double p;
+        private final double q;
 
         /**
-         * {@code v} is in kV and {@code angle} in degrees.
+         * {@code v} is in kV, {@code angle} in degrees, {@code p} in MW and {@code q} in MVar. A
+         * power of {@code NaN} means the implementation does not produce one.
          *
          * @param busId the identifier of the bus
          * @param voltageLevelId the identifier of the voltage level holding the bus
          * @param v the voltage magnitude, in kV
          * @param angle the voltage angle, in degrees
+         * @param p the active power the equipment connected to the bus consumes, in MW
+         * @param q the reactive power the equipment connected to the bus consumes, in MVar
          */
-        public BusResultImpl(String busId, String voltageLevelId, double v, double angle) {
+        public BusResultImpl(String busId, String voltageLevelId, double v, double angle, double p, double q) {
             this.busId = Objects.requireNonNull(busId);
             this.voltageLevelId = Objects.requireNonNull(voltageLevelId);
             this.v = v;
             this.angle = angle;
+            this.p = p;
+            this.q = q;
         }
 
         @Override
@@ -276,6 +287,16 @@ public class StateEstimationResultImpl extends AbstractExtendable<StateEstimatio
         @Override
         public double getAngle() {
             return angle;
+        }
+
+        @Override
+        public double getP() {
+            return p;
+        }
+
+        @Override
+        public double getQ() {
+            return q;
         }
     }
 
