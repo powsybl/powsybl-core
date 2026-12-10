@@ -538,20 +538,22 @@ public final class NetworkSerDe {
     private static void writeVariantAttributes(Network network, NetworkSerializerContext context, String variantId) {
         final String workingVariant = network.getVariantManager().getWorkingVariantId();
         for (Map.Entry<String, List<TrackedAttribute.Group>> variant : context.getExportedVariant().entrySet()) {
-            for (TrackedAttribute.Group attributes : variant.getValue()) {
+            for (TrackedAttribute.Group<?> attributes : variant.getValue()) {
                 if (!attributes.hasVariantDiff(network, context, variantId)) {
                     continue;
                 }
-                Stream<TrackedAttribute<?>> changed = attributes.streamVariantDiff(network, context, variantId);
-                network.getVariantManager().setWorkingVariant(variantId);
                 TreeDataWriter writer = context.getWriter();
                 writer.writeStartNode(context.getNamespaceURI(), variant.getKey());
                 writer.writeStringAttribute(ID, attributes.id());
-                changed.forEach(change -> change.writeAttribute(writer));
-                writer.writeEndNode();
                 network.getVariantManager().setWorkingVariant(workingVariant);
+                for (TrackedAttribute<?> attribute : attributes.trackedAttributes()) {
+                    attribute.writeAttribute(writer);
+                }
+                network.getVariantManager().setWorkingVariant(variantId);
+                writer.writeEndNode();
             }
         }
+        network.getVariantManager().setWorkingVariant(workingVariant);
     }
 
     private static boolean ignoreEquipmentAtExport(Identifiable<?> identifiable, NetworkSerializerContext context) {
