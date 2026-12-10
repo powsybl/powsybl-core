@@ -953,7 +953,9 @@ public class UcteExporter implements Exporter {
         } else {
             Complex duAndAngle = calculateAsymmAngleDuAndAngle(twoWindingsTransformer, combinePhaseAngleRegulation);
             double absDu = duAndAngle.abs();
-            double angle = duAndAngle.getArgument();
+            // a zero δu carries no angle information (and the argument of a zero complex is 0): as for the
+            // equivalent SYMM regulation, theta is supposed to be 90° in that case
+            double angle = absDu == 0 ? Math.PI / 2 : duAndAngle.getArgument();
             // the deviation check must use the geometric (pre-division) absDu: the actual IIDM tap steps march at
             // that value even when combinePhaseAngleRegulation divides absDu by the RTC's rho0 for the UCTE record
             double geometricAbsDu = calculateAsymmAngleDuAndAngle(twoWindingsTransformer, false).abs();
@@ -1025,13 +1027,19 @@ public class UcteExporter implements Exporter {
     }
 
     private static boolean isSymm(TwoWindingsTransformer twoWindingsTransformer) {
-        for (int i = twoWindingsTransformer.getPhaseTapChanger().getLowTapPosition();
-             i < twoWindingsTransformer.getPhaseTapChanger().getHighTapPosition(); i++) {
-            if (twoWindingsTransformer.getPhaseTapChanger().getStep(i).getRho() != 1) {
+        PhaseTapChanger phaseTapChanger = twoWindingsTransformer.getPhaseTapChanger();
+        boolean allAlphasZero = true;
+        for (int i = phaseTapChanger.getLowTapPosition(); i <= phaseTapChanger.getHighTapPosition(); i++) {
+            PhaseTapChangerStep step = phaseTapChanger.getStep(i);
+            if (step.getRho() != 1) {
                 return false;
             }
+            allAlphasZero &= step.getAlpha() == 0;
         }
-        return true;
+        // A regulation where every step is neutral (zero δu) cannot be told apart between SYMM and ASYM: both are
+        // equivalent then. We keep ASYM, which is the most generic type, so that such a regulation imported from
+        // an ASYM UCTE file round-trips unchanged.
+        return !allAlphasZero;
     }
 
     private static void setSwitchCurrentLimit(UcteLine ucteLine, Switch sw, UcteExporterContext context) {

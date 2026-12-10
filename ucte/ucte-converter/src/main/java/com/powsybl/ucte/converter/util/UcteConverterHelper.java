@@ -163,15 +163,14 @@ public final class UcteConverterHelper {
             throw new IllegalArgumentException("Can't compute the neutral position of an empty tap changer.");
         }
 
-        // Try to get the "perfectly" neutral position first.
-        OptionalInt realNeutral = tapChanger.getNeutralPosition();
-        if (realNeutral.isPresent()) {
-            return realNeutral.getAsInt();
-        }
-
-        // We compare steps using the distance function f.
+        // "Perfectly" neutral steps (rho = 1 and alpha = 0) are preferred. We do not rely on
+        // TapChanger#getNeutralPosition() alone because it returns the first of them: when several steps are
+        // perfectly neutral (e.g. a regulation with a zero δu), it would pick the low tap position instead of the
+        // middle one, doubling the exported tap range at each round trip.
         Comparator<Map.Entry<Integer, S>> stepsComparator =
-                Comparator.comparingDouble(posStep -> f.applyAsDouble(posStep.getValue()));
+                Comparator.comparingInt(posStep -> isPerfectlyNeutral(posStep.getValue()) ? 0 : 1);
+        // Then we compare steps using the distance function f.
+        stepsComparator = stepsComparator.thenComparingDouble(posStep -> f.applyAsDouble(posStep.getValue()));
         // In case of many equal steps on the "neutral" position, we use the distance to the middle tap position
         int midPos = (tapChanger.getLowTapPosition() + tapChanger.getHighTapPosition()) / 2;
         stepsComparator = stepsComparator.thenComparingInt(posStep -> Math.abs(midPos - posStep.getKey()));
@@ -182,10 +181,14 @@ public final class UcteConverterHelper {
                          .orElseThrow();
     }
 
+    private static boolean isPerfectlyNeutral(TapChangerStep<?> step) {
+        return step.getRho() == 1 && (!(step instanceof PhaseTapChangerStep phaseStep) || phaseStep.getAlpha() == 0);
+    }
+
     /**
-     * Finds the neutral tap position: the exact neutral step if any ({@code rho = 1} and {@code alpha = 0}, see
-     * {@link TapChanger#getNeutralPosition()}), otherwise the tap position whose {@code rho} is closest to {@code 1.0}.
-     * Ties break to the tap position closest to the middle of the tap range.
+     * Finds the neutral tap position: the exact neutral step if any ({@code rho = 1}), otherwise the tap position
+     * whose {@code rho} is closest to {@code 1.0}. Ties (including several exact neutral steps, e.g. a zero δu
+     * regulation) break to the tap position closest to the middle of the tap range.
      *
      * @param tapChanger the ratio tap changer
      * @return the neutral tap position
@@ -198,10 +201,9 @@ public final class UcteConverterHelper {
     }
 
     /**
-     * Finds the neutral tap position: the exact neutral step if any ({@code rho = 1} and {@code alpha = 0}, see
-     * {@link TapChanger#getNeutralPosition()}), otherwise the tap position whose {@code alpha} is closest to
-     * {@code 0.0}. Ties (including the degenerate case where every step has the same {@code alpha}, e.g. an all-zero
-     * asymmetrical regulation) break to the tap position closest to the middle of the tap range.
+     * Finds the neutral tap position: the exact neutral step if any ({@code rho = 1} and {@code alpha = 0}), otherwise
+     * the tap position whose {@code alpha} is closest to {@code 0.0}. Ties (including several exact neutral steps or
+     * the degenerate case where every step has the same {@code alpha}, e.g. a zero δu regulation) break to the tap position closest to the middle of the tap range.
      *
      * @param tapChanger the phase tap changer
      * @return the neutral tap position
