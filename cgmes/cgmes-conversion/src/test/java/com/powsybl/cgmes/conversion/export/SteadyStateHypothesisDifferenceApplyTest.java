@@ -184,7 +184,7 @@ class SteadyStateHypothesisDifferenceApplyTest {
         Network receiver = exchange.receiver();
         CgmesDifferencePlan plan = CgmesDifferenceImport.plan(receiver, statements(exchange), FAIL);
         String before = CgmesTestModels.xiidm(receiver);
-        ReportNode failingReportNode = CgmesTestModels.failingReportNode();
+        ReportNode failingReportNode = CgmesTestModels.failingReportNode(new PowsyblException("Failure in the update"));
 
         assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(receiver, plan, failingReportNode));
 

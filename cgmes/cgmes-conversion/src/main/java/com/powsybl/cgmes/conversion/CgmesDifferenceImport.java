@@ -117,7 +117,8 @@ public final class CgmesDifferenceImport {
      * @param plan the plan of the difference, from {@link #plan}
      * @param reportNode the report node of the update
      * @throws PowsyblException if the header of the difference has no id, if the difference does not supersede the SSH model of the network,
-     *                          or if the update fails. Then the network does not change
+     *                          or if the update fails. Then the network does not change, except if the undo of the update fails:
+     *                          then the exception of the undo is a suppressed exception
      */
     public static void apply(Network network, CgmesDifferencePlan plan, ReportNode reportNode) {
         Objects.requireNonNull(network);
@@ -153,36 +154,31 @@ public final class CgmesDifferenceImport {
      * Update the network, or throw and set the network back. The update fails if it throws,
      * or if it ignores a target value with no exception, for example a tap step out of range.
      */
+    @SuppressWarnings("checkstyle:IllegalCatchWarning") // Every exception of the update sets the network back, and is rethrown
     private static void updateOrLeaveUnchanged(Network network, CgmesDifferencePlan plan, MemDataSource partialSsh, ReportNode reportNode) {
         String id = plan.difference().header().getId();
         SshUpdateUndo undo = SshUpdateUndo.start(network);
-        // No undo in the finally block after a successful update, or after the undo of a PowsyblException
-        boolean done = false;
         try {
             sshUpdate(network, partialSsh, reportNode, id);
             List<String> mismatches = mismatches(network, plan);
             if (!mismatches.isEmpty()) {
                 throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update does not give the target values "
-                    + mismatches + ". The network does not change");
+                    + mismatches);
             }
-            done = true;
-        } catch (PowsyblException e) {
-            done = true;
+        } catch (Exception e) {
             undo.stop();
             undoAfter(undo, e);
             throw e;
         } finally {
             undo.stop();
-            if (!done) {
-                undo.undo();
-            }
         }
     }
 
-    private static void undoAfter(SshUpdateUndo undo, PowsyblException failure) {
+    @SuppressWarnings("checkstyle:IllegalCatchWarning") // The failure of the update stays the main exception
+    private static void undoAfter(SshUpdateUndo undo, Exception failure) {
         try {
             undo.undo();
-        } catch (PowsyblException e) {
+        } catch (Exception e) {
             failure.addSuppressed(e);
         }
     }
@@ -194,7 +190,7 @@ public final class CgmesDifferenceImport {
             new CgmesImport().update(network, partialSsh, parameters, reportNode);
         } catch (PowsyblException e) {
             throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update fails: "
-                + Objects.toString(e.getMessage(), e.getClass().getSimpleName()) + ". The network does not change", e);
+                + Objects.toString(e.getMessage(), e.getClass().getSimpleName()), e);
         }
     }
 
