@@ -750,7 +750,7 @@ three-winding transformers, HVDC line and a boundary line. The status could be:
 This extension is attached to a [generator](network_subnetwork.md#generator), or a [busbar section](network_subnetwork.md#busbar-section) or a [load](network_subnetwork.md#load) and is used to define the angle reference bus of
 a power flow calculation, i.e. which bus will be used with a zero-voltage angle.
 Use this extension before a computation to force the reference bus selection.
-The support of this feature by Load Flow implementations may vary. For example, the [OpenLoadFlow](inv:powsyblopenloadflow:*:*#index) implementation
+The support of this feature by Load Flow implementations may vary. For example, the [OpenLoadFlow](inv:powsyblnetworkanalysis:*:*#index) implementation
 today supports Reference Priorities on generators only when this feature is activated.
 
 The reference bus is defined through the terminal of the equipment and an integer specifying the reference priority.
@@ -773,7 +773,7 @@ This extension is provided by the `com.powsybl:powsybl-iidm-api` module.
 ## Reference Terminals
 
 This extension is attached to a [network](network_subnetwork.md#network) and is used to define the angle references of a Power Flow solution.
-The support of this feature by Load Flow implementations may vary. For example, the [OpenLoadFlow](inv:powsyblopenloadflow:*:*#index) implementation
+The support of this feature by Load Flow implementations may vary. For example, the [OpenLoadFlow](inv:powsyblnetworkanalysis:*:*#index) implementation
 today supports writing to the Network the terminals of the reference generators chosen via the [Reference Priority extension](#reference-priorities-extension).
 
 The reference bus is defined through the terminal of the equipment and an integer specifying the reference priority.

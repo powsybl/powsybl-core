@@ -41,7 +41,7 @@ active power (zero MW if slack distribution is disabled).
 ## Implementations
 
 The following power flow implementations are supported:
-- [PowSyBl OpenLoadFlow](inv:powsyblopenloadflow:*:*#loadflow/loadflow)
+- [PowSyBl OpenLoadFlow](inv:powsyblnetworkanalysis:*:*#loadflow/loadflow)
 - [Dynaflow](inv:powsybldynawo:*:*#load_flow/index)
 
 ## Going further

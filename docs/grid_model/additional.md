@@ -163,7 +163,7 @@ Import / export of low limits is available starting from IIDM 1.18 (PowSyBl 7.4.
 can be exported to IIDM 1.17 or earlier, but the low limits are converted to high limits. See 
 [converting low limits to high limits](#converting-low-limits-to-high-limits) for details.
 
-Low limits might not yet be supported by downstream projects (`powsybl-open-loadflow`, `powsybl-dynawo`, etc.).
+Low limits might not yet be supported by downstream projects (`powsybl-network-analysis`, `powsybl-dynawo`, etc.).
 Please consult the documentation of each project to verify support. In general, lack of explicit mention means no support.
 
 If you're unsure, feel free to reach out to the PowSyBl community [here](https://www.powsybl.org/pages/community/contact.html)

@@ -146,7 +146,7 @@ This can be interpreted in the following way:
 ## Implementations
 
 The following sensitivity analysis implementations are supported:
-- [PowSyBl OpenLoadFlow](inv:powsyblopenloadflow:*:*#sensitivity/sensitivity)
+- [PowSyBl OpenLoadFlow](inv:powsyblnetworkanalysis:*:*#sensitivity/sensitivity)
 
 ## Going further
 
