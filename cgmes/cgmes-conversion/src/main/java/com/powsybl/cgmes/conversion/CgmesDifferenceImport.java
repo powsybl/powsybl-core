@@ -117,7 +117,8 @@ public final class CgmesDifferenceImport {
      * @param plan the plan of the difference, from {@link #plan}
      * @param reportNode the report node of the update
      * @throws PowsyblException if the header of the difference has no id, if the difference does not supersede the SSH model of the network,
-     *                          or if the update fails. Then the network does not change
+     *                          or if the update fails. Then the network does not change, except if the undo of the update fails:
+     *                          then the exception of the undo is a suppressed exception
      */
     public static void apply(Network network, CgmesDifferencePlan plan, ReportNode reportNode) {
         Objects.requireNonNull(network);
@@ -163,7 +164,7 @@ public final class CgmesDifferenceImport {
             List<String> mismatches = mismatches(network, plan);
             if (!mismatches.isEmpty()) {
                 throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update does not give the target values "
-                    + mismatches + ". The network does not change");
+                    + mismatches);
             }
             done = true;
         } catch (PowsyblException e) {
@@ -194,7 +195,7 @@ public final class CgmesDifferenceImport {
             new CgmesImport().update(network, partialSsh, parameters, reportNode);
         } catch (PowsyblException e) {
             throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update fails: "
-                + Objects.toString(e.getMessage(), e.getClass().getSimpleName()) + ". The network does not change", e);
+                + Objects.toString(e.getMessage(), e.getClass().getSimpleName()), e);
         }
     }
 

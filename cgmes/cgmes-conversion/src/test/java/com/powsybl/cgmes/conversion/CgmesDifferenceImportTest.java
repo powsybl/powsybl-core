@@ -720,7 +720,7 @@ class CgmesDifferenceImportTest {
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
 
         assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RatioTapChanger "
-            + tapChanger + " TapChanger.step: target 99, network 1]. The network does not change", e.getMessage());
+            + tapChanger + " TapChanger.step: target 99, network 1]", e.getMessage());
         assertEquals(before, CgmesTestModels.xiidm(network));
     }
 
@@ -732,7 +732,7 @@ class CgmesDifferenceImportTest {
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, failingReportNode));
 
-        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update fails: Failure in the update. The network does not change",
+        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update fails: Failure in the update",
             e.getMessage());
         assertEquals("Failure in the update", e.getCause().getMessage());
         assertEquals(before, CgmesTestModels.xiidm(network));
@@ -815,7 +815,7 @@ class CgmesDifferenceImportTest {
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
 
         assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RatioTapChanger "
-            + tapChanger + " TapChanger.step: target 2.0, network 2]. The network does not change", e.getMessage());
+            + tapChanger + " TapChanger.step: target 2.0, network 2]", e.getMessage());
         assertEquals(1, network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger().getTapPosition());
     }
 
@@ -868,7 +868,7 @@ class CgmesDifferenceImportTest {
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(chain, plan, ReportNode.NO_OP));
 
         assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RegulatingControl "
-            + control.subject() + " RegulatingControl.targetValue: target -5, network " + value(control, TARGET_VALUE) + "]. The network does not change",
+            + control.subject() + " RegulatingControl.targetValue: target -5, network " + value(control, TARGET_VALUE) + "]",
             e.getMessage());
         assertEquals(before, CgmesTestModels.xiidm(chain));
     }
