@@ -56,6 +56,138 @@ If the data source contains a difference model file (`dm:DifferenceModel`), `net
 - A chain of differences is a sequence of updates. Each difference must supersede the SSH model of the network after the previous update.
 - The property `iidm.import.cgmes.difference-conflict-behavior` tells what to do with a conflict or with an unsupported change. The other import parameters do not apply to a difference model.
 
+The section [Difference model update](#cgmes-difference-model-update) gives the details.
+
+(cgmes-difference-model-update)=
+## Difference model update
+
+An SSH difference model file (`dm:DifferenceModel`) contains the changes of the SSH data of a network.
+For each changed CGMES object, it gives the values before the changes (the reverse differences) and after the changes (the forward differences).
+The [SSH difference export](export.md#ssh-difference-export) writes this file.
+
+### Stages of the import
+
+The import of a difference has three stages. Each stage has a public method:
+- Read: `CgmesDifferenceXmlReader.read` reads the file and gives a `CgmesDifferenceModel`: the header, the dates, and the reverse and the forward statements.
+- Plan: `CgmesDifferenceImport.plan` checks the difference against the network, and gives a `CgmesDifferencePlan`. The plan does not change the network.
+- Apply: `CgmesDifferenceImport.apply` writes the changes of the plan to the network.
+
+`network.update` with a difference model file runs the three stages.
+You can also run them from your code, for example to look at the plan before you apply it:
+
+```java
+CgmesDifferenceModel difference;
+try (InputStream is = Files.newInputStream(Path.of("difference_SSH.xml"))) {
+    difference = CgmesDifferenceXmlReader.read(is);
+}
+CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, difference, UnsupportedChangeBehavior.FAIL);
+CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP);
+```
+
+The plan contains one `CgmesObjectChange` for each changed CGMES object: the current object of the network and the target object.
+The current object is the object of the [partial SSH export](export.md#partial-ssh-export) of the network now.
+The target object is the current object with the forward values.
+
+### Supported content
+
+The import supports the content that the SSH difference export writes:
+- The profile of the header is the SSH profile of the CIM version of the network.
+- Each subject is a CGMES object of the partial SSH export of the network. The difference can give the subject with or without the first "_" of its `rdf:ID`.
+- Each property is a property of this object, with one value on each side.
+- Each property in the reverse differences is also in the forward differences.
+- The difference can give all the properties of an object, or only the changed properties. Both give the same plan.
+
+The section [Supported changes](export.md#supported-changes) of the export gives the IIDM changes that a difference can contain.
+
+The import does not support the other content, for example:
+- An added object (with its class only in the forward differences) or a removed object (with its class only in the reverse differences).
+- A subject that the network does not know, or a subject without an object in the partial SSH export.
+- A subject with another class than its object in the partial SSH export.
+- A subject that the difference gives in more than one form, for example with and without the first "_".
+- A property that the object does not have, or a property with more than one value.
+- A property in the reverse differences without a value in the forward differences.
+- A reference (`rdf:resource`) as the value of a property that the export writes as a literal.
+- A header without a profile, or with another profile than the SSH profile of the network, for example the SSH profile of another CIM version.
+
+The reader refuses a file with a class or a property outside the CIM namespace, for example in the `eu:` namespace.
+
+### Checks of the header
+
+A difference applies only on the SSH model that it supersedes. The plan and the apply check the header:
+- The header must have an id.
+- The network must have an SSH model in its `CgmesMetadataModels` extension.
+- The header must give its superseded models (`md:Model.Supersedes`), and they must contain the id of this SSH model.
+- The id of the difference must not be the id of this SSH model.
+
+A failure of these checks always throws an exception, also with `IGNORE`.
+Thus the same difference does not apply two times.
+
+### Conflicts and unsupported content
+
+The plan compares each reverse value with the current value of the network.
+If they are not equal, the change is a conflict. A forward value without a reverse value is also a conflict.
+A conflict shows that the network is not in the state of the sender before the changes.
+
+`UnsupportedChangeBehavior` tells what to do with a conflict or with unsupported content:
+- `FAIL`: throw an exception at the first one. The network does not change.
+- `IGNORE`: log a warning for each one. For a conflict, the plan keeps the forward values, and the apply writes them over the current values of the network. For unsupported content, the plan leaves out the subject and keeps the other subjects.
+  For a header without the SSH profile, the plan logs one warning and checks all the subjects.
+
+`network.update` takes this value from the parameter [`iidm.import.cgmes.difference-conflict-behavior`](#cgmes-import-options).
+`UnsupportedChangeBehavior` applies only to the plan. A refusal of the data source or of the reader, and a failure of the apply, always throw an exception.
+
+### Apply of a plan
+
+The apply writes the target objects of the plan as a partial SSH file in memory.
+Then the SSH update of the CGMES import reads this file with `iidm.import.cgmes.use-previous-values-during-update` set to `true`.
+Thus the elements without a target object keep their SSH values.
+The update sets the state variables of all the elements again, also of the elements without a change.
+
+The apply records the events of the update. The apply fails in these cases:
+- The SSH update throws an exception.
+- The partial SSH export of the network does not give the target values. The SSH update ignores some values with no exception, for example a tap step out of range.
+  The comparison is on the text of the values: a target step `2.0` does not match the exported step `2`.
+
+If the apply fails, it sets back the old value of each event with the IIDM setters.
+It also sets back the case date, the forecast distance, the CGMES metadata and the voltages of the buses.
+Then it throws an exception, and the network is as before the apply.
+The listeners of the network get the events of the update, then the events of the undo.
+If an event of the update has no undo, the apply does not set back the network. An example is a change that a listener makes during the update.
+Then the network keeps the values of the update, and the exception contains the failure of the undo as a suppressed exception.
+
+### Network after the apply
+
+The apply changes the CGMES metadata and the dates of the network:
+- The SSH model of the `CgmesMetadataModels` extension takes the id, the version, the description and the superseded models of the difference. Its profiles, its dependencies and its modeling authority set do not change. The other models do not change.
+- The case date of the network is the scenario time of the difference, in UTC and to the second.
+- The forecast distance of the network is the time from the creation of the difference to its scenario time.
+- If the difference gives no dates, the network keeps its forecast distance and its case date, to the second.
+
+A plan without changes gives the network the SSH model of the difference.
+
+The listeners of the network get the events of the update of the network.
+These events include the removal of the `CgmesMetadataModels` extension, because the update replaces it.
+The partial SSH export does not support this event. To export the changes of an apply again as a difference, use `UnsupportedChangeBehavior.IGNORE`.
+
+### Chain of differences
+
+After the apply, the SSH model of the network has the id of the difference. Thus the next difference must supersede this id.
+A difference that supersedes an older SSH model fails.
+
+### Route for unsupported content
+
+For a difference that the import does not support, for example a difference that adds or removes objects, use another route:
+1. Apply the difference to the CGMES files of the model with an RDF tool outside PowSyBl.
+2. Import the new CGMES files with `Network.read`.
+
+This route imports the complete model again.
+
+### Limits
+
+`CgmesDifferenceImport.apply` runs the SSH update with the default values of the import parameters, except `iidm.import.cgmes.use-previous-values-during-update`.
+Thus the import does not cover a network that the CGMES import read with other identifier parameters.
+An example is `iidm.import.cgmes.source-for-iidm-id` set to `rdfID`.
+
 
 (cgmes-import-level-of-detail)=
 ## Levels of detail: node/breaker and bus/branch
@@ -938,10 +1070,8 @@ or does not intend to perform further network updates.
 **iidm.import.cgmes.difference-conflict-behavior**<br>
 Optional property that applies to `network.update` with a data source that contains a difference model file (`dm:DifferenceModel`).
 The update refuses a data source with a difference model file and other CGMES files.
-The property tells what to do with a conflict (a reverse value that is not the value of the network) or with a change that the import does not support:
-`FAIL` throws an exception at the first one, and the network does not change.
-`IGNORE` logs a warning: it applies the forward value of a conflict, and it leaves out the object of an unsupported change.
-A difference model that does not supersede the SSH model of the network always fails, also with `IGNORE`.
+The property tells what to do with a conflict (a reverse value that is not the value of the network) or with a change that the import does not support.
+The section [Difference model update](#cgmes-difference-model-update) gives the effect of `FAIL` and `IGNORE`, and the checks of the header.
 `FAIL` by default.
 
 **iidm.import.cgmes.silence-frequent-issues-warnings**  
