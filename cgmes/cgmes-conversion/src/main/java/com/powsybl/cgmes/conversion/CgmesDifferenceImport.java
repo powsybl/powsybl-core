@@ -195,7 +195,7 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * The target values that the SSH export of the network does not give. The comparison is lexical, as in {@link #plan}.
+     * The target values that the SSH export of the network does not give. The comparison is that of {@link #plan}.
      */
     private static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
         Set<String> subjects = new LinkedHashSet<>();
@@ -208,7 +208,7 @@ public final class CgmesDifferenceImport {
             Optional.ofNullable(currentObjects.get(target.subject()))
                 .ifPresent(current -> current.properties().forEach(p -> values.put(p.predicate(), p.object())));
             for (CgmesProperty property : target.properties()) {
-                if (!property.object().equals(values.get(property.predicate()))) {
+                if (!CgmesProperty.sameObject(property.object(), values.get(property.predicate()))) {
                     mismatches.add(target.type() + " " + target.subject() + " " + property.predicate() + ": target " + property.object()
                         + ", network " + values.get(property.predicate()));
                 }
