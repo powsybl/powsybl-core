@@ -24,4 +24,15 @@ public record CgmesProperty(String predicate, String object, boolean resource) {
         Objects.requireNonNull(predicate);
         Objects.requireNonNull(object);
     }
+
+    /**
+     * True if the two objects are equal, or are "-0" and "0": the same xsd:float value with the two signs of zero.
+     */
+    public static boolean sameObject(String object1, String object2) {
+        return Objects.equals(zeroWithoutSign(object1), zeroWithoutSign(object2));
+    }
+
+    private static String zeroWithoutSign(String object) {
+        return "-0".equals(object) ? "0" : object;
+    }
 }
