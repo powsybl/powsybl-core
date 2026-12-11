@@ -22,8 +22,11 @@ import com.powsybl.cgmes.model.statement.CgmesProperty;
 import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.commons.xml.XmlUtil;
+import com.powsybl.iidm.network.Generator;
+import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.NetworkEventRecorder;
+import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -35,6 +38,7 @@ import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -90,6 +94,23 @@ class SteadyStateHypothesisDifferencePlanTest {
         header.clearSupersedes();
         header.addSupersedes(receiver.getExtension(CgmesMetadataModels.class).getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElseThrow().getId());
         return new Exchange(sender, receiver, context, difference, header);
+    }
+
+    /**
+     * A zero with the sign of the network and a zero with the other sign, for the property of the change.
+     */
+    static Stream<Arguments> zeroWithTheOtherSign() {
+        return Stream.of(
+            Arguments.of("Load.p0", (Function<Network, SshExportedIdentifiablesTest.Change>) n -> {
+                Load load = n.getLoad("LOAD");
+                load.setP0(0.0);
+                return new SshExportedIdentifiablesTest.Change(load, () -> load.setP0(load.getP0() + 1.0));
+            }, (BiConsumer<Network, Double>) (n, zero) -> n.getLoad("LOAD").setP0(zero)),
+            Arguments.of("Generator.targetP", (Function<Network, SshExportedIdentifiablesTest.Change>) n -> {
+                Generator generator = n.getGenerator("GEN");
+                generator.setTargetP(0.0);
+                return new SshExportedIdentifiablesTest.Change(generator, () -> generator.setTargetP(generator.getTargetP() + 1.0));
+            }, (BiConsumer<Network, Double>) (n, zero) -> n.getGenerator("GEN").setTargetP(zero)));
     }
 
     private static List<CgmesObject> forwardObjects(CgmesDifference difference) {
@@ -157,5 +178,20 @@ class SteadyStateHypothesisDifferencePlanTest {
 
         assertEquals(CgmesDifferenceImport.plan(exchange.receiver(), wholeObjects, FAIL).changes(),
             CgmesDifferenceImport.plan(exchange.receiver(), changedProperties, FAIL).changes());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("zeroWithTheOtherSign")
+    void zeroWithTheOtherSignIsNotAConflict(String description, Function<Network, SshExportedIdentifiablesTest.Change> changeBuilder,
+                                            BiConsumer<Network, Double> setZero) {
+        Exchange exchange = exchange(EurostagTutorialExample1Factory::create, changeBuilder);
+        // The receiver has the same value as the sender before the change, with the other sign of zero, as after a change and its undo
+        setZero.accept(exchange.receiver(), -0.0);
+        CgmesDifferenceModel difference = new CgmesDifferenceModel(exchange.header(), null, null,
+            exchange.difference().reverseStatements(), exchange.difference().forwardStatements());
+
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(exchange.receiver(), difference, FAIL);
+
+        assertEquals(forwardObjects(exchange.difference()), targets(plan));
     }
 }
