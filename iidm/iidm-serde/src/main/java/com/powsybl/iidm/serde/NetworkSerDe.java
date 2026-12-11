@@ -146,6 +146,7 @@ public final class NetworkSerDe {
     private static final String FORECAST_DISTANCE = "forecastDistance";
     private static final String SOURCE_FORMAT = "sourceFormat";
     private static final String ID = "id";
+    private static final String NAME = "name";
     private static final String MINIMUM_VALIDATION_LEVEL = "minimumValidationLevel";
 
     /** Magic number for binary iidm files ("Binary IIDM" in ASCII) */
@@ -547,6 +548,12 @@ public final class NetworkSerDe {
 
     private static void writeMainAttributes(Network n, NetworkSerializerContext context) {
         context.getWriter().writeStringAttribute(ID, context.getAnonymizer().anonymizeString(n.getId()));
+        IidmSerDeUtil.runFromMinimumVersion(IidmVersion.V_1_19, context, () ->
+                // By default, a network's name is its id: only write it if it differs
+                context.getWriter().writeStringAttribute(NAME, n.getOptionalName()
+                        .filter(name -> !name.equals(n.getId()))
+                        .map(context.getAnonymizer()::anonymizeString)
+                        .orElse(null)));
         context.getWriter().writeStringAttribute(CASE_DATE, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX").format(n.getCaseDate()));
         context.getWriter().writeIntAttribute(FORECAST_DISTANCE, n.getForecastDistance());
         context.getWriter().writeStringAttribute(SOURCE_FORMAT, n.getSourceFormat());
@@ -1090,6 +1097,11 @@ public final class NetworkSerDe {
 
     private static Network initNetwork(NetworkFactory networkFactory, NetworkDeserializerContext context, TreeDataReader reader, Network rootNetwork) {
         String id = context.getAnonymizer().deanonymizeString(reader.readStringAttribute(ID));
+        // The name is only serialized since IIDM 1.19, and only if it differs from the id
+        String[] name = {id};
+        IidmSerDeUtil.runFromMinimumVersion(IidmVersion.V_1_19, context,
+                () -> Optional.ofNullable(reader.readStringAttribute(NAME))
+                        .ifPresent(n -> name[0] = context.getAnonymizer().deanonymizeString(n)));
         ZonedDateTime date = ZonedDateTime.parse(reader.readStringAttribute(CASE_DATE));
         int forecastDistance = reader.readIntAttribute(FORECAST_DISTANCE, 0);
         String sourceFormat = reader.readStringAttribute(SOURCE_FORMAT);
@@ -1097,8 +1109,11 @@ public final class NetworkSerDe {
         Network network;
         if (rootNetwork == null) {
             network = networkFactory.createNetwork(id, sourceFormat);
+            if (!name[0].equals(network.getNameOrId())) {
+                network.setName(name[0]);
+            }
         } else {
-            network = rootNetwork.createSubnetwork(id, id, sourceFormat);
+            network = rootNetwork.createSubnetwork(id, name[0], sourceFormat);
         }
         network.setCaseDate(date);
         network.setForecastDistance(forecastDistance);
