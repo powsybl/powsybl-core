@@ -129,7 +129,7 @@ public final class SteadyStateHypothesisExport {
      *     <li>The changed identifiables are the ones of {@link SshExportedIdentifiables#fromEvents}.</li>
      *     <li>For each CGMES object of these identifiables, the reverse is the object before the changes,
      *     calculated from the old values of the events, and the forward is the object of the network now.</li>
-     *     <li>An object equal before and after the changes is not in the difference.</li>
+     *     <li>An object that is the same before and after the changes ({@link CgmesObject#sameAs}) is not in the difference.</li>
      *     <li>An identifiable is not supported if an old value that it needs is unknown,
      *     or if its objects before and after the changes are not the same objects. The behavior of the context
      *     tells what to do with it: fail, or leave it out of the difference.</li>
@@ -162,7 +162,7 @@ public final class SteadyStateHypothesisExport {
         List<CgmesObjectChange> changes = new ArrayList<>();
         for (CgmesObject forward : objects.forward().values()) {
             CgmesObject reverse = objects.reverse().get(forward.subject());
-            if (!reverse.equals(forward)) {
+            if (!reverse.sameAs(forward)) {
                 changes.add(new CgmesObjectChange(reverse, forward));
             }
         }
