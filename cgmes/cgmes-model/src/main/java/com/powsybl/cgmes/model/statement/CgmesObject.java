@@ -41,6 +41,21 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
     }
 
     /**
+     * True if the other object has the same subject, type and properties, with the objects of the properties compared by
+     * {@link CgmesProperty#sameObject}.
+     */
+    public boolean sameAs(CgmesObject other) {
+        boolean same = subject.equals(other.subject) && type.equals(other.type) && properties.size() == other.properties.size();
+        for (int i = 0; same && i < properties.size(); i++) {
+            CgmesProperty property = properties.get(i);
+            CgmesProperty otherProperty = other.properties.get(i);
+            same = property.predicate().equals(otherProperty.predicate()) && property.resource() == otherProperty.resource()
+                && CgmesProperty.sameObject(property.object(), otherProperty.object());
+        }
+        return same;
+    }
+
+    /**
      * Start a new object of the given class.
      */
     public static Builder builder(String type, String subject) {
