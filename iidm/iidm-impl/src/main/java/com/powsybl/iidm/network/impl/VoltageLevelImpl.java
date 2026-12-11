@@ -677,6 +677,23 @@ class VoltageLevelImpl extends AbstractIdentifiable<VoltageLevel> implements Vol
         }
 
         for (Bus bus : topologyModel.getBusBreakerView().getBuses()) {
+            Terminal busbarSectionTerminal = null;
+            Terminal otherTerminal = null;
+            for (Terminal terminal : bus.getConnectedTerminals()) {
+                if (terminal.getConnectable().getType() == IdentifiableType.BUSBAR_SECTION) {
+                    busbarSectionTerminal = terminal;
+                } else {
+                    otherTerminal = terminal;
+                }
+            }
+            if (busbarSectionTerminal != null && otherTerminal != null) {
+                for (Object referrer : busbarSectionTerminal.getReferrers()) {
+                    if (referrer instanceof VoltageRegulationImpl voltageRegulation) {
+                        voltageRegulation.setTerminal(otherTerminal, voltageRegulation.getTargetValue());
+                    }
+                }
+            }
+
             // no notification, this is just a mutation of a calculation bus to a configured bus
             ConfiguredBusImpl configuredBus = new ConfiguredBusImpl(bus.getId(), bus.getOptionalName().orElse(null), bus.isFictitious(), this);
             newTopologyModel.addBus(configuredBus);
