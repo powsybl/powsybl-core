@@ -173,12 +173,10 @@ public class DcStationImpl extends AbstractIdentifiable<DcStation> implements Dc
                 // Check if the DC line connects to another DC station
                 DcStation station1 = dcLine.getDcTerminal1().getDcNode().getNullableDcStation();
                 DcStation station2 = dcLine.getDcTerminal2().getDcNode().getNullableDcStation();
-                if (station1 != this || station2 != this) {
-                    throw new PowsyblException("The DC station " + id + " is still connected to another DC station");
-                }
+                checkRemovability(station1, station2);
             }
 
-            // AC-DC converters
+            // AC-DC converters : if there is any, they connect the DC station to an AC VoltageLevel : the DC station cannot be removed.
             if (dcNode.getVoltageSourceConverterStream().findAny().isPresent() || dcNode.getLineCommutatedConverterStream().findAny().isPresent()) {
                 throw new PowsyblException("The DC station " + id + " is still connected to a voltage level");
             }
@@ -190,10 +188,21 @@ public class DcStationImpl extends AbstractIdentifiable<DcStation> implements Dc
                 // The DC switch is connected to one of the node of the DC Station, check if it connects the station to another.
                 DcStation station1 = dcSwitch.getDcNode1().getNullableDcStation();
                 DcStation station2 = dcSwitch.getDcNode2().getNullableDcStation();
-                if (station1 != this || station2 != this) {
-                    throw new PowsyblException("The DC station " + id + " is still connected to another DC station");
-                }
+                checkRemovability(station1, station2);
             }
+        }
+    }
+
+    /**
+     * Check if the DC station is connected to another one by a DC line or a DC switch.
+     *
+     * @param station1 A DC station connected on the first side of a DC line or a DC switch.
+     * @param station2 A DC station connected on the second side of a DC line or a DC switch.
+     * @throws PowsyblException if the DC line or the DC switch connects the DC station to another one.
+     */
+    private void checkRemovability(DcStation station1, DcStation station2) {
+        if (station1 != this || station2 != this) {
+            throw new PowsyblException("The DC station " + id + " is still connected to another DC station");
         }
     }
 }

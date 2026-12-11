@@ -96,11 +96,10 @@ public abstract class AbstractDcStationTest {
             .setName(STATION_NAME)
             .add();
 
-        PowsyblException e = assertThrows(PowsyblException.class, () ->
-            network.newDcStation()
-                .setId(duplicateId)
-                .setName(STATION_NAME)
-                .add());
+        DcStationAdder adder = network.newDcStation()
+            .setId(duplicateId)
+            .setName(STATION_NAME);
+        PowsyblException e = assertThrows(PowsyblException.class, adder::add);
         assertTrue(e.getMessage().contains("with the id 'duplicateId'"));
     }
 
