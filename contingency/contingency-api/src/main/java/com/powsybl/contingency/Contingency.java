@@ -93,7 +93,8 @@ public class Contingency extends AbstractExtendable<Contingency> {
         Objects.requireNonNull(network);
         boolean valid = true;
         for (ContingencyElement element : elements) {
-            valid = switch (element.getType()) {
+            // Non short-circuiting: every element is checked so that all missing ones get logged
+            valid &= switch (element.getType()) {
                 case GENERATOR -> checkGeneratorContingency(this, (GeneratorContingency) element, network);
                 case STATIC_VAR_COMPENSATOR ->
                     checkStaticVarCompensatorContingency(this, (StaticVarCompensatorContingency) element, network);
