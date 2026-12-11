@@ -98,6 +98,20 @@ class SteadyStateHypothesisDifferenceExportTest {
         assertTrue(exportDifference(network, events, FAIL).changes().isEmpty());
     }
 
+    // The undo gives 0.0 to a value that was -0.0: the same value, with the other sign of zero
+    @Test
+    void changeAndUndoOfANegativeZeroGiveAnEmptyDifference() {
+        Network network = EurostagTutorialExample1Factory.create();
+        Generator generator = network.getGenerator("GEN");
+        generator.setTargetP(-0.0);
+        List<NetworkEvent> events = record(network, n -> {
+            generator.setTargetP(generator.getTargetP() + 10);
+            generator.setTargetP(generator.getTargetP() - 10);
+        });
+
+        assertTrue(exportDifference(network, events, FAIL).changes().isEmpty());
+    }
+
     @Test
     void exportDoesNotChangeTheNetwork() {
         Network network = EurostagTutorialExample1Factory.create();

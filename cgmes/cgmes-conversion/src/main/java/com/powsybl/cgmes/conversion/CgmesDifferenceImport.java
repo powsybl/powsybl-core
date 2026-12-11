@@ -105,7 +105,7 @@ public final class CgmesDifferenceImport {
         List<CgmesObjectChange> changes = new ArrayList<>();
         for (SubjectStatements statements : statementsBySubject.values()) {
             CgmesObjectChange change = change(statements, currentObjects, behavior);
-            if (change != null && !change.reverse().equals(change.forward())) {
+            if (change != null && !change.reverse().sameAs(change.forward())) {
                 changes.add(change);
             }
         }
@@ -198,7 +198,7 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * The target values that the SSH export of the network does not give. The comparison is lexical, as in {@link #plan}.
+     * The target values that the SSH export of the network does not give. The comparison is that of {@link #plan}.
      */
     private static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
         Set<String> subjects = new LinkedHashSet<>();
@@ -211,7 +211,7 @@ public final class CgmesDifferenceImport {
             Optional.ofNullable(currentObjects.get(target.subject()))
                 .ifPresent(current -> current.properties().forEach(p -> values.put(p.predicate(), p.object())));
             for (CgmesProperty property : target.properties()) {
-                if (!property.object().equals(values.get(property.predicate()))) {
+                if (!CgmesProperty.sameObject(property.object(), values.get(property.predicate()))) {
                     mismatches.add(target.type() + " " + target.subject() + " " + property.predicate() + ": target " + property.object()
                         + ", network " + values.get(property.predicate()));
                 }
@@ -336,7 +336,7 @@ public final class CgmesDifferenceImport {
         for (CgmesProperty property : current.properties()) {
             CgmesStatement reverseStatement = reverse.get(property.predicate());
             CgmesStatement forwardStatement = forward.get(property.predicate());
-            if (reverseStatement != null && !reverseStatement.object().equals(property.object())) {
+            if (reverseStatement != null && !CgmesProperty.sameObject(reverseStatement.object(), property.object())) {
                 conflicts.add(property.predicate() + ": reverse " + reverseStatement.object() + ", network " + property.object());
             } else if (reverseStatement == null && forwardStatement != null) {
                 conflicts.add(property.predicate() + ": no reverse value, network " + property.object());
