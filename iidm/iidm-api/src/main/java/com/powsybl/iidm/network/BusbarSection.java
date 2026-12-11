@@ -74,4 +74,14 @@ public interface BusbarSection extends Injection<BusbarSection> {
     default IdentifiableType getType() {
         return IdentifiableType.BUSBAR_SECTION;
     }
+
+    /**
+     * Does nothing. The terminal of a busbar section holds no P and Q, because {@link Terminal#setP(double)} and
+     * {@link Terminal#setQ(double)} throw on it. The voltage of a busbar section is removed through its bus,
+     * see {@link Bus#unsetSolvedValues()}.
+     */
+    @Override
+    default void unsetSolvedValues() {
+        // nothing to do
+    }
 }
