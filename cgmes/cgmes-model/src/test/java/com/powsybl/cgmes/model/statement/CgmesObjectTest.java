@@ -17,6 +17,8 @@ import java.util.List;
 
 import static com.powsybl.cgmes.model.CgmesNamespace.RDF_NAMESPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
@@ -54,5 +56,23 @@ class CgmesObjectTest {
                 + "<cim:SynchronousMachine.operatingMode rdf:resource=\"" + CIM + "SynchronousMachineOperatingMode.generator\"/>"
                 + "</cim:SynchronousMachine>",
             stringWriter.toString());
+    }
+
+    // "-0" and "0" are the same xsd:float value: the old value of an event and the value after its undo can have the two signs of zero
+    @Test
+    void sameAsWithTheTwoSignsOfZero() {
+        CgmesObject zero = CgmesObject.builder("EnergyConsumer", "load1").literal("EnergyConsumer.p", "0").build();
+        CgmesObject negativeZero = CgmesObject.builder("EnergyConsumer", "load1").literal("EnergyConsumer.p", "-0").build();
+        CgmesObject one = CgmesObject.builder("EnergyConsumer", "load1").literal("EnergyConsumer.p", "1").build();
+        CgmesObject otherSubject = CgmesObject.builder("EnergyConsumer", "load2").literal("EnergyConsumer.p", "0").build();
+        CgmesObject resource = CgmesObject.builder("EnergyConsumer", "load1").resource("EnergyConsumer.p", "0").build();
+
+        assertTrue(zero.sameAs(negativeZero));
+        assertTrue(negativeZero.sameAs(zero));
+        assertTrue(synchronousMachine().sameAs(synchronousMachine()));
+        assertFalse(zero.sameAs(one));
+        assertFalse(zero.sameAs(otherSubject));
+        assertFalse(zero.sameAs(resource));
+        assertFalse(CgmesProperty.sameObject("-0", "-1"));
     }
 }
