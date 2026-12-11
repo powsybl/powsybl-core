@@ -695,6 +695,32 @@ public class SubnetworkImpl extends AbstractNetwork {
     }
 
     @Override
+    public DcStationAdderImpl newDcStation() {
+        return new DcStationAdderImpl(rootNetworkRef, ref);
+    }
+
+    @Override
+    public Iterable<DcStation> getDcStations() {
+        return getDcStationStream().toList();
+    }
+
+    @Override
+    public Stream<DcStation> getDcStationStream() {
+        return getNetwork().getDcStationStream().filter(this::contains);
+    }
+
+    @Override
+    public int getDcStationCount() {
+        return (int) getDcStationStream().count();
+    }
+
+    @Override
+    public DcStation getDcStation(String id) {
+        DcStation s = getNetwork().getDcStation(id);
+        return contains(s) ? s : null;
+    }
+
+    @Override
     public DcNodeAdder newDcNode() {
         return new DcNodeAdderImpl(rootNetworkRef, ref);
     }

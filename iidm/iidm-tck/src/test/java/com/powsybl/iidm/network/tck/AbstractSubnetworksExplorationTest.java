@@ -251,11 +251,14 @@ public abstract class AbstractSubnetworksExplorationTest {
     }
 
     private static void createDcParts(Network n, String networkId, VoltageLevel voltageLevel1) {
-        DcNode dcNode1 = n.newDcNode()
+        DcStation dcStation = n.newDcStation()
+            .setId(id("dcStation1", networkId))
+            .add();
+        DcNode dcNode1 = dcStation.newDcNode()
             .setId(id("dcNode1", networkId))
             .setNominalV(500.)
             .add();
-        DcNode dcNode2 = n.newDcNode()
+        DcNode dcNode2 = dcStation.newDcNode()
             .setId(id("dcNode2", networkId))
             .setNominalV(500.)
             .add();

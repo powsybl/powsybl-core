@@ -21,13 +21,21 @@ public class DcNodeAdderImpl extends AbstractIdentifiableAdder<DcNodeAdderImpl> 
 
     private final Ref<NetworkImpl> networkRef;
     private final Ref<SubnetworkImpl> subnetworkRef;
+    private final DcStationImpl dcStation;
     private double nominalV = Double.NaN;
     private double lowVoltageLimit = Double.NaN;
     private double highVoltageLimit = Double.NaN;
 
     DcNodeAdderImpl(Ref<NetworkImpl> ref, Ref<SubnetworkImpl> subnetworkRef) {
         this.networkRef = ref;
+        this.dcStation = null;
         this.subnetworkRef = subnetworkRef;
+    }
+
+    DcNodeAdderImpl(DcStationImpl dcStation) {
+        this.dcStation = dcStation;
+        this.networkRef = dcStation.getNetworkRef();
+        this.subnetworkRef = dcStation.getSubnetworkRef();
     }
 
     @Override
@@ -54,11 +62,12 @@ public class DcNodeAdderImpl extends AbstractIdentifiableAdder<DcNodeAdderImpl> 
         ValidationUtil.checkNominalV(this, nominalV);
         ValidationUtil.checkVoltageLimits(this, lowVoltageLimit, highVoltageLimit);
 
-        DcNodeImpl dcNode = new DcNodeImpl(networkRef, subnetworkRef, id, getName(), isFictitious(), nominalV, lowVoltageLimit, highVoltageLimit);
+        DcNodeImpl dcNode = new DcNodeImpl(networkRef, subnetworkRef, dcStation, id, getName(), isFictitious(), nominalV, lowVoltageLimit, highVoltageLimit);
         NetworkImpl network = networkRef.get();
         network.getIndex().checkAndAdd(dcNode);
         network.getListeners().notifyCreation(dcNode);
         getParentNetwork().getDcTopologyModel().addDcNodeToTopology(dcNode);
+        Optional.ofNullable(dcStation).ifPresent(s -> s.addDcNode(dcNode));
         return dcNode;
     }
 

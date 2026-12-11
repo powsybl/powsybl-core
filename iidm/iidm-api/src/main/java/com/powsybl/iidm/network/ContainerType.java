@@ -13,5 +13,6 @@ package com.powsybl.iidm.network;
 public enum ContainerType {
     NETWORK,
     SUBSTATION,
-    VOLTAGE_LEVEL
+    VOLTAGE_LEVEL,
+    DC_STATION
 }

@@ -1157,6 +1157,16 @@ Keep in mind that the `targetValue` is mandatory when a `voltage regulation term
 **Available extensions**
 - [Dynamic Model Info](extensions.md#dynamic-model-info)
 
+(dc-station)=
+#### DC Station
+A `DcStation` represents a specific geographical location with DC nodes. Therefore:
+- Two `DcNodes` connected by `DcSwitch` or an `AcDcConverter` should belong to the same `DcStation`, whatever the switch state (open or closed), its resistance, or the connection state of the converter DC terminals.
+- Two `DcNodes` connected by a `DcLine` should belong to different `DcStations`
+
+<u>Note:</u> These rules are common sense practice and are not enforced by the model.
+
+As for AC [substations](#substation), `DcStation` is optional (i.e. it is possible to define a DC network without creating any `DcStation`).
+
 #### DC Topology Processing
 
 [![Javadoc](https://img.shields.io/badge/-javadoc-blue.svg)](https://javadoc.io/doc/com.powsybl/powsybl-core/latest/com/powsybl/iidm/network/DcTerminal.html) DcTerminal<br>
