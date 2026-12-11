@@ -102,7 +102,7 @@ public final class CgmesDifferenceImport {
         List<CgmesObjectChange> changes = new ArrayList<>();
         for (SubjectStatements statements : statementsBySubject.values()) {
             CgmesObjectChange change = change(statements, currentObjects, behavior);
-            if (change != null && !change.reverse().equals(change.forward())) {
+            if (change != null && !change.reverse().sameAs(change.forward())) {
                 changes.add(change);
             }
         }
@@ -333,7 +333,7 @@ public final class CgmesDifferenceImport {
         for (CgmesProperty property : current.properties()) {
             CgmesStatement reverseStatement = reverse.get(property.predicate());
             CgmesStatement forwardStatement = forward.get(property.predicate());
-            if (reverseStatement != null && !reverseStatement.object().equals(property.object())) {
+            if (reverseStatement != null && !CgmesProperty.sameObject(reverseStatement.object(), property.object())) {
                 conflicts.add(property.predicate() + ": reverse " + reverseStatement.object() + ", network " + property.object());
             } else if (reverseStatement == null && forwardStatement != null) {
                 conflicts.add(property.predicate() + ": no reverse value, network " + property.object());
