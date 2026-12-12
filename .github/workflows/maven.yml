@@ -56,3 +56,13 @@ jobs:
           -Dsonar.projectKey=com.powsybl:powsybl-core
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  doc:
+    name: Documentation
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Check documentation build [Python, Requirements, Documentation build]
+        uses: powsybl/github-ci/powsybl-docs-check@refs/pull/87/head # Last commit on PR https://github.com/powsybl/github-ci/pull/87 - to be changed once the PR is merged
