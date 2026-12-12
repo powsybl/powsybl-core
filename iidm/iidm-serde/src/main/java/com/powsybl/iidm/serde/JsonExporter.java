@@ -12,6 +12,8 @@ import com.powsybl.commons.config.PlatformConfig;
 import com.powsybl.commons.io.TreeDataFormat;
 import com.powsybl.iidm.network.Exporter;
 
+import java.util.List;
+
 import static com.powsybl.iidm.serde.IidmSerDeConstants.CURRENT_IIDM_VERSION;
 
 /**
@@ -32,7 +34,7 @@ public class JsonExporter extends AbstractTreeDataExporter {
 
     @Override
     public String getFormat() {
-        return "JIIDM";
+        return TreeDataConstants.JSON_FORMAT;
     }
 
     @Override
@@ -46,7 +48,12 @@ public class JsonExporter extends AbstractTreeDataExporter {
     }
 
     @Override
-    protected String getExtension() {
+    public String getExtension() {
         return "jiidm";
+    }
+
+    @Override
+    public List<String> getSupportedExtensions() {
+        return List.of(TreeDataConstants.JSON_EXTENSIONS);
     }
 }

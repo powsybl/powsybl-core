@@ -32,6 +32,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * @author Nicolas Rol {@literal <nicolas.rol at rte-france.com>}
@@ -77,11 +78,11 @@ public class TarArchiveDataSource extends AbstractArchiveDataSource {
     }
 
     public TarArchiveDataSource(Path tarFile) {
-        this(tarFile.getParent(), new FileInformation(tarFile.getFileName().toString(), false));
+        this(tarFile.getParent(), new FileInformation(tarFile.getFileName().toString()));
     }
 
     public TarArchiveDataSource(Path tarFile, DataSourceObserver observer) {
-        this(tarFile.getParent(), new FileInformation(tarFile.getFileName().toString(), false), observer);
+        this(tarFile.getParent(), new FileInformation(tarFile.getFileName().toString()), observer);
     }
 
     private TarArchiveDataSource(Path directory, FileInformation fileInformation) {
@@ -119,7 +120,7 @@ public class TarArchiveDataSource extends AbstractArchiveDataSource {
         return names;
     }
 
-    protected boolean entryExists(Path tarFilePath, String fileName) {
+    protected boolean entryExists(Path tarFilePath, String fileName) throws IOException {
         if (Files.exists(tarFilePath)) {
             try (InputStream fis = Files.newInputStream(tarFilePath);
                  BufferedInputStream bis = new BufferedInputStream(fis);
@@ -133,16 +134,9 @@ public class TarArchiveDataSource extends AbstractArchiveDataSource {
                     }
                 }
                 return false;
-            } catch (IOException | UnsupportedOperationException e) {
-                return false;
             }
         }
         return false;
-    }
-
-    @Override
-    public OutputStream newOutputStream(String suffix, String ext, boolean append) throws IOException {
-        return newOutputStream(DataSourceUtil.getFileName(baseName, suffix, ext), append);
     }
 
     @Override
@@ -151,14 +145,10 @@ public class TarArchiveDataSource extends AbstractArchiveDataSource {
         if (append) {
             throw new UnsupportedOperationException("append not supported in tar file data source");
         }
+        checkEntryName(fileName);
         Path tarFilePath = getArchiveFilePath();
         OutputStream os = new TarEntryOutputStream(tarFilePath, fileName, compressionFormat);
         return observer != null ? new ObservableOutputStream(os, tarFilePath + ":" + fileName, observer) : os;
-    }
-
-    @Override
-    public InputStream newInputStream(String suffix, String ext) throws IOException {
-        return newInputStream(DataSourceUtil.getFileName(baseName, suffix, ext));
     }
 
     @Override
@@ -200,39 +190,35 @@ public class TarArchiveDataSource extends AbstractArchiveDataSource {
         private final Path tarFilePath;
         private final String fileName;
         private final CompressionFormat compressionFormat;
+        private final Path tmpStreamFilePath;
         private boolean closed;
 
         private TarEntryOutputStream(Path tarFilePath, String fileName, CompressionFormat compressionFormat) throws IOException {
-            super(getTmpStream(getTmpStreamFilePath(tarFilePath)));
+            this(tarFilePath, fileName, compressionFormat, newTmpFilePath(tarFilePath, ".stream"));
+        }
+
+        private TarEntryOutputStream(Path tarFilePath, String fileName, CompressionFormat compressionFormat, Path tmpStreamFilePath) throws IOException {
+            super(new BufferedOutputStream(Files.newOutputStream(tmpStreamFilePath)));
             this.tarFilePath = tarFilePath;
             this.fileName = fileName;
             this.compressionFormat = compressionFormat;
+            this.tmpStreamFilePath = tmpStreamFilePath;
             this.closed = false;
         }
 
-        private static OutputStream getTmpStream(Path tarFilePath) throws IOException {
-            return new BufferedOutputStream(Files.newOutputStream(tarFilePath));
-        }
-
-        private static Path getTmpStreamFilePath(Path tarFilePath) {
-            return tarFilePath.getParent().resolve("tmp_stream_" + tarFilePath.getFileName() + ".stream");
+        // Unique name, so that two writes never share nor reuse a temporary file. Writing concurrently to the same
+        // archive is still not supported: each write rebuilds the archive from its own read of it, the last one wins.
+        private static Path newTmpFilePath(Path tarFilePath, String suffix) {
+            return tarFilePath.resolveSibling("tmp_" + UUID.randomUUID() + suffix);
         }
 
         private static TarArchiveOutputStream getTarStream(Path tmpTarFilePath) throws IOException {
             return new TarArchiveOutputStream(new BufferedOutputStream(Files.newOutputStream(tmpTarFilePath)));
         }
 
-        private static Path getTmpTarFilePath(Path tarFilePath) {
-            return tarFilePath.getParent().resolve("tmp_" + tarFilePath.getFileName());
-        }
-
-        private static Path getTmpCompressedTarFilePath(Path tarFilePath) {
-            return tarFilePath.getParent().resolve("tmp_comp_" + tarFilePath.getFileName());
-        }
-
-        private void compressTarFile() throws IOException {
-            try (InputStream fis = Files.newInputStream(getTmpTarFilePath(tarFilePath));
-                 OutputStream fos = Files.newOutputStream(getTmpCompressedTarFilePath(tarFilePath), StandardOpenOption.CREATE);
+        private void compressTarFile(Path tmpTarFilePath, Path tmpCompressedTarFilePath) throws IOException {
+            try (InputStream fis = Files.newInputStream(tmpTarFilePath);
+                 OutputStream fos = Files.newOutputStream(tmpCompressedTarFilePath, StandardOpenOption.CREATE);
                  OutputStream compressedOS = getCompressedOutputStream(fos, this.compressionFormat)) {
                 byte[] buffer = new byte[8192];
                 int len;
@@ -255,70 +241,76 @@ public class TarArchiveDataSource extends AbstractArchiveDataSource {
         @Override
         public void close() throws IOException {
             if (!closed) {
+                closed = true;
+                Path tmpTarFilePath = newTmpFilePath(tarFilePath, ".tar");
+                Path tmpCompressedTarFilePath = newTmpFilePath(tarFilePath, ".comp");
+                try {
+                    // Close temporary stream file
+                    super.close();
 
-                // Close temporary stream file
-                super.close();
+                    writeTmpTarFile(tmpTarFilePath);
 
-                // Open a new temporary archive
-                try (TarArchiveOutputStream taos = getTarStream(getTmpTarFilePath(tarFilePath))) {
+                    // Compress the archive if needed
+                    compressTarFile(tmpTarFilePath, tmpCompressedTarFilePath);
 
-                    // Useful parameter
-                    taos.setBigNumberMode(TarArchiveOutputStream.BIGNUMBER_POSIX);
-                    taos.setLongFileMode(TarArchiveOutputStream.LONGFILE_POSIX);
+                    // swap with tmp tar
+                    Files.move(tmpCompressedTarFilePath, tarFilePath, StandardCopyOption.REPLACE_EXISTING);
+                } finally {
+                    Files.deleteIfExists(tmpStreamFilePath);
+                    Files.deleteIfExists(tmpTarFilePath);
+                    Files.deleteIfExists(tmpCompressedTarFilePath);
+                }
+            }
+        }
 
-                    // Temporary stream file path
-                    Path tmpStreamFilePath = getTmpStreamFilePath(tarFilePath);
+        private void writeTmpTarFile(Path tmpTarFilePath) throws IOException {
+            // Open a new temporary archive
+            try (TarArchiveOutputStream taos = getTarStream(tmpTarFilePath)) {
 
-                    // Copy content of temporary stream file into an entry of the temporary archive
-                    try (InputStream is = Files.newInputStream(tmpStreamFilePath)) {
+                // Useful parameter
+                taos.setBigNumberMode(TarArchiveOutputStream.BIGNUMBER_POSIX);
+                taos.setLongFileMode(TarArchiveOutputStream.LONGFILE_POSIX);
 
-                        // New tar entry
-                        TarArchiveEntry entry = new TarArchiveEntry(fileName);
-                        entry.setSize(Files.size(tmpStreamFilePath));
+                // Copy content of temporary stream file into an entry of the temporary archive
+                try (InputStream is = Files.newInputStream(tmpStreamFilePath)) {
 
-                        // New file to add
-                        taos.putArchiveEntry(entry);
+                    // New tar entry
+                    TarArchiveEntry entry = new TarArchiveEntry(fileName);
+                    entry.setSize(Files.size(tmpStreamFilePath));
 
-                        // Write the data in the entry
-                        ByteStreams.copy(is, taos);
+                    // New file to add
+                    taos.putArchiveEntry(entry);
 
-                        // close new entry
-                        taos.closeArchiveEntry();
-                    }
+                    // Write the data in the entry
+                    ByteStreams.copy(is, taos);
 
-                    // Copy existing entries into the temporary archive
-                    if (Files.exists(tarFilePath)) {
-                        try (InputStream fis = Files.newInputStream(tarFilePath);
-                             BufferedInputStream bis = new BufferedInputStream(fis);
-                             InputStream cis = getCompressedInputStream(bis, compressionFormat);
-                             TarArchiveInputStream tarInput = new TarArchiveInputStream(cis)) {
-                            TarArchiveEntry oldEntry;
-                            while ((oldEntry = tarInput.getNextEntry()) != null) {
-                                if (!oldEntry.getName().equals(fileName)) {
-                                    taos.putArchiveEntry(oldEntry);
-                                    byte[] buffer = new byte[8192];
-                                    int len;
-                                    while ((len = tarInput.read(buffer)) != -1) {
-                                        taos.write(buffer, 0, len);
-                                    }
-                                    taos.closeArchiveEntry();
+                    // close new entry
+                    taos.closeArchiveEntry();
+                }
+
+                // Copy existing entries into the temporary archive
+                if (Files.exists(tarFilePath)) {
+                    try (InputStream fis = Files.newInputStream(tarFilePath);
+                         BufferedInputStream bis = new BufferedInputStream(fis);
+                         InputStream cis = getCompressedInputStream(bis, compressionFormat);
+                         TarArchiveInputStream tarInput = new TarArchiveInputStream(cis)) {
+                        TarArchiveEntry oldEntry;
+                        while ((oldEntry = tarInput.getNextEntry()) != null) {
+                            if (!oldEntry.getName().equals(fileName)) {
+                                taos.putArchiveEntry(oldEntry);
+                                byte[] buffer = new byte[8192];
+                                int len;
+                                while ((len = tarInput.read(buffer)) != -1) {
+                                    taos.write(buffer, 0, len);
                                 }
+                                taos.closeArchiveEntry();
                             }
                         }
                     }
-
-                    // Finishes the TAR archive without closing the underlying OutputStream
-                    taos.finish();
                 }
 
-                // Compress the archive if needed
-                compressTarFile();
-
-                // swap with tmp tar
-                Path tmpTarFilePath = getTmpCompressedTarFilePath(tarFilePath);
-                Files.move(tmpTarFilePath, tarFilePath, StandardCopyOption.REPLACE_EXISTING);
-
-                closed = true;
+                // Finishes the TAR archive without closing the underlying OutputStream
+                taos.finish();
             }
         }
     }

@@ -21,7 +21,10 @@ import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -102,6 +105,11 @@ class TarArchiveDataSourceTest extends AbstractArchiveDataSourceTest {
         return new TarArchiveDataSource(testDir, "foo.bar", "foo", null, compressionFormat, null);
     }
 
+    @Override
+    protected AbstractArchiveDataSource createArchiveDataSource(String archiveFileName, String baseName, String dataExtension) {
+        return new TarArchiveDataSource(testDir, archiveFileName, baseName, dataExtension, compressionFormat);
+    }
+
     static Stream<Arguments> provideArgumentsForWriteThenReadTest() {
         return Stream.of(
             Arguments.of("foo", "iidm", CompressionFormat.GZIP),
@@ -157,6 +165,42 @@ class TarArchiveDataSourceTest extends AbstractArchiveDataSourceTest {
     void fakeTarTest() throws IOException {
         Files.createFile(testDir.resolve("fake.tar"));
         assertFalse(new TarArchiveDataSource(testDir, "fake", null).exists("e"));
+    }
+
+    @Test
+    void corruptedCompressedTarTest() throws IOException {
+        Files.write(testDir.resolve("corrupted.tar.gz"), "not a gzip".getBytes(StandardCharsets.UTF_8));
+        TarArchiveDataSource dataSource = new TarArchiveDataSource(testDir, "corrupted", null, CompressionFormat.GZIP);
+        assertThrows(IOException.class, () -> dataSource.exists("e"));
+        assertThrows(IOException.class, () -> dataSource.newInputStream("e"));
+    }
+
+    @Test
+    void missingTarTest() throws IOException {
+        TarArchiveDataSource dataSource = new TarArchiveDataSource(testDir, "missing", null, CompressionFormat.GZIP);
+        assertFalse(dataSource.exists("e"));
+        assertNull(dataSource.newInputStream("e"));
+    }
+
+    @Test
+    void testOnlyTheArchiveRemainsAfterWriteAndOverwrite() throws IOException {
+        TarArchiveDataSource dataSource = new TarArchiveDataSource(testDir, "out", "xml", CompressionFormat.GZIP);
+        for (String content : new String[] {"first", "second"}) {
+            try (OutputStream os = dataSource.newOutputStream("out.xml", false)) {
+                os.write(content.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        try (OutputStream os = dataSource.newOutputStream("out_other.csv", false)) {
+            os.write(1);
+        }
+
+        try (Stream<Path> files = Files.list(testDir)) {
+            assertEquals(List.of("out.xml.tar.gz"), files.map(p -> p.getFileName().toString()).toList());
+        }
+        try (InputStream is = dataSource.newInputStream("out.xml")) {
+            assertEquals("second", new String(is.readAllBytes(), StandardCharsets.UTF_8));
+        }
+        assertTrue(dataSource.exists("out_other.csv"));
     }
 
     @Test

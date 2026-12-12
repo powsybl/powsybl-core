@@ -12,6 +12,8 @@ import com.powsybl.commons.config.PlatformConfig;
 import com.powsybl.commons.io.TreeDataFormat;
 import com.powsybl.iidm.network.Exporter;
 
+import java.util.List;
+
 import static com.powsybl.iidm.serde.IidmSerDeConstants.CURRENT_IIDM_VERSION;
 
 /**
@@ -32,7 +34,7 @@ public class BinaryExporter extends AbstractTreeDataExporter {
 
     @Override
     public String getFormat() {
-        return "BIIDM";
+        return TreeDataConstants.BINARY_FORMAT;
     }
 
     @Override
@@ -46,7 +48,12 @@ public class BinaryExporter extends AbstractTreeDataExporter {
     }
 
     @Override
-    protected String getExtension() {
+    public String getExtension() {
         return "biidm";
+    }
+
+    @Override
+    public List<String> getSupportedExtensions() {
+        return List.of(TreeDataConstants.BINARY_EXTENSIONS);
     }
 }

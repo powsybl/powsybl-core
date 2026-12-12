@@ -45,6 +45,10 @@ abstract class AbstractFileSystemDataSourceTest extends AbstractReadOnlyDataSour
         return true;
     }
 
+    protected boolean dataExtensionIsFilter() {
+        return true;
+    }
+
     protected abstract DataSource createDataSource();
 
     protected abstract DataSource createDataSource(DataSourceObserver observer);
@@ -193,7 +197,6 @@ abstract class AbstractFileSystemDataSourceTest extends AbstractReadOnlyDataSour
         assertTrue(dataSourceWithObserver.exists(null, "iidm"));
         assertTrue(dataSourceWithObserver.exists(null, "txt"));
         assertTrue(dataSourceWithObserver.isDataExtension("iidm"));
-        assertFalse(dataSourceWithObserver.isDataExtension("txt"));
-
+        assertEquals(!dataExtensionIsFilter(), dataSourceWithObserver.isDataExtension("txt"));
     }
 }

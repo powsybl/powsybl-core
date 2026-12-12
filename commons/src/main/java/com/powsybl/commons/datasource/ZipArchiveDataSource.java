@@ -58,29 +58,26 @@ public class ZipArchiveDataSource extends AbstractArchiveDataSource {
     }
 
     public ZipArchiveDataSource(Path zipFile) {
-        this(zipFile.getParent(), com.google.common.io.Files.getNameWithoutExtension(zipFile.getFileName().toString()));
+        this(zipFile, (DataSourceObserver) null);
     }
 
     public ZipArchiveDataSource(Path zipFile, DataSourceObserver observer) {
-        this(zipFile.getParent(), com.google.common.io.Files.getNameWithoutExtension(zipFile.getFileName().toString()), observer);
+        this(zipFile.getParent(), new FileInformation(zipFile.getFileName().toString()), observer);
     }
 
-    protected boolean entryExists(Path zipFilePath, String fileName) {
+    private ZipArchiveDataSource(Path directory, FileInformation fileInformation, DataSourceObserver observer) {
+        this(directory, fileInformation.getBaseName(), fileInformation.getDataExtension(), observer);
+    }
+
+    protected boolean entryExists(Path zipFilePath, String fileName) throws IOException {
         if (Files.exists(zipFilePath)) {
             try (ZipFile zipFile = ZipFile.builder()
                 .setSeekableByteChannel(Files.newByteChannel(zipFilePath))
                 .get()) {
                 return zipFile.getEntry(fileName) != null;
-            } catch (IOException e) {
-                return false;
             }
         }
         return false;
-    }
-
-    @Override
-    public InputStream newInputStream(String suffix, String ext) throws IOException {
-        return newInputStream(DataSourceUtil.getFileName(baseName, suffix, ext));
     }
 
     private static final class ZipEntryInputStream extends ForwardingInputStream<InputStream> {
@@ -178,14 +175,10 @@ public class ZipArchiveDataSource extends AbstractArchiveDataSource {
         if (append) {
             throw new UnsupportedOperationException("append not supported in zip file data source");
         }
+        checkEntryName(fileName);
         Path zipFilePath = getArchiveFilePath();
         OutputStream os = new ZipEntryOutputStream(zipFilePath, fileName);
         return observer != null ? new ObservableOutputStream(os, zipFilePath + ":" + fileName, observer) : os;
-    }
-
-    @Override
-    public OutputStream newOutputStream(String suffix, String ext, boolean append) throws IOException {
-        return newOutputStream(DataSourceUtil.getFileName(baseName, suffix, ext), append);
     }
 
     @Override

@@ -38,9 +38,11 @@ import java.nio.file.Path;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.FieldPosition;
+import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
@@ -90,6 +92,11 @@ class MatpowerExporterTest extends AbstractSerDeTest {
         String json = jsonMapper.writerWithDefaultPrettyPrinter().writeValueAsString(model);
 
         ComparisonUtils.assertTxtEquals(MatpowerExporterTest.class.getResourceAsStream(refJsonFile), json);
+    }
+
+    @Test
+    void testSupportedExtensions() {
+        assertEquals(List.of("mat"), new MatpowerExporter().getSupportedExtensions());
     }
 
     @Test

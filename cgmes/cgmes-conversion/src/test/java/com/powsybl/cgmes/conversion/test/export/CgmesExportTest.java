@@ -57,6 +57,11 @@ class CgmesExportTest {
     }
 
     @Test
+    void testSupportedExtensions() {
+        assertEquals(List.of("xml"), new CgmesExport().getSupportedExtensions());
+    }
+
+    @Test
     void testFromIidm() throws IOException {
         // Test from IIDM with configuration that does not exist in CGMES (disconnected node on switch and HVDC line)
 

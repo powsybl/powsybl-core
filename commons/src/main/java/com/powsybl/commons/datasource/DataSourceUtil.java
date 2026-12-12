@@ -11,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -36,7 +38,7 @@ public interface DataSourceUtil {
 
     static String getBaseName(String fileName) {
         Objects.requireNonNull(fileName);
-        FileInformation fileInformation = new FileInformation(fileName, false);
+        FileInformation fileInformation = new FileInformation(fileName);
         return fileInformation.getBaseName();
     }
 
@@ -45,22 +47,29 @@ public interface DataSourceUtil {
     }
 
     static DataSource createDataSource(Path directory, String basename, String dataExtension, CompressionFormat compressionFormat, DataSourceObserver observer) {
+        return createDataSource(directory, basename, dataExtension, null, compressionFormat, observer);
+    }
+
+    /**
+     * Creates a {@link DataSource} writing {@code <basename>[.<dataExtension>][.<archiveFormat>][.<compressionFormat>]}
+     * in the given directory, without parsing any file name: the base name is used as given.
+     * A {@code null} archive format means no archive, except for the ZIP compression format which is a ZIP archive.
+     *
+     * @throws com.powsybl.commons.PowsyblException if the archive and compression formats are incoherent
+     */
+    static DataSource createDataSource(Path directory, String basename, String dataExtension, ArchiveFormat archiveFormat,
+                                       CompressionFormat compressionFormat, DataSourceObserver observer) {
         Objects.requireNonNull(directory);
         Objects.requireNonNull(basename);
 
-        DataSourceBuilder dataSourceBuilder = new DataSourceBuilder()
+        return new DataSourceBuilder()
             .withDirectory(directory)
             .withBaseName(basename)
             .withDataExtension(dataExtension)
+            .withArchiveFormat(archiveFormat)
             .withCompressionFormat(compressionFormat)
-            .withObserver(observer);
-
-        // If a zip compression is asked
-        if (compressionFormat == CompressionFormat.ZIP) {
-            dataSourceBuilder.withArchiveFormat(ArchiveFormat.ZIP);
-        }
-
-        return dataSourceBuilder.build();
+            .withObserver(observer)
+            .build();
     }
 
     /**
@@ -71,7 +80,25 @@ public interface DataSourceUtil {
      * </ul>
      */
     static DataSource createDataSource(Path path, DataSourceObserver observer) {
+        return createDataSource(path, List.of(), "", observer);
+    }
+
+    /**
+     * Creates a {@link DataSource} to write the file requested by the given path.
+     *
+     * <p>The trailing compression and archive extensions are parsed from the file name. The remaining name is split
+     * as <code>&lt;baseName&gt;.&lt;extension&gt;</code>: the extension is kept as the data extension only if it is one of the
+     * given <code>allowedDataExtensions</code>, typically the ones of an
+     * <code>Exporter</code>, otherwise the whole remaining name is the base name, so that the exporter can append its own
+     * extension (<code>out.v2.zip</code> contains <code>out.v2.xiidm</code>). An empty collection means that the data extensions are
+     * unknown: the parsed extension is then always kept.
+     *
+     * @param allowedDataExtensions the data extensions the data source writer is able to write, compared case-sensitively
+     * @param usualDataExtension the data extension to use if the parsed extension is allowed
+     */
+    static DataSource createDataSource(Path path, Collection<String> allowedDataExtensions, String usualDataExtension, DataSourceObserver observer) {
         Objects.requireNonNull(path);
+        Objects.requireNonNull(allowedDataExtensions);
 
         DataSourceBuilder dataSourceBuilder = new DataSourceBuilder().withObserver(observer);
         if (Files.isDirectory(path)) {
@@ -84,12 +111,22 @@ public interface DataSourceUtil {
 
             // Get the file information
             FileInformation fileInformation = new FileInformation(fileName);
+            String baseName = fileInformation.getBaseName();
+            String dataExtension = fileInformation.getDataExtension();
+            if (!dataExtension.isEmpty() && !allowedDataExtensions.isEmpty() && usualDataExtension != null) {
+                if (!allowedDataExtensions.contains(dataExtension)) {
+                    baseName += "." + dataExtension;
+                    dataExtension = "";
+                } else {
+                    dataExtension = usualDataExtension;
+                }
+            }
 
             dataSourceBuilder
                 .withDirectory(absFile.getParent())
                 .withArchiveFileName(fileName)
-                .withBaseName(fileInformation.getBaseName())
-                .withDataExtension(fileInformation.getDataExtension())
+                .withBaseName(baseName)
+                .withDataExtension(dataExtension)
                 .withCompressionFormat(fileInformation.getCompressionFormat())
                 .withArchiveFormat(fileInformation.getArchiveFormat());
         }

@@ -82,6 +82,7 @@ class DataSourceBuilder {
         } else if (compressionFormat == null) {
             return new DirectoryDataSource(directory, baseName, dataExtension, allFiles, observer);
         } else {
+            logMissingDataExtension();
             return switch (compressionFormat) {
                 case BZIP2 -> new Bzip2DirectoryDataSource(directory, baseName, dataExtension, allFiles, observer);
                 case GZIP -> new GzDirectoryDataSource(directory, baseName, dataExtension, allFiles, observer);
@@ -104,6 +105,16 @@ class DataSourceBuilder {
         }
         if (baseName == null) {
             throw new PowsyblException("Datasource baseName cannot be null");
+        }
+        if (baseName.isEmpty()) {
+            LOGGER.warn("Datasource base name is empty in directory {}", directory);
+        }
+    }
+
+    // A single compressed file without data extension can only be found by its exact name
+    private void logMissingDataExtension() {
+        if (dataExtension == null || dataExtension.isEmpty()) {
+            LOGGER.debug("Compressed datasource {} in directory {} has no data extension", baseName, directory);
         }
     }
 

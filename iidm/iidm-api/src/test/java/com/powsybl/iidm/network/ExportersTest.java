@@ -79,6 +79,16 @@ class ExportersTest extends AbstractConvertersTest {
     }
 
     @Test
+    void createDataSourceKeepsUnsupportedExtensionInBaseName() throws IOException {
+        Path versioned = fileSystem.getPath(WORK_FOLDER).resolve("foo.v2");
+        DataSource dataSource = Exporters.createDataSource(versioned, List.of(EXTENSION), EXTENSION, null);
+        try (var os = dataSource.newOutputStream(null, EXTENSION, false)) {
+            os.write(1);
+        }
+        assertTrue(Files.exists(fileSystem.getPath(WORK_FOLDER).resolve("foo.v2.tst")));
+    }
+
+    @Test
     void createDataSourceFolder() throws IOException {
         Path dataFolder = fileSystem.getPath(WORK_FOLDER).resolve("dataFolder");
         Files.createDirectories(dataFolder);

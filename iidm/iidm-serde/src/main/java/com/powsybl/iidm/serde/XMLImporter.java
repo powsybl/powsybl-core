@@ -32,7 +32,6 @@ import static com.powsybl.iidm.serde.IidmSerDeConstants.CURRENT_IIDM_VERSION;
 public class XMLImporter extends AbstractTreeDataImporter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(XMLImporter.class);
-    private static final String[] EXTENSIONS = {"xiidm", "iidm", "xml"};
 
     public XMLImporter() {
         super();
@@ -44,12 +43,12 @@ public class XMLImporter extends AbstractTreeDataImporter {
 
     @Override
     protected String[] getExtensions() {
-        return EXTENSIONS;
+        return TreeDataConstants.XML_EXTENSIONS;
     }
 
     @Override
     public String getFormat() {
-        return "XIIDM";
+        return TreeDataConstants.XML_FORMAT;
     }
 
     @Override

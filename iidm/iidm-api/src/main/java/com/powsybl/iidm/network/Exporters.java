@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -27,12 +29,26 @@ public final class Exporters {
     private Exporters() {
     }
 
+    /**
+     * Create a {@link DataSource} to write the given file, whose data extensions are unknown: the extension parsed
+     * from the file name is always kept as the data extension. To follow the naming contract of
+     * {@code Network.write(String, Properties, Path)}, use {@link #createDataSource(Path, Collection, DataSourceObserver)}
+     * with {@link Exporter#getSupportedExtensions()}.
+     */
     public static DataSource createDataSource(Path file, DataSourceObserver observer) {
+        return createDataSource(file, List.of(), null, observer);
+    }
+
+    /**
+     * Create a {@link DataSource} to write the given file with an exporter able to write the given data extensions,
+     * see {@link Exporter#getSupportedExtensions()} and {@link DataSourceUtil#createDataSource(Path, Collection, String, DataSourceObserver)}.
+     */
+    public static DataSource createDataSource(Path file, Collection<String> dataExtensions, String usualDataExtension, DataSourceObserver observer) {
         Objects.requireNonNull(file);
         if (Files.exists(file) && !(Files.isRegularFile(file) || Files.isDirectory(file))) {
             throw new UncheckedIOException(new IOException("File " + file + " already exists and is neither a regular file nor a directory"));
         }
-        return DataSourceUtil.createDataSource(file, observer);
+        return DataSourceUtil.createDataSource(file, dataExtensions, usualDataExtension, observer);
     }
 
     public static DataSource createDataSource(Path file) {

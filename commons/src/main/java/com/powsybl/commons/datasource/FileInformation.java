@@ -8,17 +8,16 @@
 package com.powsybl.commons.datasource;
 
 import com.powsybl.commons.PowsyblException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.Objects;
 
 /**
+ * Pure parser of a file name into a base name, a data extension, an archive format and a compression format.
+ *
  * @author Nicolas Rol {@literal <nicolas.rol at rte-france.com>}
  */
 public class FileInformation {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(FileInformation.class);
     private String baseName;
     private CompressionFormat compressionFormat;
     private ArchiveFormat archiveFormat;
@@ -26,15 +25,10 @@ public class FileInformation {
 
     FileInformation(String fileName) {
         Objects.requireNonNull(fileName);
-        computeInformation(fileName, true);
+        computeInformation(fileName);
     }
 
-    FileInformation(String fileName, boolean dataSourceInitialization) {
-        Objects.requireNonNull(fileName);
-        computeInformation(fileName, dataSourceInitialization);
-    }
-
-    private void computeInformation(String fileName, boolean dataSourceInitialization) {
+    private void computeInformation(String fileName) {
         // Check if filename is empty or only a dot
         if (fileName.isEmpty() || ".".equals(fileName)) {
             throw new PowsyblException("File name cannot be empty nor just a dot");
@@ -44,14 +38,7 @@ public class FileInformation {
         int currentDotIndex = fileName.lastIndexOf('.');
 
         // Compression extension
-        compressionFormat = switch (fileName.substring(currentDotIndex + 1)) {
-            case "bz2" -> CompressionFormat.BZIP2;
-            case "gz" -> CompressionFormat.GZIP;
-            case "xz" -> CompressionFormat.XZ;
-            case "zip" -> CompressionFormat.ZIP;
-            case "zst" -> CompressionFormat.ZSTD;
-            default -> null;
-        };
+        compressionFormat = compressionFormatOf(fileName.substring(currentDotIndex + 1));
 
         // File name without the compression extension
         String fileNameWithoutCompressionExtension = compressionFormat == null ? fileName : fileName.substring(0, currentDotIndex);
@@ -82,21 +69,22 @@ public class FileInformation {
          *  - case 3 ("dummy.foo"): "foo" is the data extension
          */
         dataExtension = currentDotIndex < 1 ? "" : fileNameWithoutCompressionNorArchive.substring(currentDotIndex + 1);
-        logDataExtension(fileName, dataExtension, dataSourceInitialization);
 
         // Base name
         baseName = dataExtension.isEmpty() ?
             fileNameWithoutCompressionNorArchive :
             fileNameWithoutCompressionNorArchive.substring(0, currentDotIndex);
-        if (baseName.isEmpty()) {
-            LOGGER.warn("Base name is empty in file {}", fileName);
-        }
     }
 
-    private void logDataExtension(String fileName, String dataExtension, boolean dataSourceInitialization) {
-        if (dataSourceInitialization && dataExtension.isEmpty()) {
-            LOGGER.warn("Data extension is empty in file {}", fileName);
-        }
+    private static CompressionFormat compressionFormatOf(String extension) {
+        return switch (extension) {
+            case "bz2" -> CompressionFormat.BZIP2;
+            case "gz" -> CompressionFormat.GZIP;
+            case "xz" -> CompressionFormat.XZ;
+            case "zip" -> CompressionFormat.ZIP;
+            case "zst" -> CompressionFormat.ZSTD;
+            default -> null;
+        };
     }
 
     public String getBaseName() {

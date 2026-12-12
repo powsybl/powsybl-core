@@ -22,6 +22,13 @@ public interface DataSource extends ReadOnlyDataSource {
 
     OutputStream newOutputStream(String fileName, boolean append) throws IOException;
 
+    /**
+     * Opens an output stream on the file named {@code <basename><suffix>.<ext>}.
+     *
+     * <p>Archive datasources resolve the name as {@link ReadOnlyDataSource#exists(String, String)} does: when the
+     * archive has no entry with that exact name but exactly one entry whose name ends with {@code <suffix>.<ext>},
+     * this entry is replaced, so that exporting again into an archive does not leave two entries of the same kind.</p>
+     */
     OutputStream newOutputStream(String suffix, String ext, boolean append) throws IOException;
 
     /**

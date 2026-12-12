@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Set;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -65,7 +66,9 @@ class ZipArchiveDataSourceTest extends AbstractArchiveDataSourceTest {
         checkDataSource(new ZipArchiveDataSource(testDir, "foo", ""), "foo.zip", "foo", "", archiveFormat, compressionFormat, null);
         checkDataSource(new ZipArchiveDataSource(testDir, "foo", observer), "foo.zip", "foo", null, archiveFormat, compressionFormat, observer);
         checkDataSource(new ZipArchiveDataSource(testDir, "foo"), "foo.zip", "foo", null, archiveFormat, compressionFormat, null);
-        checkDataSource(new ZipArchiveDataSource(testDir.resolve("foo_bar.zip")), "foo_bar.zip", "foo_bar", null, archiveFormat, compressionFormat, null);
+        checkDataSource(new ZipArchiveDataSource(testDir.resolve("foo_bar.zip")), "foo_bar.zip", "foo_bar", "", archiveFormat, compressionFormat, null);
+        checkDataSource(new ZipArchiveDataSource(testDir.resolve("foo.iidm.zip")), "foo.iidm.zip", "foo", "iidm", archiveFormat, compressionFormat, null);
+        checkDataSource(new ZipArchiveDataSource(testDir.resolve("foo.v2.xiidm.zip"), observer), "foo.v2.xiidm.zip", "foo.v2", "xiidm", archiveFormat, compressionFormat, observer);
     }
 
     @Override
@@ -86,6 +89,11 @@ class ZipArchiveDataSourceTest extends AbstractArchiveDataSourceTest {
     @Override
     protected AbstractArchiveDataSource createArchiveDataSource() {
         return new ZipArchiveDataSource(testDir, "foo.bar", "foo", null, null);
+    }
+
+    @Override
+    protected AbstractArchiveDataSource createArchiveDataSource(String archiveFileName, String baseName, String dataExtension) {
+        return new ZipArchiveDataSource(testDir, archiveFileName, baseName, dataExtension);
     }
 
     static Stream<Arguments> provideArgumentsForWriteThenReadTest() {
@@ -132,9 +140,27 @@ class ZipArchiveDataSourceTest extends AbstractArchiveDataSourceTest {
     }
 
     @Test
+    void testPathOfADirectoryDesignatesTheSiblingArchive() throws IOException {
+        Path directory = Files.createDirectories(testDir.resolve("dir"));
+
+        ZipArchiveDataSource dataSource = new ZipArchiveDataSource(directory);
+
+        assertEquals(testDir.resolve("dir.zip"), dataSource.getArchiveFilePath());
+        assertFalse(dataSource.exists("e"));
+    }
+
+    @Test
     void fakeZipTest() throws IOException {
         Files.createFile(testDir.resolve("fake.zip"));
-        assertFalse(new ZipArchiveDataSource(testDir, "fake").exists("e"));
+        assertThrows(IOException.class, () -> new ZipArchiveDataSource(testDir, "fake").exists("e"));
+        assertThrows(IOException.class, () -> new ZipArchiveDataSource(testDir, "fake").newInputStream("e"));
+    }
+
+    @Test
+    void missingZipTest() throws IOException {
+        ZipArchiveDataSource dataSource = new ZipArchiveDataSource(testDir, "missing");
+        assertFalse(dataSource.exists("e"));
+        assertNull(dataSource.newInputStream("e"));
     }
 
     @Test

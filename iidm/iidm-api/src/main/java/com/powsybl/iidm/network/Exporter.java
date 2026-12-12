@@ -73,6 +73,32 @@ public interface Exporter {
     String getComment();
 
     /**
+     * Get the usual extension for this exporter
+     */
+    default String getExtension() {
+        return null;
+    }
+
+    /**
+     * Get the data file extensions that identify the main file of this exporter, for instance
+     * <code>["xiidm", "iidm", "xml"]</code>. It mirrors {@link Importer#getSupportedExtensions()}, upper case variants
+     * included: the comparison is case-sensitive.
+     *
+     * <p>{@link Network#write(String, java.util.Properties, java.nio.file.Path)} uses this list to decide whether the
+     * extension of the requested file is the data extension of the format or a part of the base name
+     * (<code>out.v2</code> is the base name of <code>out.v2.xiidm</code>).
+     *
+     * <p>Declaring an extension does not oblige the exporter to write its main file with it: the tree data exporters
+     * (XIIDM, JIIDM and BIIDM) do, whereas the other exporters choose the extension they write (for instance PSS/E
+     * writes <code>raw</code> or <code>rawx</code> according to its parameters).
+     * An empty list means that the exporter does not declare its extensions: callers must then rely on the data
+     * source as it is.
+     */
+    default List<String> getSupportedExtensions() {
+        return Collections.emptyList();
+    }
+
+    /**
      * Get a description of export parameters
      * @return
      */

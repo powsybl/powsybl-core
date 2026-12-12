@@ -83,7 +83,7 @@ public class DirectoryDataSource extends AbstractFileSystemDataSource {
 
     private Path getPath(String fileName) throws IOException {
         Objects.requireNonNull(fileName);
-        FileInformation fileInformation = new FileInformation(fileName, false);
+        FileInformation fileInformation = new FileInformation(fileName);
         Path normalizedPath = directory.resolve(fileInformation.getCompressionFormat() == null ? fileName + getCompressionExtension() : fileName)
                 .normalize();
         if (!normalizedPath.startsWith(directory)) { // directory is already normalized
@@ -141,10 +141,15 @@ public class DirectoryDataSource extends AbstractFileSystemDataSource {
                 filenames = filenames.filter(name -> name.startsWith(baseName));
             }
             return filenames
-                    // Return names after removing the compression extension
-                    .map(name -> name.replace(getCompressionExtension(), ""))
+                    // Return names after removing the trailing compression extension
+                    .map(this::removeCompressionExtension)
                     .filter(s -> p.matcher(s).matches())
                     .collect(Collectors.toSet());
         }
+    }
+
+    private String removeCompressionExtension(String name) {
+        String compressionExtension = getCompressionExtension();
+        return name.endsWith(compressionExtension) ? name.substring(0, name.length() - compressionExtension.length()) : name;
     }
 }

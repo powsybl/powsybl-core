@@ -28,16 +28,14 @@ import static com.powsybl.iidm.serde.IidmSerDeConstants.CURRENT_IIDM_VERSION;
 @AutoService(Importer.class)
 public class JsonImporter extends AbstractTreeDataImporter {
 
-    private static final String[] EXTENSIONS = {"jiidm", "json"};
-
     @Override
     protected String[] getExtensions() {
-        return EXTENSIONS;
+        return TreeDataConstants.JSON_EXTENSIONS;
     }
 
     @Override
     public String getFormat() {
-        return "JIIDM";
+        return TreeDataConstants.JSON_FORMAT;
     }
 
     @Override

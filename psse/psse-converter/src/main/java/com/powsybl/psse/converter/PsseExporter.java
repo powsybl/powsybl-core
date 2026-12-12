@@ -72,6 +72,11 @@ public class PsseExporter implements Exporter {
     }
 
     @Override
+    public List<String> getSupportedExtensions() {
+        return List.of("raw", "RAW", "rawx", "RAWX");
+    }
+
+    @Override
     public void export(Network network, Properties parameters, DataSource dataSource) {
 
         boolean updateExport = Parameter.readBoolean(FORMAT, parameters, EXPORT_UPDATE,

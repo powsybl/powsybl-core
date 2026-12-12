@@ -87,6 +87,11 @@ public class UcteExporter implements Exporter {
     }
 
     @Override
+    public List<String> getSupportedExtensions() {
+        return List.of(UCT_LOWERCASE, UCT_UPPERCASE);
+    }
+
+    @Override
     public void export(Network network, Properties parameters, DataSource dataSource, ReportNode reportNode) {
         if (network == null) {
             throw new IllegalArgumentException("network is null");
