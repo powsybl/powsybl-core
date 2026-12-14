@@ -28,7 +28,7 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
     private final ExportOptions options;
     private final BusFilter filter;
     private final boolean valid;
-    private final Map<String, List<TrackedAttribute.Group>> exportedVariants;
+    private final Map<String, List<TrackedAttribute.Group>> variantCandidates;
     private final Set<Identifiable> exportedEquipments;
     private final Map<String, TopologyLevel> voltageLevelExportTopologyLevel;
     private final Map<String, List<Extension<? extends Identifiable<?>>>> extinctExtensionsToSerializeByIdentifiable;
@@ -40,7 +40,7 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
         this.filter = filter;
         this.valid = valid;
         this.exportedEquipments = new HashSet<>();
-        this.exportedVariants = new LinkedHashMap<>();
+        this.variantCandidates = new LinkedHashMap<>();
         this.voltageLevelExportTopologyLevel = new HashMap<>();
         this.extinctExtensionsToSerializeByIdentifiable = new HashMap<>();
     }
@@ -75,8 +75,8 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
         return exportedEquipments.contains(equipment);
     }
 
-    public Map<String, List<TrackedAttribute.Group>> getExportedVariant() {
-        return exportedVariants;
+    public Map<String, List<TrackedAttribute.Group>> getVariantCandidates() {
+        return variantCandidates;
     }
 
     @FunctionalInterface
@@ -87,7 +87,7 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
     record VariantCandidate<T extends Identifiable<T>>(T identifiable) { }
 
     <T extends Identifiable<T>> void registerVariantCandidate(String elementName, String elementId, Stream<TrackedAttribute<?>> trackedAttributes) {
-        exportedVariants.computeIfAbsent(elementName, k -> new ArrayList<>()).add(new TrackedAttribute.Group(elementId, trackedAttributes.toList()));
+        variantCandidates.computeIfAbsent(elementName, k -> new ArrayList<>()).add(new TrackedAttribute.Group(elementId, trackedAttributes.toList()));
     }
 
     public Optional<String> getExtensionVersion(String extensionName) {

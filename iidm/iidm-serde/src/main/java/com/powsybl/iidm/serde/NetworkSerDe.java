@@ -539,7 +539,7 @@ public final class NetworkSerDe {
     private static void writeVariantAttributes(Network network, NetworkSerializerContext context, String variantId) {
         TreeDataWriter writer = context.getWriter();
         final String workingVariant = network.getVariantManager().getWorkingVariantId();
-        for (Map.Entry<String, List<TrackedAttribute.Group>> variant : context.getExportedVariant().entrySet()) {
+        for (Map.Entry<String, List<TrackedAttribute.Group>> variant : context.getVariantCandidates().entrySet()) {
             for (TrackedAttribute.Group<?> attributes : variant.getValue()) {
                 if (!attributes.hasVariantDiff(network, context, variantId)) {
                     continue;
