@@ -540,10 +540,17 @@ public final class NetworkSerDe {
         TreeDataWriter writer = context.getWriter();
         final String workingVariant = network.getVariantManager().getWorkingVariantId();
         for (Map.Entry<String, List<TrackedAttribute.Group>> variant : context.getVariantCandidates().entrySet()) {
+            List<TrackedAttribute.Group<?>> groupWithDiff = new ArrayList<>();
             for (TrackedAttribute.Group<?> attributes : variant.getValue()) {
-                if (!attributes.hasVariantDiff(network, context, variantId)) {
-                    continue;
+                if (attributes.hasVariantDiff(network, context, variantId)) {
+                    groupWithDiff.add(attributes);
                 }
+            }
+            if (groupWithDiff.isEmpty()) {
+                continue;
+            }
+            writer.writeStartNodes();
+            for (TrackedAttribute.Group<?> attributes : groupWithDiff) {
                 writer.writeStartNode(context.getNamespaceURI(), variant.getKey());
                 writer.writeStringAttribute(ID, attributes.id());
                 network.getVariantManager().setWorkingVariant(workingVariant);
@@ -553,6 +560,7 @@ public final class NetworkSerDe {
                 network.getVariantManager().setWorkingVariant(variantId);
                 writer.writeEndNode();
             }
+            writer.writeEndNodes();
         }
         network.getVariantManager().setWorkingVariant(workingVariant);
     }
