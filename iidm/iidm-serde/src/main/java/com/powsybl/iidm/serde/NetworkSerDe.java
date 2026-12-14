@@ -93,6 +93,7 @@ public final class NetworkSerDe {
     private static final String EXTENSION_ARRAY_ELEMENT_NAME = "extensions";
     private static final String VARIANT_ROOT_ELEMENT_NAME = "variant";
     private static final String VARIANT_ARRAY_ELEMENT_NAME = "variants";
+    private static final String WORKING_VARIANT_ID = "workingVariantId";
 
     private static final Map<String, String> BASIC_MAP = Map.ofEntries(
             Map.entry(NETWORK_ARRAY_ELEMENT_NAME, NETWORK_ROOT_ELEMENT_NAME),
@@ -536,13 +537,13 @@ public final class NetworkSerDe {
     }
 
     private static void writeVariantAttributes(Network network, NetworkSerializerContext context, String variantId) {
+        TreeDataWriter writer = context.getWriter();
         final String workingVariant = network.getVariantManager().getWorkingVariantId();
         for (Map.Entry<String, List<TrackedAttribute.Group>> variant : context.getExportedVariant().entrySet()) {
             for (TrackedAttribute.Group<?> attributes : variant.getValue()) {
                 if (!attributes.hasVariantDiff(network, context, variantId)) {
                     continue;
                 }
-                TreeDataWriter writer = context.getWriter();
                 writer.writeStartNode(context.getNamespaceURI(), variant.getKey());
                 writer.writeStringAttribute(ID, attributes.id());
                 network.getVariantManager().setWorkingVariant(workingVariant);
@@ -684,7 +685,7 @@ public final class NetworkSerDe {
     private static void writeWorkingVariantId(Network network, NetworkSerializerContext context, List<String> exportedVariantIds) {
         String workingId = network.getVariantManager().getWorkingVariantId();
         if (!exportedVariantIds.isEmpty() && !VariantManagerConstants.INITIAL_VARIANT_ID.equals(workingId)) {
-            context.getWriter().writeStringAttribute("workingVariantId", workingId);
+            context.getWriter().writeStringAttribute(WORKING_VARIANT_ID, workingId);
         }
     }
 
