@@ -10,7 +10,7 @@ package com.powsybl.iidm.serde;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.iidm.network.ValidationLevel;
 
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Stream;
 
 /**
@@ -25,6 +25,31 @@ public class ImportOptions extends AbstractOptions<ImportOptions> {
     private boolean repairInvalidReactiveCurveLimits = false;
 
     private ValidationLevel minimalValidationLevel = null;
+
+    private Set<String> importedVariants = Set.of();
+    private boolean allVariants = false;
+
+    public ImportOptions setImportedVariants(Collection<String> importedVariants) {
+        this.importedVariants = Set.copyOf(importedVariants);
+        return this;
+    }
+
+    public Set<String> getImportedVariants() {
+        return Collections.unmodifiableSet(importedVariants);
+    }
+
+    public ImportOptions setAllVariants(boolean allVariants) {
+        this.allVariants = allVariants;
+        return this;
+    }
+
+    public boolean isAllVariants() {
+        return allVariants;
+    }
+
+    public boolean isVariantImported(String variantId) {
+        return allVariants || importedVariants.contains(variantId);
+    }
 
     public ImportOptions() {
     }

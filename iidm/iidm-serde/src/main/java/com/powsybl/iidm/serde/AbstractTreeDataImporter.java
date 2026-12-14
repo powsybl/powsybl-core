@@ -62,6 +62,10 @@ public abstract class AbstractTreeDataImporter implements Importer {
 
     public static final String REPAIR_INVALID_REACTIVE_CURVE_LIMITS = "iidm.import.repair-invalid-reactive-curve-limits";
 
+    public static final String IMPORTED_VARIANTS = "iidm.import.xml.variants";
+
+    public static final String ALL_VARIANTS = "iidm.import.xml.all-variants";
+
     private static final Parameter THROW_EXCEPTION_IF_EXTENSION_NOT_FOUND_PARAMETER
             = new Parameter(THROW_EXCEPTION_IF_EXTENSION_NOT_FOUND, ParameterType.BOOLEAN, "Throw exception if extension not found", Boolean.FALSE)
             .addAdditionalNames("throwExceptionIfExtensionNotFound");
@@ -93,6 +97,12 @@ public abstract class AbstractTreeDataImporter implements Importer {
         ParameterType.BOOLEAN, "For each equipment, import only the selected operational limits groups if this is true",
         false);
 
+    private static final Parameter IMPORTED_VARIANTS_PARAMETER
+            = new Parameter(IMPORTED_VARIANTS, ParameterType.STRING_LIST, "The list of variant ids to import", null);
+
+    private static final Parameter ALL_VARIANTS_PARAMETER
+            = new Parameter(ALL_VARIANTS, ParameterType.BOOLEAN, "Import all the variants of the file", Boolean.FALSE);
+
     private final ParameterDefaultValueConfig defaultValueConfig;
 
     static final String SUFFIX_MAPPING = "_mapping";
@@ -111,7 +121,8 @@ public abstract class AbstractTreeDataImporter implements Importer {
                 EXTENSIONS_INCLUDED_LIST_PARAMETER, EXTENSIONS_EXCLUDED_LIST_PARAMETER,
                 WITH_AUTOMATION_SYSTEMS_PARAMETER, MISSING_PERMANENT_LIMIT_PERCENTAGE_PARAMETER,
                 REPAIR_INVALID_REACTIVE_CURVE_LIMITS_PARAMETER, MINIMAL_VALIDATION_LEVEL_PARAMETER,
-                ONLY_SELECTED_OPERATIONAL_LIMITS_GROUPS_PARAMETER);
+                ONLY_SELECTED_OPERATIONAL_LIMITS_GROUPS_PARAMETER,
+                IMPORTED_VARIANTS_PARAMETER, ALL_VARIANTS_PARAMETER);
         return ConfiguredParameter.load(parameters, getFormat(), defaultValueConfig);
     }
 
@@ -203,7 +214,9 @@ public abstract class AbstractTreeDataImporter implements Importer {
                 .setMissingPermanentLimitPercentage(Parameter.readDouble(getFormat(), parameters, MISSING_PERMANENT_LIMIT_PERCENTAGE_PARAMETER, defaultValueConfig))
                 .setRepairInvalidReactiveCurveLimits(Parameter.readBoolean(getFormat(), parameters, REPAIR_INVALID_REACTIVE_CURVE_LIMITS_PARAMETER, defaultValueConfig))
                 .setMinimalValidationLevel(Parameter.readString(getFormat(), parameters, MINIMAL_VALIDATION_LEVEL_PARAMETER, defaultValueConfig))
-                .setOnlySelectedOperationalLimitsGroups(Parameter.readBoolean(getFormat(), parameters, ONLY_SELECTED_OPERATIONAL_LIMITS_GROUPS_PARAMETER, defaultValueConfig));
+                .setOnlySelectedOperationalLimitsGroups(Parameter.readBoolean(getFormat(), parameters, ONLY_SELECTED_OPERATIONAL_LIMITS_GROUPS_PARAMETER, defaultValueConfig))
+                .setImportedVariants(Parameter.readStringList(getFormat(), parameters, IMPORTED_VARIANTS_PARAMETER, defaultValueConfig))
+                .setAllVariants(Parameter.readBoolean(getFormat(), parameters, ALL_VARIANTS_PARAMETER, defaultValueConfig));
         getAndCheckExtensionsToInclude(parameters, importOptions, getFormat(), defaultValueConfig, EXTENSIONS_INCLUDED_LIST_PARAMETER, EXTENSIONS_EXCLUDED_LIST_PARAMETER, false);
         return importOptions;
     }
