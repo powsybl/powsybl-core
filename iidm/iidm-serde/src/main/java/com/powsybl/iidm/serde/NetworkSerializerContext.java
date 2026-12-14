@@ -79,14 +79,7 @@ public class NetworkSerializerContext extends AbstractNetworkSerDeContext<Export
         return variantCandidates;
     }
 
-    @FunctionalInterface
-    interface VariantStateWriter<T> {
-        void write(T element, Network network, NetworkSerializerContext context, String variantId);
-    }
-
-    record VariantCandidate<T extends Identifiable<T>>(T identifiable) { }
-
-    <T extends Identifiable<T>> void registerVariantCandidate(String elementName, String elementId, Stream<TrackedAttribute<?>> trackedAttributes) {
+    void registerVariantCandidate(String elementName, String elementId, Stream<TrackedAttribute<?>> trackedAttributes) {
         variantCandidates.computeIfAbsent(elementName, k -> new ArrayList<>()).add(new TrackedAttribute.Group(elementId, trackedAttributes.toList()));
     }
 
