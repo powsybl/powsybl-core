@@ -80,8 +80,7 @@ public class ShuntConversion extends AbstractConductingEquipmentConversion {
         updateTerminals(shuntCompensator, context, shuntCompensator.getTerminal());
         updateSections(shuntCompensator, cgmesData, context);
 
-        Boolean controlEnabled = regulatingTerminalMapped(shuntCompensator)
-            && Boolean.TRUE.equals(cgmesData.asBoolean(CgmesNames.CONTROL_ENABLED).orElse(null));
+        Boolean controlEnabled = cgmesData.asBoolean(CgmesNames.CONTROL_ENABLED).orElse(null);
         updateRegulatingControl(shuntCompensator, controlEnabled, context);
     }
 
@@ -122,7 +121,8 @@ public class ShuntConversion extends AbstractConductingEquipmentConversion {
         double targetV = cgmesRegulatingControl.map(propertyBag -> findTargetV(propertyBag, defaultTargetV, DefaultValueUse.NOT_DEFINED)).orElse(defaultTargetV);
         double targetDeadband = cgmesRegulatingControl.map(propertyBag -> findTargetDeadband(propertyBag, defaultTargetDeadband, DefaultValueUse.NOT_DEFINED)).orElse(defaultTargetDeadband);
         boolean enabled = cgmesRegulatingControl.map(propertyBag -> findRegulatingOn(propertyBag, defaultRegulatingOn, DefaultValueUse.NOT_DEFINED)).orElse(defaultRegulatingOn);
-        boolean regulatingOn = updatedControlEnabled && enabled && isValidTargetV(targetV) && isValidTargetDeadband(targetDeadband);
+        boolean regulatingOn = regulatingTerminalMapped(shuntCompensator) && updatedControlEnabled && enabled
+            && isValidTargetV(targetV) && isValidTargetDeadband(targetDeadband);
 
         setRegulation(shuntCompensator, targetV, targetDeadband, regulatingOn);
     }

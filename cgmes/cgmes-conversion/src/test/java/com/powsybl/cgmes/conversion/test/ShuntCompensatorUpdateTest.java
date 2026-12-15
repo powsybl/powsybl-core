@@ -81,6 +81,18 @@ class ShuntCompensatorUpdateTest {
     }
 
     @Test
+    void usePreviousValuesKeepsRegulationTest() {
+        Network network = readCgmesResources(DIR, "shuntCompensator_EQ.xml", "shuntCompensator_SSH_1.xml");
+        assertSecondSsh(network);
+
+        // An SSH file without the shunts keeps their regulation, as it keeps their sections and target values
+        Properties properties = new Properties();
+        properties.put("iidm.import.cgmes.use-previous-values-during-update", "true");
+        readCgmesResources(network, properties, DIR, "../empty_SSH.xml", "../empty_SV.xml");
+        assertSecondSsh(network);
+    }
+
+    @Test
     void removeAllPropertiesAndAliasesTest() {
         Network network = readCgmesResources(DIR, "shuntCompensator_EQ.xml", "shuntCompensator_SSH.xml");
         assertPropertiesAndAliasesEmpty(network, false);
