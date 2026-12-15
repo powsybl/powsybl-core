@@ -66,7 +66,7 @@ class SteadyStateHypothesisDifferenceExportTest {
         Network network = EurostagTutorialExample1Factory.create();
         CgmesExportContext context = new CgmesExportContext(network);
         PowsyblException e = assertThrows(PowsyblException.class, () -> SteadyStateHypothesisExport.exportDifference(network, context));
-        assertEquals("The context has no events of an SSH difference", e.getMessage());
+        assertEquals("The context has no events or statements of an SSH difference", e.getMessage());
     }
 
     // Each changed object has its object before the changes as reverse and its object after the changes as forward.
