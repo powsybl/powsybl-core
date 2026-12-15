@@ -142,7 +142,8 @@ public class DcStationImpl extends AbstractIdentifiable<DcStation> implements Dc
         network.getListeners().notifyBeforeRemoval(this);
 
         // Remove all DC switches connected to a DC node of this station
-        for (DcSwitch dcSwitch : network.getDcSwitches()) {
+        List<DcSwitch> networkDcSwitches = network.getDcSwitchStream().toList();
+        for (DcSwitch dcSwitch : networkDcSwitches) {
             if (dcNodes.contains(dcSwitch.getDcNode1()) || dcNodes.contains(dcSwitch.getDcNode2())) {
                 dcSwitch.remove();
             }

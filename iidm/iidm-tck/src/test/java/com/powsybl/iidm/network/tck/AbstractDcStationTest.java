@@ -38,7 +38,7 @@ public abstract class AbstractDcStationTest {
      * @param expectedLineCommutatedConverterIds The list of line commutated converter ids expected to be in the DC station.
      * @param expectedDcGroundIds                The list of DC ground ids expected to be in the DC station.
      */
-    protected static void checkElements(DcStation station, List<String> expectedDcNodeIds, List<String> expectedDcSwitchIds, List<String> expectedVoltageSourceConverterIds,
+    private static void checkElements(DcStation station, List<String> expectedDcNodeIds, List<String> expectedDcSwitchIds, List<String> expectedVoltageSourceConverterIds,
                                         List<String> expectedLineCommutatedConverterIds, List<String> expectedDcGroundIds) {
         assertEquals(expectedDcNodeIds, asSortedIds(station.getDcNodeStream()));
         assertEquals(expectedDcNodeIds, asSortedIds(station.getDcNodes()));
@@ -55,14 +55,14 @@ public abstract class AbstractDcStationTest {
     /**
      * Sort an iterable of Identifiable and return it as a list.
      */
-    protected static <T extends Identifiable<T>> List<String> asSortedIds(Iterable<T> iterable) {
+    private static <T extends Identifiable<T>> List<String> asSortedIds(Iterable<T> iterable) {
         return asSortedIds(StreamSupport.stream(iterable.spliterator(), false));
     }
 
     /**
      * Sort a stream of Identifiable and return it as a list.
      */
-    protected static <T extends Identifiable<T>> List<String> asSortedIds(Stream<T> stream) {
+    private static <T extends Identifiable<T>> List<String> asSortedIds(Stream<T> stream) {
         return stream.map(Identifiable::getId).sorted().toList();
     }
 
@@ -185,8 +185,16 @@ public abstract class AbstractDcStationTest {
         dcStation.newDcNode().setId("dcNode1").setNominalV(500).add();
         dcStation.newDcNode().setId("dcNode2").setNominalV(500).add();
 
-        DcSwitch dcSwitch = network.newDcSwitch()
+        network.newDcSwitch()
             .setId("dcSwitch1")
+            .setDcNode1("dcNode1")
+            .setDcNode2("dcNode2")
+            .setKind(DcSwitchKind.BREAKER)
+            .setOpen(true)
+            .add();
+
+        network.newDcSwitch()
+            .setId("dcSwitch2")
             .setDcNode1("dcNode1")
             .setDcNode2("dcNode2")
             .setKind(DcSwitchKind.BREAKER)
@@ -195,32 +203,28 @@ public abstract class AbstractDcStationTest {
 
         // Removal succeeds
         dcStation.remove();
-        assertNotNull(dcStation);
         PowsyblException e = assertThrows(PowsyblException.class, dcStation::getNetwork);
         assertEquals("Cannot access network of removed DC station dcStation", e.getMessage());
 
-        assertNotNull(dcSwitch);
-        PowsyblException e2 = assertThrows(PowsyblException.class, dcSwitch::getNetwork);
-        assertEquals("Cannot access network of removed equipment dcSwitch1", e2.getMessage());
-
+        // Elements that were the DC station are no longer accessible
+        assertNull(network.getDcNode("dcNode1"));
+        assertNull(network.getDcNode("dcNode2"));
+        assertNull(network.getDcSwitch("dcSwitch1"));
+        assertNull(network.getDcSwitch("dcSwitch2"));
     }
 
     @Test
     public void testRemoveEdgeCase() {
+        // Test that calling DcNode.remove() removes it from the DC station
         // Create a network with one DC station
         DcStation dcStation = network.newDcStation().setId("dcStation").add();
         DcNode dcNode1 = dcStation.newDcNode().setId("dcNode1").setNominalV(500).add();
         DcNode dcNode2 = dcStation.newDcNode().setId("dcNode2").setNominalV(500).add();
 
+        assertEquals(List.of(dcNode1, dcNode2), dcStation.getDcNodeStream().toList());
         // Remove the first DC node and check that the station still has the other DC node
         dcNode1.remove();
         assertEquals(List.of(dcNode2), dcStation.getDcNodeStream().toList());
-
-        // DC station removal succeeds
-        dcStation.remove();
-        assertNotNull(dcStation);
-        PowsyblException e = assertThrows(PowsyblException.class, dcStation::getNetwork);
-        assertEquals("Cannot access network of removed DC station dcStation", e.getMessage());
     }
 
     @Test

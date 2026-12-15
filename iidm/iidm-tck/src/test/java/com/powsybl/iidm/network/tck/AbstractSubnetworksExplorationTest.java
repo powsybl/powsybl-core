@@ -812,6 +812,18 @@ public abstract class AbstractSubnetworksExplorationTest {
     }
 
     @Test
+    public void testExploreDcStations() {
+        var expectedIdsForSubnetwork1 = List.of(id("dcStation1", ID_1));
+        var expectedIdsForSubnetwork2 = List.of(id("dcStation1", ID_2));
+
+        testExploreElements(expectedIdsForSubnetwork1, expectedIdsForSubnetwork2,
+            Network::getDcStations,
+            Network::getDcStationStream,
+            Network::getDcStationCount,
+            Network::getDcStation);
+    }
+
+    @Test
     public void testExploreIdentifiables() {
         var expectedIdsOnlyForMerged = List.of(SHARED_TIE_LINE, "merged", "n1_network", "n2_network");
         Collection<String> expectedIdsForSubnetwork1 = new ArrayList<>(n1Identifiables);

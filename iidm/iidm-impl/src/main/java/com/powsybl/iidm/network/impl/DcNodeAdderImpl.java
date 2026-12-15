@@ -67,7 +67,9 @@ public class DcNodeAdderImpl extends AbstractIdentifiableAdder<DcNodeAdderImpl> 
         network.getIndex().checkAndAdd(dcNode);
         network.getListeners().notifyCreation(dcNode);
         getParentNetwork().getDcTopologyModel().addDcNodeToTopology(dcNode);
-        Optional.ofNullable(dcStation).ifPresent(s -> s.addDcNode(dcNode));
+        if (dcStation != null) {
+            dcStation.addDcNode(dcNode);
+        }
         return dcNode;
     }
 

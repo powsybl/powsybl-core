@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 
 /**
  * A DC station is a collection of DC nodes located at the same geographical site.
- * <p>It is composed of several DC nodes, and is associated to the DC switches and AC-DC converters that connects them. A station with AC-DC converters represents a converter station, that allows to
+ * <p>It is composed of several DC nodes, and is associated to the DC switches and AC-DC converters that connect them. A station with AC-DC converters represents a converter station, that allows to
  * connect to an AC grid, while a station with DC switches only represents a switching station.
  * <p>To create a DC station, see {@link DcStationAdder}
  *
