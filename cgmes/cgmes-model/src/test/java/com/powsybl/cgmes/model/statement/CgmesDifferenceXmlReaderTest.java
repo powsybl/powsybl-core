@@ -255,6 +255,18 @@ class CgmesDifferenceXmlReaderTest {
         assertEquals(2, model.header().getVersion());
     }
 
+    /** As the CGMES import, a date and time without a zone is in UTC. */
+    @Test
+    void headerDatesWithoutZoneAreInUtc() {
+        CgmesDifferenceModel model = read(withHeader("""
+            <md:Model.scenarioTime>2026-01-01T00:00:00</md:Model.scenarioTime>
+            <md:Model.created>2026-01-02T10:30:00.5+01:00</md:Model.created>
+            <md:Model.version>1</md:Model.version>
+            """));
+        assertEquals(ZonedDateTime.parse("2026-01-01T00:00:00Z"), model.scenarioTime());
+        assertEquals(ZonedDateTime.parse("2026-01-02T10:30:00.5+01:00"), model.created());
+    }
+
     @Test
     void malformedXmlIsRefused() {
         assertThrows(UncheckedXmlStreamException.class, () -> read(START + HEADER));
