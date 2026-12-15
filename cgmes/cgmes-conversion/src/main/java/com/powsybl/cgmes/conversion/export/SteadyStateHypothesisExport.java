@@ -247,9 +247,14 @@ public final class SteadyStateHypothesisExport {
 
     /**
      * Send the CGMES objects of the SSH export to the given sink, without the XML of the file.
-     * The sink receives the objects that {@link #write} writes, in the same order.
-     * In a partial SSH export, they are the objects of the identifiables of the context,
-     * and the sink receives each object only once.
+     * The sink receives the objects that {@link #write} writes, in the same order:
+     * <ul>
+     *     <li>with the SSH statements of the context, the objects of {@link CgmesObject#fromStatements}, with no data of the network;</li>
+     *     <li>with the exported identifiables of the context, the objects of these identifiables, each object only once;</li>
+     *     <li>else, the objects of all the network.</li>
+     * </ul>
+     *
+     * @throws com.powsybl.cgmes.model.CgmesModelException if a subject of the SSH statements has no class or more than one class
      */
     public static void export(Network network, CgmesObjectSink sink, CgmesExportContext context) {
         export(network, sink, context, SshOldValues.NONE);
@@ -264,8 +269,12 @@ public final class SteadyStateHypothesisExport {
      */
     static void export(Network network, CgmesObjectSink sink, CgmesExportContext context, SshOldValues oldValues) {
         try {
-            if (context.isPartialSshExport()) {
-                // A partial export collects the CGMES objects to send each one only once
+            if (context.hasSshStatements()) {
+                for (CgmesObject cgmesObject : CgmesObject.fromStatements(context.getSshStatements())) {
+                    sink.accept(cgmesObject);
+                }
+            } else if (context.isPartialSshExport()) {
+                // The exported identifiables: collect the CGMES objects to send each one only once
                 DeferredCgmesObjectSink deferredSink = new DeferredCgmesObjectSink();
                 exportIdentifiables(context.getSshExportedIdentifiables(), new RegulatingControlHolders(network, context), deferredSink, context, oldValues);
                 deferredSink.sendAll(sink);
