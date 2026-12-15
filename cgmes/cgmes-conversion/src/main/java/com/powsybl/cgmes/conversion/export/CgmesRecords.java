@@ -67,7 +67,22 @@ public final class CgmesRecords {
         double g,
         double b,
         String baseVoltage
-    ) {
+    ) implements EqRecord {
+        /**
+         * Get the impedance of the line segment: r, x, gch and bch. The EQ export writes gch only if it is not zero.
+         */
+        @Override
+        public CgmesObject normalize(CgmesExportContext context) {
+            CgmesObject.Builder builder = CgmesObject.builder(AC_LINE_SEGMENT, rdfId)
+                .literal(AC_LINE_SEGMENT_R, format(r))
+                .literal(AC_LINE_SEGMENT_X, format(x));
+            if (g != 0.0) {
+                builder.literal(AC_LINE_SEGMENT_GCH, format(g));
+            }
+            return builder
+                .literal(AC_LINE_SEGMENT_BCH, format(b))
+                .build();
+        }
     }
 
     /**
@@ -568,7 +583,20 @@ public final class CgmesRecords {
         double value,
         String operationalLimitType,
         String operationalLimitSet
-    ) {
+    ) implements EqRecord {
+        /**
+         * Get all the EQ properties of the limit value: its name, its value, its set and its type.
+         */
+        @Override
+        public CgmesObject normalize(CgmesExportContext context) {
+            String valueAttributeName = context.getCimVersion() == 16 ? VALUE : NORMAL_VALUE;
+            return CgmesObject.builder(className, rdfId)
+                .literal(IDENTIFIED_OBJECT_NAME, CgmesExportUtil.getValidName(name))
+                .literal(className + "." + valueAttributeName, format(value))
+                .resource(OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_SET, CgmesExportUtil.toRdfAbout(operationalLimitSet, context))
+                .resource(OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_TYPE, CgmesExportUtil.toRdfAbout(operationalLimitType, context))
+                .build();
+        }
     }
 
     /**
@@ -590,7 +618,24 @@ public final class CgmesRecords {
         int acceptableDuration,
         boolean isInfiniteDuration,
         String kind
-    ) {
+    ) implements EqRecord {
+        /**
+         * Get the EQ properties of the limit type in the CIM namespace. The object does not contain the kind.
+         */
+        @Override
+        public CgmesObject normalize(CgmesExportContext context) {
+            String cimNamespace = context.getCim().getNamespace();
+            CgmesObject.Builder builder = CgmesObject.builder(OPERATIONAL_LIMIT_TYPE, rdfId)
+                .literal(IDENTIFIED_OBJECT_NAME, CgmesExportUtil.getValidName(name))
+                .resource(OPERATIONAL_LIMIT_TYPE_DIRECTION, cimNamespace + OPERATIONAL_LIMIT_DIRECTION_KIND_ABSOLUTE_VALUE);
+            if (context.getCimVersion() == 100) {
+                builder.literal(OPERATIONAL_LIMIT_TYPE_IS_INFINITE_DURATION, format(isInfiniteDuration));
+            }
+            if (!isInfiniteDuration) {
+                builder.literal(OPERATIONAL_LIMIT_TYPE_ACCEPTABLE_DURATION, format(acceptableDuration));
+            }
+            return builder.build();
+        }
     }
 
     /**
@@ -662,7 +707,19 @@ public final class CgmesRecords {
         String powerTransformer,
         String baseVoltage,
         String terminal
-    ) {
+    ) implements EqRecord {
+        /**
+         * Get the impedance of the transformer end: r, x, g and b.
+         */
+        @Override
+        public CgmesObject normalize(CgmesExportContext context) {
+            return CgmesObject.builder(POWER_TRANSFORMER_END, rdfId)
+                .literal(POWER_TRANSFORMER_END_R, format(r))
+                .literal(POWER_TRANSFORMER_END_X, format(x))
+                .literal(POWER_TRANSFORMER_END_G, format(g))
+                .literal(POWER_TRANSFORMER_END_B, format(b))
+                .build();
+        }
     }
 
     /**
@@ -1005,7 +1062,21 @@ public final class CgmesRecords {
         double highVoltageLimit,
         String substation,
         String baseVoltage
-    ) {
+    ) implements EqRecord {
+        /**
+         * Get the voltage limits of the voltage level. The EQ export writes a limit only if it is defined.
+         */
+        @Override
+        public CgmesObject normalize(CgmesExportContext context) {
+            CgmesObject.Builder builder = CgmesObject.builder(VOLTAGE_LEVEL, rdfId);
+            if (!Double.isNaN(lowVoltageLimit)) {
+                builder.literal(VOLTAGE_LEVEL_LOW_VOLTAGE_LIMIT, format(lowVoltageLimit));
+            }
+            if (!Double.isNaN(highVoltageLimit)) {
+                builder.literal(VOLTAGE_LEVEL_HIGH_VOLTAGE_LIMIT, format(highVoltageLimit));
+            }
+            return builder.build();
+        }
     }
 
     /**
