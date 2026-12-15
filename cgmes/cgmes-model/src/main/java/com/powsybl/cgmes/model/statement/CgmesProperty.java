@@ -8,6 +8,7 @@
 package com.powsybl.cgmes.model.statement;
 
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * A property of a {@link CgmesObject}: the predicate and the object of one RDF statement.
@@ -20,19 +21,27 @@ import java.util.Objects;
  */
 public record CgmesProperty(String predicate, String object, boolean resource) {
 
+    // The lexical form of an xsd:decimal, xsd:float or xsd:double finite number
+    private static final Pattern DECIMAL_NUMBER = Pattern.compile("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?");
+
     public CgmesProperty {
         Objects.requireNonNull(predicate);
         Objects.requireNonNull(object);
     }
 
     /**
-     * True if the two objects are equal, or are "-0" and "0": the same xsd:float value with the two signs of zero.
+     * True if the two objects are equal, or are two decimal numbers with the same value, for example "600" and "600.0", or "-0" and "0".
+     * The comparison of the numbers is exact: it has no tolerance.
      */
     public static boolean sameObject(String object1, String object2) {
-        return Objects.equals(zeroWithoutSign(object1), zeroWithoutSign(object2));
+        boolean same = Objects.equals(object1, object2);
+        if (!same && isDecimalNumber(object1) && isDecimalNumber(object2)) {
+            same = Double.parseDouble(object1) == Double.parseDouble(object2);
+        }
+        return same;
     }
 
-    private static String zeroWithoutSign(String object) {
-        return "-0".equals(object) ? "0" : object;
+    private static boolean isDecimalNumber(String object) {
+        return object != null && DECIMAL_NUMBER.matcher(object).matches();
     }
 }

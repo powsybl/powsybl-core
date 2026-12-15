@@ -822,18 +822,15 @@ class CgmesDifferenceImportTest {
     }
 
     /**
-     * A target in another form than the export gives a mismatch, also if the update applies it.
+     * A target with the same value as the network in another form than the export is not a mismatch.
      */
     @Test
-    void targetInAnotherFormThanTheExportFails() {
-        String tapChanger = currentObject(network, network.getTwoWindingsTransformer("NHV2_NLOAD"), "RatioTapChanger").subject();
+    void targetInAnotherFormThanTheExportIsApplied() {
         CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("2.0"), FAIL);
 
-        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
+        CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP);
 
-        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RatioTapChanger "
-            + tapChanger + " TapChanger.step: target 2.0, network 2]. " + APPLY_FAILURE_DOC, e.getMessage());
-        assertEquals(1, network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger().getTapPosition());
+        assertEquals(2, network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger().getTapPosition());
     }
 
     /**

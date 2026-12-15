@@ -8,12 +8,10 @@
 package com.powsybl.cgmes.conversion;
 
 import com.powsybl.cgmes.conversion.export.CgmesExportContext;
+import com.powsybl.cgmes.conversion.export.SshDifferenceStatements;
 import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior;
-import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisExport;
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisWriter;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
-import com.powsybl.cgmes.extensions.CgmesTapChanger;
-import com.powsybl.cgmes.extensions.CgmesTapChangers;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesNamespace;
 import com.powsybl.cgmes.model.CgmesSubset;
@@ -27,7 +25,6 @@ import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.xml.XmlUtil;
-import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,19 +34,14 @@ import javax.xml.stream.XMLStreamWriter;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
-import java.util.Set;
 
 /**
  * Import an SSH difference model into a network.
@@ -100,11 +92,10 @@ public final class CgmesDifferenceImport {
         checkProfiles(difference.header(), sshProfile, behavior);
         checkSupersedes(network, difference.header());
 
-        Map<String, SubjectStatements> statementsBySubject = statementsBySubject(difference);
-        CurrentObjects currentObjects = CurrentObjects.of(network, context, statementsBySubject.keySet());
+        SshDifferenceStatements statements = SshDifferenceStatements.of(network, difference.reverse(), difference.forward());
         List<CgmesObjectChange> changes = new ArrayList<>();
-        for (SubjectStatements statements : statementsBySubject.values()) {
-            CgmesObjectChange change = change(statements, currentObjects, behavior);
+        for (String subject : statements.subjects()) {
+            CgmesObjectChange change = change(subject, statements, behavior);
             if (change != null && !change.reverse().sameAs(change.forward())) {
                 changes.add(change);
             }
@@ -201,14 +192,13 @@ public final class CgmesDifferenceImport {
      * The target values that the SSH export of the network does not give. The comparison is that of {@link #plan}.
      */
     private static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
-        Set<String> subjects = new LinkedHashSet<>();
-        plan.changes().forEach(change -> subjects.add(change.forward().subject()));
-        CurrentObjects currentObjects = CurrentObjects.of(network, new CgmesExportContext(network), subjects);
+        List<CgmesStatement> forward = plan.changes().stream().flatMap(change -> change.forwardStatements().stream()).toList();
+        SshDifferenceStatements currentObjects = SshDifferenceStatements.of(network, List.of(), forward);
         List<String> mismatches = new ArrayList<>();
         for (CgmesObjectChange change : plan.changes()) {
             CgmesObject target = change.forward();
             Map<String, String> values = new HashMap<>();
-            Optional.ofNullable(currentObjects.get(target.subject()))
+            Optional.ofNullable(currentObjects.current(target.subject()))
                 .ifPresent(current -> current.properties().forEach(p -> values.put(p.predicate(), p.object())));
             for (CgmesProperty property : target.properties()) {
                 if (!CgmesProperty.sameObject(property.object(), values.get(property.predicate()))) {
@@ -281,56 +271,17 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * The statements of one subject: its class on each side, and its other statements.
-     */
-    private static final class SubjectStatements {
-        private final String subject;
-        private final List<String> reverseTypes = new ArrayList<>();
-        private final List<String> forwardTypes = new ArrayList<>();
-        private final List<CgmesStatement> reverse = new ArrayList<>();
-        private final List<CgmesStatement> forward = new ArrayList<>();
-
-        private SubjectStatements(String subject) {
-            this.subject = subject;
-        }
-    }
-
-    /**
-     * Group the statements by subject, in the order of the forward, then of the reverse.
-     */
-    private static Map<String, SubjectStatements> statementsBySubject(CgmesDifferenceModel difference) {
-        Map<String, SubjectStatements> statementsBySubject = new LinkedHashMap<>();
-        for (CgmesStatement statement : difference.forward()) {
-            SubjectStatements statements = statementsBySubject.computeIfAbsent(statement.subject(), SubjectStatements::new);
-            if (CgmesStatement.TYPE.equals(statement.predicate())) {
-                statements.forwardTypes.add(statement.object());
-            } else {
-                statements.forward.add(statement);
-            }
-        }
-        for (CgmesStatement statement : difference.reverse()) {
-            SubjectStatements statements = statementsBySubject.computeIfAbsent(statement.subject(), SubjectStatements::new);
-            if (CgmesStatement.TYPE.equals(statement.predicate())) {
-                statements.reverseTypes.add(statement.object());
-            } else {
-                statements.reverse.add(statement);
-            }
-        }
-        return statementsBySubject;
-    }
-
-    /**
      * The change of one subject, or null if its content is not supported and the behavior is IGNORE.
      */
-    private static CgmesObjectChange change(SubjectStatements statements, CurrentObjects currentObjects, UnsupportedChangeBehavior behavior) {
-        String reason = unsupportedReason(statements, currentObjects);
+    private static CgmesObjectChange change(String subject, SshDifferenceStatements statements, UnsupportedChangeBehavior behavior) {
+        String reason = statements.unsupportedReason(subject);
         if (reason != null) {
             unsupported(reason, behavior);
             return null;
         }
-        CgmesObject current = currentObjects.get(statements.subject);
-        Map<String, CgmesStatement> reverse = byPredicate(statements.reverse);
-        Map<String, CgmesStatement> forward = byPredicate(statements.forward);
+        CgmesObject current = statements.current(subject);
+        Map<String, CgmesStatement> reverse = statements.reverse(subject);
+        Map<String, CgmesStatement> forward = statements.forward(subject);
         List<String> conflicts = new ArrayList<>();
         List<CgmesProperty> targetProperties = new ArrayList<>();
         for (CgmesProperty property : current.properties()) {
@@ -344,83 +295,9 @@ public final class CgmesDifferenceImport {
             targetProperties.add(forwardStatement != null ? new CgmesProperty(property.predicate(), forwardStatement.object(), forwardStatement.resource()) : property);
         }
         if (!conflicts.isEmpty()) {
-            conflict("the reverse values of " + current.type() + " " + statements.subject + " are not the values of the network: " + conflicts, behavior);
+            conflict("the reverse values of " + current.type() + " " + subject + " are not the values of the network: " + conflicts, behavior);
         }
         return new CgmesObjectChange(current, new CgmesObject(current.subject(), current.type(), targetProperties));
-    }
-
-    /**
-     * Why the import does not support the statements of a subject, or null.
-     */
-    private static String unsupportedReason(SubjectStatements statements, CurrentObjects currentObjects) {
-        String subject = statements.subject;
-        if (statements.reverseTypes.isEmpty() && !statements.forwardTypes.isEmpty()) {
-            return "the difference adds the object " + subject + " of class " + statements.forwardTypes.get(0);
-        }
-        if (!statements.reverseTypes.isEmpty() && statements.forwardTypes.isEmpty()) {
-            return "the difference removes the object " + subject + " of class " + statements.reverseTypes.get(0);
-        }
-        CgmesObject current = currentObjects.get(subject);
-        if (current == null) {
-            return currentObjects.knows(subject)
-                ? "the SSH export of the network writes no object " + subject
-                : "the network has no object " + subject;
-        }
-        List<String> forms = currentObjects.subjectsOf(current);
-        if (forms.size() > 1) {
-            return "the difference gives the object " + current.subject() + " with more than one subject: " + forms;
-        }
-        Set<String> types = new LinkedHashSet<>(statements.reverseTypes);
-        types.addAll(statements.forwardTypes);
-        if (!types.isEmpty() && !types.equals(Set.of(current.type()))) {
-            return "the difference gives the class " + types + " to the object " + subject + ", but its class in the network is " + current.type();
-        }
-        Map<String, CgmesProperty> currentProperties = new HashMap<>();
-        current.properties().forEach(property -> currentProperties.put(property.predicate(), property));
-        String reason = unsupportedStatementsReason(statements.reverse, current.type(), currentProperties);
-        if (reason == null) {
-            reason = unsupportedStatementsReason(statements.forward, current.type(), currentProperties);
-        }
-        if (reason != null) {
-            return reason;
-        }
-        Set<String> forwardPredicates = byPredicate(statements.forward).keySet();
-        for (CgmesStatement statement : statements.reverse) {
-            if (!forwardPredicates.contains(statement.predicate())) {
-                return "the difference removes the value of " + current.type() + " " + subject + " " + statement.predicate() + " and gives no new value";
-            }
-        }
-        List<CgmesStatement> allStatements = new ArrayList<>(statements.reverse);
-        allStatements.addAll(statements.forward);
-        for (CgmesStatement statement : allStatements) {
-            if (statement.resource() != currentProperties.get(statement.predicate()).resource()) {
-                return "the value " + statement.object() + " of " + current.type() + " " + subject + " " + statement.predicate()
-                    + (statement.resource() ? " is a resource, but the export writes a literal" : " is a literal, but the export writes a resource");
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Why the statements of one side of a subject are not supported, or null.
-     */
-    private static String unsupportedStatementsReason(List<CgmesStatement> statements, String type, Map<String, CgmesProperty> currentProperties) {
-        Set<String> predicates = new LinkedHashSet<>();
-        for (CgmesStatement statement : statements) {
-            if (!currentProperties.containsKey(statement.predicate())) {
-                return "the SSH export writes no property " + statement.predicate() + " for " + type + " " + statement.subject();
-            }
-            if (!predicates.add(statement.predicate())) {
-                return "the difference gives more than one value to " + type + " " + statement.subject() + " " + statement.predicate();
-            }
-        }
-        return null;
-    }
-
-    private static Map<String, CgmesStatement> byPredicate(List<CgmesStatement> statements) {
-        Map<String, CgmesStatement> byPredicate = new LinkedHashMap<>();
-        statements.forEach(statement -> byPredicate.put(statement.predicate(), statement));
-        return byPredicate;
     }
 
     /**
@@ -443,120 +320,5 @@ public final class CgmesDifferenceImport {
             throw new PowsyblException(message);
         }
         LOGGER.warn("{}. The plan keeps the forward values", message);
-    }
-
-    /**
-     * The current objects of the subjects of a difference, from the partial SSH export of the network.
-     */
-    private static final class CurrentObjects {
-
-        private final Map<String, CgmesObject> objectsBySubject = new HashMap<>();
-        private final Set<String> knownSubjects = new LinkedHashSet<>();
-        private final Map<String, List<String>> differenceSubjects = new HashMap<>();
-
-        /**
-         * Find the identifiable of each subject, then export the SSH objects of these identifiables once.
-         */
-        static CurrentObjects of(Network network, CgmesExportContext context, Set<String> subjects) {
-            CurrentObjects currentObjects = new CurrentObjects();
-            Set<Identifiable<?>> identifiables = new LinkedHashSet<>();
-            Map<String, Identifiable<?>> identifiablesByCgmesId = null;
-            for (String subject : subjects) {
-                List<String> ids = ids(subject);
-                Identifiable<?> identifiable = ids.stream().map(network::getIdentifiable).filter(Objects::nonNull).findFirst().orElse(null);
-                if (identifiable == null) {
-                    if (identifiablesByCgmesId == null) {
-                        identifiablesByCgmesId = identifiablesByCgmesId(network);
-                    }
-                    identifiable = ids.stream().map(identifiablesByCgmesId::get).filter(Objects::nonNull).findFirst().orElse(null);
-                }
-                if (identifiable != null) {
-                    identifiables.add(identifiable);
-                    currentObjects.knownSubjects.add(subject);
-                }
-            }
-            context.setSshExportedIdentifiables(identifiables);
-            SteadyStateHypothesisExport.export(network, cgmesObject -> currentObjects.objectsBySubject.put(cgmesObject.subject(), cgmesObject), context);
-            for (String subject : subjects) {
-                CgmesObject cgmesObject = currentObjects.get(subject);
-                if (cgmesObject != null) {
-                    currentObjects.differenceSubjects.computeIfAbsent(cgmesObject.subject(), k -> new ArrayList<>()).add(subject);
-                }
-            }
-            return currentObjects;
-        }
-
-        /**
-         * The possible ids of a subject: the subject with and without its first "_", then the same ids decoded as a URL.
-         */
-        private static List<String> ids(String subject) {
-            Set<String> ids = new LinkedHashSet<>();
-            for (String id : List.of(subject, decode(subject))) {
-                ids.add(id);
-                ids.add(id.startsWith("_") ? id.substring(1) : "_" + id);
-            }
-            return List.copyOf(ids);
-        }
-
-        /**
-         * The subject decoded as a URL, or the subject if it is not a valid URL encoding.
-         */
-        private static String decode(String subject) {
-            try {
-                return URLDecoder.decode(subject, StandardCharsets.UTF_8);
-            } catch (IllegalArgumentException e) {
-                return subject;
-            }
-        }
-
-        /**
-         * The identifiables by the CGMES ids of their regulating control, their generating unit and their tap changers.
-         */
-        private static Map<String, Identifiable<?>> identifiablesByCgmesId(Network network) {
-            Map<String, Identifiable<?>> identifiablesByCgmesId = new HashMap<>();
-            for (Identifiable<?> identifiable : network.getIdentifiables()) {
-                for (String property : List.of(Conversion.PROPERTY_REGULATING_CONTROL, Conversion.PROPERTY_GENERATING_UNIT)) {
-                    if (identifiable.hasProperty(property)) {
-                        identifiablesByCgmesId.putIfAbsent(identifiable.getProperty(property), identifiable);
-                    }
-                }
-                if (identifiable.getExtensionByName(CgmesTapChangers.NAME) instanceof CgmesTapChangers<?> tapChangers) {
-                    for (CgmesTapChanger tapChanger : tapChangers.getTapChangers()) {
-                        identifiablesByCgmesId.putIfAbsent(tapChanger.getId(), identifiable);
-                        if (tapChanger.getControlId() != null) {
-                            identifiablesByCgmesId.putIfAbsent(tapChanger.getControlId(), identifiable);
-                        }
-                    }
-                }
-            }
-            return identifiablesByCgmesId;
-        }
-
-        /**
-         * The current object of the subject, or null if the export writes no object with one of the ids of the subject.
-         */
-        CgmesObject get(String subject) {
-            for (String id : ids(subject)) {
-                CgmesObject cgmesObject = objectsBySubject.get(id);
-                if (cgmesObject != null) {
-                    return cgmesObject;
-                }
-            }
-            return null;
-        }
-
-        /**
-         * The subjects of the difference that give the current object, in the order of the difference.
-         */
-        List<String> subjectsOf(CgmesObject current) {
-            return differenceSubjects.get(current.subject());
-        }
-
-        /**
-         * True if the network has an identifiable of the subject.
-         */
-        boolean knows(String subject) {
-            return knownSubjects.contains(subject);
-        }
     }
 }

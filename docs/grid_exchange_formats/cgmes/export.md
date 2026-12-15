@@ -353,6 +353,19 @@ You can also write a subset of the objects:
 new SteadyStateHypothesisWriter(writer, context).writeObjects(network, model, objects);
 ```
 
+To write a partial SSH file from statements made by another tool, without a recorder, give them to the context instead of the exported identifiables.
+`SteadyStateHypothesisExport.export` and `write` then use the objects of `CgmesObject.fromStatements`, with no data of the network:
+
+```java
+CgmesExportContext context = new CgmesExportContext(network).setSshStatements(statements);
+SteadyStateHypothesisExport.write(network, writer, context, model);
+```
+
+- Each subject must have one `rdf:type` statement, which gives its class.
+- The file contains only the given properties. Give all the SSH properties of each object, as `SteadyStateHypothesisExport.export` does.
+  The network update reads some properties together, for example `p` and `q`, and ignores the two values if one of them is missing.
+- A context has only one input of the changes: `setSshStatements` fails if the exported identifiables are set, and the reverse.
+
 ### Apply a partial SSH file
 
 The receiver applies a partial SSH file with the network update.
@@ -476,6 +489,31 @@ You can also write a difference that you build or filter. As in `write`, the exp
 ```java
 new SteadyStateHypothesisWriter(writer, context).writeDifference(network, model, difference);
 ```
+
+### Difference of statements
+
+To export the difference of reverse and forward statements made by another tool, without a recorder, give them to the context instead of the events.
+`SteadyStateHypothesisExport.exportDifference` and `write` then use the statements:
+
+```java
+CgmesExportContext context = new CgmesExportContext(network)
+    .setSshDifferenceStatements(reverse, forward, UnsupportedChangeBehavior.FAIL);
+SteadyStateHypothesisExport.write(network, writer, context, model);
+```
+
+- The statements need no `rdf:type`. The class of each subject is the class of its object in the partial SSH export of the network,
+  with a default `CgmesExportContext` of the network.
+- A property that the statements do not give gets the value of the network on the two sides. Thus the objects are complete, as in `exportDifference`.
+  The network can be in the state before or after the changes: a property that does not change has the same value in the two states.
+- Each forward value must have its reverse value, and each reverse value its forward value.
+- An object that is the same before and after the changes is not in the difference.
+- A context has only one input of the changes: `setSshDifferenceStatements` fails if the events or another input are set, and the reverse.
+
+The difference supports only the objects and the properties that the partial SSH export writes,
+with one value for each property, as a literal or a resource as the export writes it.
+It does not support an added or a removed object.
+`UnsupportedChangeBehavior` applies to the other content: `FAIL` throws an exception, and `IGNORE` leaves the subject out of the difference.
+The statements of `CgmesDifference.reverseStatements` and `forwardStatements` give the same difference, if the export of this difference used a default `CgmesExportContext`.
 
 ## Topology kind
 
