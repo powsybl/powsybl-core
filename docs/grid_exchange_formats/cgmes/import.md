@@ -125,7 +125,8 @@ Thus the same difference does not apply two times.
 ### Conflicts and unsupported content
 
 The plan compares each reverse value with the current value of the network.
-If they are not equal, the change is a conflict. A forward value without a reverse value is also a conflict.
+If they are not equal, the change is a conflict. Two decimal numbers with the same value are equal, for example `600` and `600.0`, or `-0` and `0`.
+The comparison has no tolerance: `1e-12` is not equal to `0`. A forward value without a reverse value is also a conflict.
 A conflict shows that the network is not in the state of the sender before the changes.
 
 `UnsupportedChangeBehavior` tells what to do with a conflict or with unsupported content:
@@ -146,7 +147,7 @@ The update sets the state variables of all the elements again, also of the eleme
 The apply records the events of the update. The apply fails in these cases:
 - The SSH update throws an exception.
 - The partial SSH export of the network does not give the target values. The SSH update ignores some values with no exception, for example a tap step out of range.
-  The comparison is on the text of the values: a target step `2.0` does not match the exported step `2`.
+  The comparison is the same as for the conflicts: a target step `2.0` matches the exported step `2`.
 
 If the apply fails, it sets back the old value of each event with the IIDM setters.
 It also sets back the case date, the forecast distance, the CGMES metadata and the voltages of the buses.
