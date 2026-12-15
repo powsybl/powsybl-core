@@ -20,8 +20,12 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import java.io.InputStream;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -190,7 +194,9 @@ public final class CgmesDifferenceXmlReader {
 
     private static ZonedDateTime parseDateTime(String name, String value) {
         try {
-            return ZonedDateTime.parse(value.trim());
+            // As the CGMES import, a date and time without a zone is in UTC
+            TemporalAccessor dateTime = DateTimeFormatter.ISO_DATE_TIME.parseBest(value.trim(), ZonedDateTime::from, LocalDateTime::from);
+            return dateTime instanceof ZonedDateTime zonedDateTime ? zonedDateTime : ZonedDateTime.of((LocalDateTime) dateTime, ZoneOffset.UTC);
         } catch (DateTimeParseException e) {
             throw new CgmesModelException("The " + name + " of a difference model must be a date and time, not " + value);
         }
