@@ -17,6 +17,8 @@ import com.powsybl.cgmes.conversion.naming.NamingStrategy;
 import com.powsybl.cgmes.conversion.naming.NamingStrategyFactory;
 import com.powsybl.cgmes.extensions.*;
 import com.powsybl.cgmes.model.*;
+import com.powsybl.cgmes.model.statement.CgmesStatement;
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.Identifiable;
@@ -87,6 +89,7 @@ public class CgmesExportContext {
     private boolean updateDependencies = UPDATE_DEPENDENCIES_DEFAULT_VALUE;
     private boolean exportEquipment = false;
     private Collection<Identifiable<?>> sshExportedIdentifiables;
+    private List<CgmesStatement> sshStatements;
     private boolean encodeIds = ENCODE_IDS_DEFAULT_VALUE;
     private final Map<Double, BaseVoltageSource> baseVoltageMapping = new HashMap<>();
     private final Map<String, GeographicalRegionEq> regionsById = new HashMap<>();
@@ -356,12 +359,43 @@ public class CgmesExportContext {
     }
 
     /**
-     * If true, the SSH export only writes the SSH data of the exported identifiables.
+     * If true, the SSH export only writes the SSH data of the exported identifiables, or the objects of the SSH statements.
      * If false (the default), it writes the SSH data of all the network.
-     * It is true when the exported identifiables are set.
+     * It is true when the exported identifiables or the SSH statements are set.
      */
     public boolean isPartialSshExport() {
-        return sshExportedIdentifiables != null;
+        return sshExportedIdentifiables != null || sshStatements != null;
+    }
+
+    /**
+     * The statements whose objects the partial SSH export writes, made by any tool.
+     * The list is empty if they are not set.
+     */
+    public List<CgmesStatement> getSshStatements() {
+        return hasSshStatements() ? sshStatements : List.of();
+    }
+
+    boolean hasSshStatements() {
+        return sshStatements != null;
+    }
+
+    /**
+     * Set the statements whose objects the SSH export writes, and make the SSH export partial.
+     * The export groups them with {@link com.powsybl.cgmes.model.statement.CgmesObject#fromStatements}.
+     * The context keeps a copy of the collection, in the same order.
+     *
+     * @throws PowsyblException if the exported identifiables are set
+     */
+    public CgmesExportContext setSshStatements(Collection<CgmesStatement> sshStatements) {
+        checkOnlyOneSshInput(sshExportedIdentifiables != null);
+        this.sshStatements = List.copyOf(Objects.requireNonNull(sshStatements));
+        return this;
+    }
+
+    private static void checkOnlyOneSshInput(boolean otherInputIsSet) {
+        if (otherInputIsSet) {
+            throw new PowsyblException("The context has more than one input of the SSH changes: set only one of them");
+        }
     }
 
     /**
@@ -375,8 +409,11 @@ public class CgmesExportContext {
     /**
      * Set the identifiables whose SSH data is exported, and make the SSH export partial.
      * The context keeps a copy of the collection, in the same order.
+     *
+     * @throws PowsyblException if the SSH statements are set
      */
     public CgmesExportContext setSshExportedIdentifiables(Collection<? extends Identifiable<?>> sshExportedIdentifiables) {
+        checkOnlyOneSshInput(sshStatements != null);
         this.sshExportedIdentifiables = List.copyOf(Objects.requireNonNull(sshExportedIdentifiables));
         return this;
     }
