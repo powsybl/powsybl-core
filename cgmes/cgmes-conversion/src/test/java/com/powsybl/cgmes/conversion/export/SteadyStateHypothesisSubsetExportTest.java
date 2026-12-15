@@ -8,12 +8,15 @@
 package com.powsybl.cgmes.conversion.export;
 
 import com.powsybl.cgmes.conversion.CgmesExport;
+import com.powsybl.cgmes.conversion.CgmesImport;
 import com.powsybl.cgmes.extensions.CgmesMetadataModelsAdder;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.cgmes.model.statement.CgmesObject;
 import com.powsybl.cgmes.model.statement.CgmesProperty;
+import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.extensions.ActivePowerControlAdder;
@@ -32,7 +35,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZonedDateTime;
@@ -311,6 +316,99 @@ class SteadyStateHypothesisSubsetExportTest {
         new SteadyStateHypothesisWriter(XmlUtil.initializeWriter(true, "    ", subset), context).writeObjects(network, model, terminals);
         assertFalse(terminals.isEmpty());
         assertEquals(terminals.stream().map(SteadyStateHypothesisSubsetExportTest::sshObject).toList(), sshObjects(subset.toString()));
+    }
+
+    @Test
+    void statementsOfTheExportGiveTheSameFile() throws XMLStreamException {
+        Network network = cgmesRoundTrip(EurostagTutorialExample1Factory.create());
+        CgmesExportContext context = new CgmesExportContext(network)
+            .setSshExportedIdentifiables(List.of(network.getGenerators().iterator().next(), network.getLoads().iterator().next()));
+        context.setModelCreated(ZonedDateTime.parse("2026-12-15T10:00:00Z"));
+        CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, false);
+
+        // The flat statements of the export, as another tool gives them
+        List<CgmesObject> objects = new ArrayList<>();
+        SteadyStateHypothesisExport.export(network, objects::add, context);
+        List<CgmesStatement> statements = objects.stream().flatMap(o -> o.statements().stream()).toList();
+        CgmesExportContext statementsContext = new CgmesExportContext(network).setSshStatements(statements);
+        statementsContext.setModelCreated(ZonedDateTime.parse("2026-12-15T10:00:00Z"));
+        assertTrue(statementsContext.isPartialSshExport());
+        assertEquals(statements, statementsContext.getSshStatements());
+
+        List<CgmesObject> statementsObjects = new ArrayList<>();
+        SteadyStateHypothesisExport.export(network, statementsObjects::add, statementsContext);
+        assertEquals(objects, statementsObjects);
+
+        StringWriter stringWriter = new StringWriter();
+        SteadyStateHypothesisExport.write(network, XmlUtil.initializeWriter(true, "    ", stringWriter), statementsContext, model);
+        StringWriter expected = new StringWriter();
+        SteadyStateHypothesisExport.write(network, XmlUtil.initializeWriter(true, "    ", expected), context, model);
+        assertEquals(expected.toString(), stringWriter.toString());
+    }
+
+    @Test
+    void contextHasOnlyOneInputOfTheChanges() {
+        Network network = EurostagTutorialExample1Factory.create();
+        List<CgmesStatement> statements = List.of(new CgmesStatement("LOAD", CgmesStatement.TYPE, "EnergyConsumer", true));
+        String message = "The context has more than one input of the SSH changes: set only one of them";
+
+        CgmesExportContext withIdentifiables = new CgmesExportContext(network).setSshExportedIdentifiables(List.of(network.getLoad("LOAD")));
+        assertEquals(message, assertThrows(PowsyblException.class, () -> withIdentifiables.setSshStatements(statements)).getMessage());
+        CgmesExportContext withStatements = new CgmesExportContext(network).setSshStatements(statements);
+        List<Identifiable<?>> load = List.of(network.getLoad("LOAD"));
+        assertEquals(message, assertThrows(PowsyblException.class, () -> withStatements.setSshExportedIdentifiables(load)).getMessage());
+        assertTrue(new CgmesExportContext(network).getSshStatements().isEmpty());
+    }
+
+    /**
+     * Another tool gives the statements of the changed load object. The receiver applies the partial SSH with the previous values.
+     * It applies a complete object. It ignores an object with only the changed property, because it reads p and q together.
+     */
+    @Test
+    void partialSshOfStatementsIsAppliedByTheUpdateOnlyWithCompleteObjects() throws IOException, XMLStreamException {
+        MemDataSource cgmes = cgmesFiles(EurostagTutorialExample1Factory.create());
+        Network sender = Network.read(cgmes);
+        Load load = sender.getLoads().iterator().next();
+        double p0 = load.getP0();
+        load.setP0(p0 + 10);
+        CgmesExportContext context = new CgmesExportContext(sender).setSshExportedIdentifiables(List.of(load));
+        List<CgmesObject> objects = new ArrayList<>();
+        SteadyStateHypothesisExport.export(sender, objects::add, context);
+        CgmesObject loadObject = objects.stream()
+            .filter(o -> o.properties().stream().anyMatch(property -> property.predicate().equals("EnergyConsumer.p")))
+            .findFirst().orElseThrow();
+        CgmesStatement type = new CgmesStatement(loadObject.subject(), CgmesStatement.TYPE, loadObject.type(), true);
+        List<CgmesStatement> onlyP = List.of(type, loadObject.statements().stream()
+            .filter(statement -> statement.predicate().equals("EnergyConsumer.p")).findFirst().orElseThrow());
+
+        // The file contains only the given property
+        MemDataSource onlyPFile = partialSsh(sender, onlyP);
+        List<SshObject> written = sshObjects(new String(onlyPFile.getData("partial_SSH.xml"), StandardCharsets.UTF_8));
+        assertEquals(1, written.size());
+        assertTrue(written.get(0).content().contains("EnergyConsumer.p"));
+        assertFalse(written.get(0).content().contains("EnergyConsumer.q"));
+
+        Network receiver = Network.read(cgmes);
+        receiver.update(onlyPFile, previousValues());
+        assertEquals(p0, receiver.getLoad(load.getId()).getP0());
+
+        Network completeReceiver = Network.read(cgmes);
+        completeReceiver.update(partialSsh(sender, loadObject.statements()), previousValues());
+        assertEquals(iidmData(sender), iidmData(completeReceiver));
+    }
+
+    private static MemDataSource partialSsh(Network network, List<CgmesStatement> statements) throws IOException, XMLStreamException {
+        MemDataSource partialSsh = new MemDataSource();
+        try (OutputStream os = partialSsh.newOutputStream("partial_SSH.xml", false)) {
+            SteadyStateHypothesisExport.write(network, XmlUtil.initializeWriter(true, "    ", os), new CgmesExportContext(network).setSshStatements(statements));
+        }
+        return partialSsh;
+    }
+
+    private static Properties previousValues() {
+        Properties properties = new Properties();
+        properties.put(CgmesImport.USE_PREVIOUS_VALUES_DURING_UPDATE, "true");
+        return properties;
     }
 
     // The object as the XML writer writes it, in the form of sshObjects
