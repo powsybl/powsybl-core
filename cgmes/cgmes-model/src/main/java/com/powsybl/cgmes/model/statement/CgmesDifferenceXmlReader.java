@@ -104,6 +104,7 @@ public final class CgmesDifferenceXmlReader {
         return model;
     }
 
+    // The values of the header while the reader reads them. CgmesMetadataModel has no field for the scenario time and the creation time
     private static final class Header {
         private final String id;
         private ZonedDateTime scenarioTime;
