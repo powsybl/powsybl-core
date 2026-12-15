@@ -126,6 +126,9 @@ class SteadyStateHypothesisDifferenceFromStatementsTest {
         List<CgmesStatement> statements = List.of(new CgmesStatement("GEN", "RotatingMachine.p", "-607", false));
 
         assertTrue(differenceOf(network, statements, statements, FAIL).changes().isEmpty());
+        // The same number in another lexical form
+        List<CgmesStatement> otherForm = List.of(new CgmesStatement("GEN", "RotatingMachine.p", "-607.0", false));
+        assertTrue(differenceOf(network, statements, otherForm, FAIL).changes().isEmpty());
     }
 
     @Test
