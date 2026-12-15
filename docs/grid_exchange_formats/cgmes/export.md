@@ -353,6 +353,19 @@ You can also write a subset of the objects:
 new SteadyStateHypothesisWriter(writer, context).writeObjects(network, model, objects);
 ```
 
+To write a partial SSH file from statements made by another tool, without a recorder, give them to the context instead of the exported identifiables.
+`SteadyStateHypothesisExport.export` and `write` then use the objects of `CgmesObject.fromStatements`, with no data of the network:
+
+```java
+CgmesExportContext context = new CgmesExportContext(network).setSshStatements(statements);
+SteadyStateHypothesisExport.write(network, writer, context, model);
+```
+
+- Each subject must have one `rdf:type` statement, which gives its class.
+- The file contains only the given properties. Give all the SSH properties of each object, as `SteadyStateHypothesisExport.export` does.
+  The network update reads some properties together, for example `p` and `q`, and ignores the two values if one of them is missing.
+- A context has only one input of the changes: `setSshStatements` fails if the exported identifiables are set, and the reverse.
+
 ### Apply a partial SSH file
 
 The receiver applies a partial SSH file with the network update.
