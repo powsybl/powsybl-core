@@ -16,6 +16,8 @@ import com.powsybl.cgmes.model.statement.CgmesDifference;
 import com.powsybl.cgmes.model.statement.CgmesObject;
 import com.powsybl.cgmes.model.statement.CgmesObjectChange;
 import com.powsybl.cgmes.model.statement.CgmesObjectSink;
+import com.powsybl.cgmes.model.statement.CgmesProperty;
+import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.cgmes.model.statement.DeferredCgmesObjectSink;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
@@ -72,7 +74,7 @@ public final class SteadyStateHypothesisExport {
 
     /**
      * Write the SSH file of the network. The header contains the metadata of the given model.
-     * If the context has the events of a difference, the file is a difference model of the recorded changes,
+     * If the context has the events or the statements of a difference, the file is a difference model of the changes,
      * and the given model is its header: set its id, its superseded model and its dependencies before the call.
      * Else the file is a full model, complete or partial.
      */
@@ -123,25 +125,34 @@ public final class SteadyStateHypothesisExport {
     }
 
     /**
-     * Get the difference of the SSH data of the recorded changes of the context, without the XML of the file.
+     * Get the difference of the SSH data of the changes of the context, without the XML of the file.
      * {@link #write} writes this difference.
      * <ul>
-     *     <li>The changed identifiables are the ones of {@link SshExportedIdentifiables#fromEvents}.</li>
-     *     <li>For each CGMES object of these identifiables, the reverse is the object before the changes,
-     *     calculated from the old values of the events, and the forward is the object of the network now.</li>
-     *     <li>An object that is the same before and after the changes ({@link CgmesObject#sameAs}) is not in the difference.</li>
-     *     <li>An identifiable is not supported if an old value that it needs is unknown,
-     *     or if its objects before and after the changes are not the same objects. The behavior of the context
-     *     tells what to do with it: fail, or leave it out of the difference.</li>
+     *     <li>With the events of {@link CgmesExportContext#setSshDifferenceEvents}, the reverse objects come from the old values of the events,
+     *     and the forward objects from the network.</li>
+     *     <li>With the statements of {@link CgmesExportContext#setSshDifferenceStatements}, the objects are the ones of the network
+     *     with the values of the statements.</li>
      * </ul>
+     * An object that is the same before and after the changes ({@link CgmesObject#sameAs}) is not in the difference.
      *
-     * @throws PowsyblException if the context has no events of a difference, or with
+     * @throws PowsyblException if the context has no events or statements of a difference, or with
      * {@link SshExportedIdentifiables.UnsupportedChangeBehavior#FAIL}, at the first unsupported change
      */
     public static CgmesDifference exportDifference(Network network, CgmesExportContext context) {
         if (!context.isSshDifferenceExport()) {
-            throw new PowsyblException("The context has no events of an SSH difference");
+            throw new PowsyblException("The context has no events or statements of an SSH difference");
         }
+        CgmesDifference difference;
+        if (context.hasSshDifferenceStatements()) {
+            difference = differenceOf(network, context.getSshDifferenceReverseStatements(), context.getSshDifferenceForwardStatements(),
+                context.getSshDifferenceUnsupportedChangeBehavior());
+        } else {
+            difference = differenceOfEvents(network, context);
+        }
+        return difference;
+    }
+
+    private static CgmesDifference differenceOfEvents(Network network, CgmesExportContext context) {
         List<NetworkEvent> events = context.getSshDifferenceEvents();
         SshExportedIdentifiables.UnsupportedChangeBehavior behavior = context.getSshDifferenceUnsupportedChangeBehavior();
         Set<Identifiable<?>> identifiables = SshExportedIdentifiables.fromEvents(network, events, behavior);
@@ -167,6 +178,61 @@ public final class SteadyStateHypothesisExport {
             }
         }
         return new CgmesDifference(changes);
+    }
+
+    // The difference of the reverse and forward statements, with the class and the other values of the network
+    private static CgmesDifference differenceOf(Network network, List<CgmesStatement> reverse, List<CgmesStatement> forward,
+                                                SshExportedIdentifiables.UnsupportedChangeBehavior behavior) {
+        SshDifferenceStatements statements = SshDifferenceStatements.of(network, reverse, forward);
+        List<CgmesObjectChange> changes = new ArrayList<>();
+        for (String subject : statements.subjects()) {
+            String reason = statements.unsupportedReason(subject);
+            if (reason == null) {
+                reason = forwardValueWithoutReverseValueReason(subject, statements);
+            }
+            if (reason == null) {
+                CgmesObject current = statements.current(subject);
+                CgmesObjectChange change = new CgmesObjectChange(withValues(current, statements.reverse(subject)),
+                    withValues(current, statements.forward(subject)));
+                if (!change.reverse().sameAs(change.forward())) {
+                    changes.add(change);
+                }
+            } else {
+                String message = "The statements can not be exported to an SSH difference: " + reason + ". " + SSH_DIFFERENCE_DOC;
+                if (behavior == SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL) {
+                    throw new PowsyblException(message);
+                }
+                LOG.warn("{}", message);
+            }
+        }
+        return new CgmesDifference(changes);
+    }
+
+    /**
+     * Why a forward value of the subject has no reverse value, or null.
+     */
+    private static String forwardValueWithoutReverseValueReason(String subject, SshDifferenceStatements statements) {
+        String reason = null;
+        Map<String, CgmesStatement> reverse = statements.reverse(subject);
+        for (CgmesStatement statement : statements.forward(subject).values()) {
+            if (reason == null && !reverse.containsKey(statement.predicate())) {
+                reason = "the difference gives a new value to " + statements.current(subject).type() + " " + subject + " " + statement.predicate()
+                    + " and gives no reverse value";
+            }
+        }
+        return reason;
+    }
+
+    /**
+     * The given object with the values of the given statements.
+     */
+    private static CgmesObject withValues(CgmesObject cgmesObject, Map<String, CgmesStatement> statements) {
+        List<CgmesProperty> properties = new ArrayList<>();
+        for (CgmesProperty property : cgmesObject.properties()) {
+            CgmesStatement statement = statements.get(property.predicate());
+            properties.add(statement != null ? new CgmesProperty(property.predicate(), statement.object(), statement.resource()) : property);
+        }
+        return new CgmesObject(cgmesObject.subject(), cgmesObject.type(), properties);
     }
 
     /**
