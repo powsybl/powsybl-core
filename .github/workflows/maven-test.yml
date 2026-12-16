@@ -6,7 +6,9 @@ on:
       - 'perf/2817_ci_mvn_test'
   pull_request:
 
-permissions: {}
+permissions:
+  contents: read
+  actions: write
 
 jobs:
   bench:
@@ -45,7 +47,7 @@ jobs:
           path: timing-${{ matrix.comparison_type }}-${{ matrix.run }}.txt
 
   summarize:
-    name: Merge timings
+    name: timings
     needs: bench
     runs-on: ubuntu-latest
     steps:
