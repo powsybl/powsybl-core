@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 import java.io.IOException;
+import java.util.OptionalInt;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -215,5 +216,33 @@ class ShuntCompensatorsValidationTest extends AbstractValidationTest {
                 Arguments.of(0.011, false),  // |q| > threshold
                 Arguments.of(-0.011, false)  // |q| > threshold
         );
+    }
+
+    @Test
+    void checkShuntUsesSolvedSectionCountWhenPresent() {
+        // Use solvedSectionCount for expectedQ when present
+        int inputSectionCount = 0;
+        int solvedSectionCount = 1;
+        double expectedQFromSolved = -B_PER_SECTION * solvedSectionCount * V * V;
+
+        when(shunt.getSectionCount()).thenReturn(inputSectionCount);
+        when(shunt.findSolvedSectionCount()).thenReturn(OptionalInt.of(solvedSectionCount));
+        when(shuntTerminal.getQ()).thenReturn(expectedQFromSolved);
+        // check shunt is connected
+        assertNotNull(shuntTerminal.getBusView().getBus());
+
+        assertTrue(ShuntCompensatorsValidation.checkShunt(shunt, strictConfig, NullWriter.INSTANCE));
+    }
+
+    @Test
+    void checkShuntFallsBackToSectionCountWhenSolvedMissing() {
+        // Falls back to sectionCount when solvedSectionCount is missing
+        when(shunt.getSectionCount()).thenReturn(CURRENT_SECTION_COUNT);
+        when(shunt.findSolvedSectionCount()).thenReturn(OptionalInt.empty());
+        when(shuntTerminal.getQ()).thenReturn(EXPECTED_Q);
+        // check shunt is connected
+        assertNotNull(shuntTerminal.getBusView().getBus());
+
+        assertTrue(ShuntCompensatorsValidation.checkShunt(shunt, strictConfig, NullWriter.INSTANCE));
     }
 }

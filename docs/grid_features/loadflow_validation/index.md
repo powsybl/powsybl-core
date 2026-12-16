@@ -170,6 +170,7 @@ $$
 $$
 \left| Q + \#\text{sections} * B  V^2 \right| < \epsilon
 $$
+`#sections` is `solvedSectionCount` when present (post-loadflow), otherwise `sectionCount`.
 
 Additional condition for disconnected shunts:
 - `Q` must be undefined or equal to `0`
