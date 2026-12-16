@@ -138,6 +138,64 @@ public abstract class AbstractNetworksTest {
     }
 
     @Test
+    public void unsetSolvedValuesOfNodeBreakerNetwork() {
+        Network network = FourSubstationsNodeBreakerFactory.create();
+        BusbarSection busbarSection = network.getBusbarSection("S1VL1_BBS");
+        assertFalse(Double.isNaN(busbarSection.getV()));
+
+        Networks.unsetSolvedValues(network);
+
+        assertEquals(Double.NaN, busbarSection.getV());
+        assertEquals(Double.NaN, busbarSection.getAngle());
+
+        Line line = network.getLine("LINE_S2S3");
+        assertEquals(Double.NaN, line.getTerminal1().getP());
+        assertEquals(Double.NaN, line.getTerminal2().getP());
+        assertEquals(Double.NaN, line.getTerminal1().getQ());
+        assertEquals(Double.NaN, line.getTerminal2().getQ());
+
+        Load load = network.getLoad("LD1");
+        assertEquals(Double.NaN, load.getTerminal().getP());
+        assertEquals(Double.NaN, load.getTerminal().getQ());
+    }
+
+    @Test
+    public void unsetSolvedValuesOfIsolatedBusbarSection() {
+        Network network = FourSubstationsNodeBreakerFactory.create();
+        BusbarSection busbarSection = network.getVoltageLevel("S1VL1").getNodeBreakerView().newBusbarSection()
+                .setId("ISOLATED_BBS")
+                .setNode(100)
+                .add();
+        // no switch connects the busbar section, so it has a bus in the bus/breaker view only
+        assertNull(busbarSection.getTerminal().getBusView().getBus());
+        busbarSection.getTerminal().getBusBreakerView().getBus().setV(225).setAngle(2);
+        assertEquals(225, busbarSection.getV());
+        assertEquals(2, busbarSection.getAngle());
+
+        Networks.unsetSolvedValues(network);
+
+        assertEquals(Double.NaN, busbarSection.getV());
+        assertEquals(Double.NaN, busbarSection.getAngle());
+    }
+
+    @Test
+    public void unsetSolvedValuesOfIsolatedBus() {
+        Network network = EurostagTutorialExample1Factory.createWithLFResults();
+        VoltageLevel voltageLevel = network.getVoltageLevel("VLGEN");
+        Bus bus = voltageLevel.getBusBreakerView().newBus()
+                .setId("ISOLATED_BUS")
+                .add();
+        bus.setV(24).setAngle(2);
+        // no equipment is connected to the bus, so the bus view has no bus for it
+        assertNull(voltageLevel.getBusView().getMergedBus("ISOLATED_BUS"));
+
+        Networks.unsetSolvedValues(network);
+
+        assertEquals(Double.NaN, bus.getV());
+        assertEquals(Double.NaN, bus.getAngle());
+    }
+
+    @Test
     public void unsetDcSolvedValues() {
         Network network = DcDetailedNetworkFactory.createLccMonopoleGroundReturn();
 

@@ -17,6 +17,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.test.BoundaryLineNetworkFactory;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
+import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerFactory;
 import com.powsybl.iidm.network.test.ThreeWindingsTransformerNetworkFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -177,6 +178,30 @@ class StateEstimationProviderTest {
         Bus bus = network.getVoltageLevel("VLGEN").getBusView().getBus(busId);
         assertEquals(24.5, bus.getV(), 1e-12);
         assertEquals(1.5, bus.getAngle(), 1e-12);
+    }
+
+    @Test
+    void theWriterWritesToANodeBreakerNetwork() {
+        Network network = FourSubstationsNodeBreakerFactory.create();
+        Bus bus = network.getBusbarSection("S1VL1_BBS").getTerminal().getBusView().getBus();
+
+        StateEstimationResult result = new StateEstimationResultImpl(
+                network.getVariantManager().getWorkingVariantId(),
+                List.of(),
+                List.of(new StateEstimationResultImpl.BusResultImpl(bus.getId(), "S1VL1", 225.5, 1.5, Double.NaN, Double.NaN)),
+                List.of(new StateEstimationResultImpl.BranchResultImpl("LINE_S2S3", 1.0, 2.0, 3.0, 4.0)),
+                List.of(), List.of(), List.of(), List.of());
+
+        bareProvider().writeResultsToNetwork(network,
+                network.getVariantManager().getWorkingVariantId(), result);
+
+        assertEquals(225.5, bus.getV(), 1e-12);
+        assertEquals(1.5, bus.getAngle(), 1e-12);
+        assertEquals(225.5, network.getBusbarSection("S1VL1_BBS").getV(), 1e-12);
+        assertEquals(1.0, network.getLine("LINE_S2S3").getTerminal1().getP(), 1e-12);
+        assertEquals(4.0, network.getLine("LINE_S2S3").getTerminal2().getQ(), 1e-12);
+        // The result has no entry for LINE_S3S4. The writer removes the P that this line had before the write.
+        assertTrue(Double.isNaN(network.getLine("LINE_S3S4").getTerminal1().getP()));
     }
 
     @Test
