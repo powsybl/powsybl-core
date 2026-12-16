@@ -10,7 +10,7 @@ permissions: {}
 
 jobs:
   bench:
-    name: Ubuntu ${{ matrix.comparison_type }}
+    name: Ubuntu (mvn) - mode ${{ matrix.comparison_type }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -36,9 +36,29 @@ jobs:
         run: |
           ./mvnw -B -Dpowsybl.docker-unit-tests.skip=true \
             -Dpowsybl.test.comparison_type=${{ matrix.comparison_type }} install | tee mvn.log
-          grep 'Total time:' mvn.log | tee timing.txt
+          echo "${{ matrix.comparison_type }} run=${{ matrix.run }} $(grep 'Total time:' mvn.log)" \
+            > timing-${{ matrix.comparison_type }}-${{ matrix.run }}.txt
 
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
         with:
           name: timing-${{ matrix.comparison_type }}-${{ matrix.run }}
-          path: timing.txt
+          path: timing-${{ matrix.comparison_type }}-${{ matrix.run }}.txt
+
+  summarize:
+    name: Merge timings
+    needs: bench
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: timings
+          pattern: timing-*
+          merge-multiple: true
+
+      - name: One file
+        run: cat timings/timing-*.txt | sort > all-timings.txt
+
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: all-timings
+          path: all-timings.txt
