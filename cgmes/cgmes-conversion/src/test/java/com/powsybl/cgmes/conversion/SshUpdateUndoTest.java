@@ -7,10 +7,15 @@
  */
 package com.powsybl.cgmes.conversion;
 
+import com.powsybl.cgmes.conversion.export.CgmesExportContext;
 import com.powsybl.cgmes.conversion.export.CgmesTestModels;
+import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables;
 import com.powsybl.cgmes.conversion.export.SshExportedIdentifiablesTest.Change;
+import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisExport;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
 import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.datasource.MemDataSource;
+import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.events.ExtensionCreationNetworkEvent;
 import com.powsybl.iidm.network.events.ExtensionUpdateNetworkEvent;
@@ -27,12 +32,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import javax.xml.stream.XMLStreamException;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Properties;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import static com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
@@ -52,6 +64,94 @@ class SshUpdateUndoTest {
         undo.undo();
 
         assertEquals(before, CgmesTestModels.xiidm(network));
+    }
+
+    /**
+     * The SSH update of the partial SSH of the sender, then its undo, give the whole XIIDM of the receiver before the update.
+     * A failure of the update is also a case of the undo. The undo fails with the name of an event of the update that has no undo.
+     */
+    private static void assertUndoSetsBackTheUpdate(Network sender, Set<Identifiable<?>> exported, Network receiver, boolean previousValues)
+            throws IOException, XMLStreamException {
+        MemDataSource partialSsh = new MemDataSource();
+        try (OutputStream os = partialSsh.newOutputStream("partial_SSH.xml", false)) {
+            SteadyStateHypothesisExport.write(sender, XmlUtil.initializeWriter(true, "    ", os),
+                new CgmesExportContext(sender).setSshExportedIdentifiables(exported));
+        }
+        Properties parameters = new Properties();
+        parameters.put(CgmesImport.USE_PREVIOUS_VALUES_DURING_UPDATE, String.valueOf(previousValues));
+        String before = CgmesTestModels.xiidm(receiver);
+        SshUpdateUndo undo = SshUpdateUndo.start(receiver);
+        try {
+            receiver.update(partialSsh, parameters);
+        } catch (PowsyblException e) {
+            // The undo sets back the network after a failure of the update
+        }
+        undo.stop();
+        assertNotEquals(before, CgmesTestModels.xiidm(receiver), "The update gives no difference");
+
+        undo.undo();
+
+        assertEquals(before, CgmesTestModels.xiidm(receiver));
+    }
+
+    private static void assertUndoSetsBackTheUpdate(Supplier<Network> networkSupplier, Function<Network, Change> changeBuilder,
+                                                    boolean previousValues) throws IOException, XMLStreamException {
+        // The preparation of the change is part of the CGMES model
+        Network base = networkSupplier.get();
+        changeBuilder.apply(base);
+        MemDataSource model = CgmesTestModels.cgmesFiles(base);
+        Network sender = Network.read(model);
+        Network receiver = Network.read(model);
+        Change change = changeBuilder.apply(sender);
+        changeBuilder.apply(receiver);
+        NetworkEventRecorder recorder = new NetworkEventRecorder();
+        sender.addListener(recorder);
+        change.action().run();
+        sender.removeListener(recorder);
+        assertUndoSetsBackTheUpdate(sender, SshExportedIdentifiables.fromEvents(sender, recorder.getEvents(), FAIL), receiver, previousValues);
+    }
+
+    /**
+     * Each supported change of the partial SSH export. The SSH update of the change gives events that the undo covers.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("com.powsybl.cgmes.conversion.export.SshExportedIdentifiablesTest#supportedChangesWithRoundTrip")
+    void undoSetsBackTheSshUpdateOfASupportedChange(String description, Supplier<Network> networkSupplier, Function<Network, Change> changeBuilder)
+            throws IOException, XMLStreamException {
+        assertUndoSetsBackTheUpdate(networkSupplier, changeBuilder, true);
+    }
+
+    /**
+     * The SSH update sets the reference priority of a generator. The test runs when the reference priorities notify their changes.
+     */
+    @Test
+    void undoSetsBackTheSshUpdateOfAReferencePriority() throws IOException, XMLStreamException {
+        Network notifying = EurostagTutorialExample1Factory.create();
+        NetworkEventRecorder recorder = new NetworkEventRecorder();
+        notifying.addListener(recorder);
+        ReferencePriority.set(notifying.getGenerator("GEN"), 1);
+        ReferencePriority.set(notifying.getGenerator("GEN"), 2);
+        assumeTrue(recorder.getEvents().stream().anyMatch(ExtensionUpdateNetworkEvent.class::isInstance),
+            "The reference priorities do not notify their changes");
+
+        Network base = EurostagTutorialExample1Factory.create();
+        ReferencePriority.set(base.getGenerator("GEN"), 1);
+        MemDataSource model = CgmesTestModels.cgmesFiles(base);
+        Network sender = Network.read(model);
+        Network receiver = Network.read(model);
+        Generator generator = sender.getGenerator("GEN");
+        ReferencePriority.set(generator, 2);
+        assertUndoSetsBackTheUpdate(sender, Set.of(generator), receiver, true);
+    }
+
+    /**
+     * Without the previous values, the update also gives the default values to the objects that the partial SSH does not give.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("com.powsybl.cgmes.conversion.export.SshExportedIdentifiablesTest#supportedChangesWithRoundTrip")
+    void undoSetsBackTheSshUpdateWithTheDefaultValues(String description, Supplier<Network> networkSupplier, Function<Network, Change> changeBuilder)
+            throws IOException, XMLStreamException {
+        assertUndoSetsBackTheUpdate(networkSupplier, changeBuilder, false);
     }
 
     @ParameterizedTest(name = "{0}")
