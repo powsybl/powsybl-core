@@ -50,7 +50,16 @@ public final class SshDifferenceStatements {
      * and export the current objects of these subjects once, with a default {@link CgmesExportContext} of the network.
      */
     public static SshDifferenceStatements of(Network network, List<CgmesStatement> reverse, List<CgmesStatement> forward) {
+        return of(network, new CgmesExportContext(network), reverse, forward);
+    }
+
+    /**
+     * As {@link #of(Network, List, List)}, with a default context of the network that the caller gives.
+     * The method sets the exported identifiables of the context.
+     */
+    public static SshDifferenceStatements of(Network network, CgmesExportContext context, List<CgmesStatement> reverse, List<CgmesStatement> forward) {
         Objects.requireNonNull(network);
+        Objects.requireNonNull(context);
         Objects.requireNonNull(reverse);
         Objects.requireNonNull(forward);
         Map<String, SubjectStatements> statementsBySubject = new LinkedHashMap<>();
@@ -70,7 +79,7 @@ public final class SshDifferenceStatements {
                 statements.reverse.add(statement);
             }
         }
-        CurrentObjects currentObjects = CurrentObjects.of(network, new CgmesExportContext(network), statementsBySubject.keySet());
+        CurrentObjects currentObjects = CurrentObjects.of(network, context, statementsBySubject.keySet());
         return new SshDifferenceStatements(statementsBySubject, currentObjects);
     }
 

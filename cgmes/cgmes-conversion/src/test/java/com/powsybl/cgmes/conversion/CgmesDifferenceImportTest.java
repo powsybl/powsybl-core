@@ -14,6 +14,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.powsybl.cgmes.conversion.export.CgmesExportContext;
 import com.powsybl.cgmes.conversion.export.CgmesExportUtil;
 import com.powsybl.cgmes.conversion.export.CgmesTestModels;
+import com.powsybl.cgmes.conversion.export.SshDifferenceStatements;
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisExport;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
 import com.powsybl.cgmes.extensions.CgmesMetadataModelsAdder;
@@ -50,7 +51,10 @@ import org.slf4j.LoggerFactory;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -711,19 +715,40 @@ class CgmesDifferenceImportTest {
     }
 
     /**
-     * The SSH update ignores a tap step out of range with no exception. The check of the target values finds it.
+     * The target values of the plan that the SSH export of the network does not give after the apply.
+     * The comparison is that of {@link CgmesDifferenceImport#plan}.
+     */
+    private static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
+        List<CgmesStatement> forward = plan.changes().stream().flatMap(change -> change.forwardStatements().stream()).toList();
+        SshDifferenceStatements currentObjects = SshDifferenceStatements.of(network, List.of(), forward);
+        List<String> mismatches = new ArrayList<>();
+        for (CgmesObjectChange change : plan.changes()) {
+            CgmesObject target = change.forward();
+            Map<String, String> values = new HashMap<>();
+            Optional.ofNullable(currentObjects.current(target.subject()))
+                .ifPresent(current -> current.properties().forEach(p -> values.put(p.predicate(), p.object())));
+            for (CgmesProperty property : target.properties()) {
+                if (!CgmesProperty.sameObject(property.object(), values.get(property.predicate()))) {
+                    mismatches.add(target.type() + " " + target.subject() + " " + property.predicate() + ": target " + property.object()
+                        + ", network " + values.get(property.predicate()));
+                }
+            }
+        }
+        return mismatches;
+    }
+
+    /**
+     * The SSH update ignores a tap step out of range with no exception. The check of the target values after the apply finds it.
      */
     @Test
-    void tapStepOutOfRangeLeavesTheNetworkUnchanged() {
+    void tapStepOutOfRangeIsIgnoredWithNoException() {
         String tapChanger = currentObject(network, network.getTwoWindingsTransformer("NHV2_NLOAD"), "RatioTapChanger").subject();
-        String before = CgmesTestModels.xiidm(network);
         CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("99"), FAIL);
 
-        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
+        CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP);
 
-        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RatioTapChanger "
-            + tapChanger + " TapChanger.step: target 99, network 1]. " + APPLY_FAILURE_DOC, e.getMessage());
-        assertEquals(before, CgmesTestModels.xiidm(network));
+        assertEquals(610.0, load.getP0());
+        assertEquals(List.of("RatioTapChanger " + tapChanger + " TapChanger.step: target 99, network 1"), mismatches(network, plan));
     }
 
     @Test
@@ -760,11 +785,12 @@ class CgmesDifferenceImportTest {
      */
     @Test
     void failedApplyEmitsTheEventsOfTheUpdateAndOfTheUndo() {
-        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("99"), FAIL);
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("2"), FAIL);
+        ReportNode failingReportNode = CgmesTestModels.failingReportNode(new PowsyblException("Failure in the update"));
         NetworkEventRecorder recorder = new NetworkEventRecorder();
         network.addListener(recorder);
 
-        assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
+        assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, failingReportNode));
 
         network.removeListener(recorder);
         List<Object> p0Values = recorder.getEvents().stream()
@@ -781,7 +807,8 @@ class CgmesDifferenceImportTest {
      */
     @Test
     void failedUndoIsASuppressedException() {
-        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("99"), FAIL);
+        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("2"), FAIL);
+        ReportNode failingReportNode = CgmesTestModels.failingReportNode(new PowsyblException("Failure in the update"));
         Line line = network.getLines().iterator().next();
         network.addListener(new NetworkListener() {
             @Override
@@ -792,9 +819,9 @@ class CgmesDifferenceImportTest {
             }
         });
 
-        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP));
+        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(network, plan, failingReportNode));
 
-        assertTrue(e.getMessage().contains("the SSH update does not give the target values"), e.getMessage());
+        assertTrue(e.getMessage().contains("the SSH update fails"), e.getMessage());
         assertEquals(1, e.getSuppressed().length);
         assertTrue(e.getSuppressed()[0].getMessage().startsWith("The SSH update can not be undone: the event UpdateNetworkEvent[id=" + line.getId() + ", attribute=r"),
             e.getSuppressed()[0].getMessage());
@@ -831,6 +858,7 @@ class CgmesDifferenceImportTest {
         CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP);
 
         assertEquals(2, network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger().getTapPosition());
+        assertEquals(List.of(), mismatches(network, plan));
     }
 
     /**
@@ -858,10 +886,10 @@ class CgmesDifferenceImportTest {
     }
 
     /**
-     * The active power of all the loads, then a target voltage of -5 for the last generator, that the SSH update ignores.
+     * The active power of all the loads, then a target voltage of -5 for the last generator, that the SSH update ignores with no exception.
      */
     @Test
-    void failureOfTheLastObjectLeavesTheNetworkUnchanged() {
+    void ignoredTargetOfTheLastObjectIsFoundAfterTheApply() {
         Network chain = chainNetwork(20);
         String chainSshModelId = chain.getExtension(CgmesMetadataModels.class).getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElseThrow().getId();
         List<CgmesStatement> reverse = new ArrayList<>();
@@ -877,13 +905,11 @@ class CgmesDifferenceImportTest {
         CgmesDifferenceModel difference = new CgmesDifferenceModel(header(DIFFERENCE_ID, Set.of(chainSshModelId), sshProfile(chain)), null, null, reverse, forward);
         CgmesDifferencePlan plan = CgmesDifferenceImport.plan(chain, difference, FAIL);
         assertEquals(21, plan.changes().size());
-        String before = CgmesTestModels.xiidm(chain);
 
-        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(chain, plan, ReportNode.NO_OP));
+        CgmesDifferenceImport.apply(chain, plan, ReportNode.NO_OP);
 
-        assertEquals("The difference model urn:uuid:difference can not be imported: the SSH update does not give the target values [RegulatingControl "
-            + control.subject() + " RegulatingControl.targetValue: target -5, network " + value(control, TARGET_VALUE) + "]. " + APPLY_FAILURE_DOC,
-            e.getMessage());
-        assertEquals(before, CgmesTestModels.xiidm(chain));
+        assertEquals(95.0, chain.getLoad("L19").getP0());
+        assertEquals(List.of("RegulatingControl " + control.subject() + " RegulatingControl.targetValue: target -5, network " + value(control, TARGET_VALUE)),
+            mismatches(chain, plan));
     }
 }

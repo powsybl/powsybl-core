@@ -144,10 +144,8 @@ Then the SSH update of the CGMES import reads this file with `iidm.import.cgmes.
 Thus the elements without a target object keep their SSH values.
 The update sets the state variables of all the elements again, also of the elements without a change.
 
-The apply records the events of the update. The apply fails in these cases:
-- The SSH update throws an exception.
-- The partial SSH export of the network does not give the target values. The SSH update ignores some values with no exception, for example a tap step out of range.
-  The comparison is the same as for the conflicts: a target step `2.0` matches the exported step `2`.
+The apply records the events of the update. The apply fails if the SSH update throws an exception.
+The SSH update ignores some values with no exception, for example a tap step out of range. The apply does not check these values.
 
 If the apply fails, it sets back the old value of each event with the IIDM setters.
 It also sets back the case date, the forecast distance, the CGMES metadata and the voltages of the buses.
