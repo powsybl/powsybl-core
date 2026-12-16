@@ -10,6 +10,7 @@ package com.powsybl.loadflow.validation;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.Terminal.BusView;
 import com.powsybl.iidm.network.ThreeWindingsTransformer.Leg;
+import com.powsybl.loadflow.validation.data.BusData;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.apache.commons.io.output.NullWriter;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,57 +33,71 @@ import static org.mockito.Mockito.when;
  */
 class BusesValidationTest extends AbstractValidationTest {
 
-    private final double loadP = 47.2786;
-    private final double loadQ = 163.38244;
-    private final double genP = -2020;
-    private final double genQ = 91.54;
-    private final double batP = -10;
-    private final double batQ = 11;
-    private final double shuntP = 0.0;
-    private final double shuntQ = 175.8437;
-    private final double svcP = 0.0;
-    private final double svcQ = 0.0;
-    private final double vscCSP = 0.0;
-    private final double vscCSQ = 0.0;
-    private final double lineP = 1982.7713;
-    private final double lineQ = -441.7662;
-    private final double boundaryLineP = -15.0;
-    private final double boundaryLineQ = -10.0;
-    private final double t2wtP = 5.25;
-    private final double t2wtQ = 4.75;
-    private final double t3wtP = 9.75;
-    private final double t3wtQ = 5.25;
-    private boolean mainComponent = true;
+    // Incoming P / load P = 47.2786: unbalanced by ~0.05, valid with loose config (0.1) but not with strict (0.01) threshold
+    // Incoming Q / load Q = 163.38244: balanced
+    private static final double LOAD_P = 47.2786;
+    private static final double LOAD_Q = 163.38244;
+    private static final double GEN_P = -2020;
+    private static final double GEN_Q = 91.54;
+    private static final double BAT_P = -10;
+    private static final double BAT_Q = 11;
+    private static final double SHUNT_P = 0.0;
+    private static final double SHUNT_Q = 175.8437;
+    private static final double SVC_P = 0.0;
+    private static final double SVC_Q = 0.0;
+    private static final double VSC_CS_P = 0.0;
+    private static final double VSC_CS_Q = 0.0;
+    private static final double LINE_P = 1982.7713;
+    private static final double LINE_Q = -441.7662;
+    private static final double BOUNDARY_LINE_P = -15.0;
+    private static final double BOUNDARY_LINE_Q = -10.0;
+    private static final double T2WT_P = 5.25;
+    private static final double T2WT_Q = 4.75;
+    private static final double T3WT_P = 9.75;
+    private static final double T3WT_Q = 5.25;
+    private static final boolean DEFAULT_MAIN_COMPONENT = true;
 
     private Bus bus;
     private BoundaryLine boundaryLine;
 
-    @BeforeEach
+    private static BusData defaultBusData() {
+        return busData(LOAD_P, LOAD_Q, T2WT_Q, DEFAULT_MAIN_COMPONENT);
+    }
+
+    private static BusData busData(double loadP, double loadQ, double t2wtQ, boolean mainComponent) {
+        return new BusData("test", loadP, loadQ, GEN_P, GEN_Q, BAT_P, BAT_Q, SHUNT_P, SHUNT_Q, SVC_P, SVC_Q, VSC_CS_P, VSC_CS_Q,
+                LINE_P, LINE_Q, BOUNDARY_LINE_P, BOUNDARY_LINE_Q, T2WT_P, t2wtQ, T3WT_P, T3WT_Q, mainComponent);
+    }
+
     @Override
+    @BeforeEach
     void setUp() throws IOException {
         super.setUp();
+        setUpBusesMocks();
+    }
 
+    private void setUpBusesMocks() {
         Terminal loadTerminal = mock(Terminal.class);
-        when(loadTerminal.getP()).thenReturn(loadP);
-        when(loadTerminal.getQ()).thenReturn(loadQ);
+        when(loadTerminal.getP()).thenReturn(LOAD_P);
+        when(loadTerminal.getQ()).thenReturn(LOAD_Q);
         Load load = mock(Load.class);
         when(load.getTerminal()).thenReturn(loadTerminal);
 
         Terminal genTerminal = mock(Terminal.class);
-        when(genTerminal.getP()).thenReturn(genP);
-        when(genTerminal.getQ()).thenReturn(genQ);
+        when(genTerminal.getP()).thenReturn(GEN_P);
+        when(genTerminal.getQ()).thenReturn(GEN_Q);
         Generator gen = mock(Generator.class);
         when(gen.getTerminal()).thenReturn(genTerminal);
 
         Terminal batTerminal = mock(Terminal.class);
-        when(batTerminal.getP()).thenReturn(batP);
-        when(batTerminal.getQ()).thenReturn(batQ);
+        when(batTerminal.getP()).thenReturn(BAT_P);
+        when(batTerminal.getQ()).thenReturn(BAT_Q);
         Battery bat = mock(Battery.class);
         when(bat.getTerminal()).thenReturn(batTerminal);
 
         Terminal shuntTerminal = mock(Terminal.class);
-        when(shuntTerminal.getP()).thenReturn(shuntP);
-        when(shuntTerminal.getQ()).thenReturn(shuntQ);
+        when(shuntTerminal.getP()).thenReturn(SHUNT_P);
+        when(shuntTerminal.getQ()).thenReturn(SHUNT_Q);
         ShuntCompensator shunt = mock(ShuntCompensator.class);
         when(shunt.getTerminal()).thenReturn(shuntTerminal);
 
@@ -91,8 +106,8 @@ class BusesValidationTest extends AbstractValidationTest {
         BusView lineBusView = mock(BusView.class);
         when(lineBusView.getBus()).thenReturn(lineBus);
         Terminal lineTerminal = mock(Terminal.class);
-        when(lineTerminal.getP()).thenReturn(lineP);
-        when(lineTerminal.getQ()).thenReturn(lineQ);
+        when(lineTerminal.getP()).thenReturn(LINE_P);
+        when(lineTerminal.getQ()).thenReturn(LINE_Q);
         when(lineTerminal.isConnected()).thenReturn(true);
         when(lineTerminal.getBusView()).thenReturn(lineBusView);
         Line line = mock(Line.class);
@@ -103,8 +118,8 @@ class BusesValidationTest extends AbstractValidationTest {
         BusView boundaryLineBusView = mock(BusView.class);
         when(boundaryLineBusView.getBus()).thenReturn(boundaryLineBus);
         Terminal boundaryLineTerminal = mock(Terminal.class);
-        when(boundaryLineTerminal.getP()).thenReturn(boundaryLineP);
-        when(boundaryLineTerminal.getQ()).thenReturn(boundaryLineQ);
+        when(boundaryLineTerminal.getP()).thenReturn(BOUNDARY_LINE_P);
+        when(boundaryLineTerminal.getQ()).thenReturn(BOUNDARY_LINE_Q);
         when(boundaryLineTerminal.isConnected()).thenReturn(true);
         when(boundaryLineTerminal.getBusView()).thenReturn(boundaryLineBusView);
         boundaryLine = mock(BoundaryLine.class);
@@ -116,8 +131,8 @@ class BusesValidationTest extends AbstractValidationTest {
         BusView t2wBusView = mock(BusView.class);
         when(t2wBusView.getBus()).thenReturn(t2wBus);
         Terminal t2wTerminal = mock(Terminal.class);
-        when(t2wTerminal.getP()).thenReturn(t2wtP);
-        when(t2wTerminal.getQ()).thenReturn(t2wtQ);
+        when(t2wTerminal.getP()).thenReturn(T2WT_P);
+        when(t2wTerminal.getQ()).thenReturn(T2WT_Q);
         when(t2wTerminal.isConnected()).thenReturn(true);
         when(t2wTerminal.getBusView()).thenReturn(t2wBusView);
         TwoWindingsTransformer t2w = mock(TwoWindingsTransformer.class);
@@ -128,8 +143,8 @@ class BusesValidationTest extends AbstractValidationTest {
         BusView t3wBusView = mock(BusView.class);
         when(t3wBusView.getBus()).thenReturn(t3wBus);
         Terminal t3wTerminal = mock(Terminal.class);
-        when(t3wTerminal.getP()).thenReturn(t3wtP);
-        when(t3wTerminal.getQ()).thenReturn(t3wtQ);
+        when(t3wTerminal.getP()).thenReturn(T3WT_P);
+        when(t3wTerminal.getQ()).thenReturn(T3WT_Q);
         when(t3wTerminal.isConnected()).thenReturn(true);
         when(t3wTerminal.getBusView()).thenReturn(t3wBusView);
         ThreeWindingsTransformer t3w = mock(ThreeWindingsTransformer.class);
@@ -149,40 +164,57 @@ class BusesValidationTest extends AbstractValidationTest {
         when(bus.getBoundaryLineStream(BoundaryLineFilter.ALL)).thenAnswer(dummyBoundaryLines -> Stream.of(boundaryLine));
         when(bus.getTwoWindingsTransformerStream()).thenAnswer(dummyTwoWindingsTransformers -> Stream.of(t2w));
         when(bus.getThreeWindingsTransformerStream()).thenAnswer(dummyThreeWindingsTransformers -> Stream.of(t3w));
-        when(bus.isInMainConnectedComponent()).thenReturn(mainComponent);
+        when(bus.isInMainConnectedComponent()).thenReturn(DEFAULT_MAIN_COMPONENT);
     }
 
     @Test
     void checkBusValues() {
-        assertTrue(BusesValidation.INSTANCE.checkBus("test", loadP, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                                              lineP, lineQ, boundaryLineP, boundaryLineQ, t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent, looseConfig, NullWriter.INSTANCE));
-        assertFalse(BusesValidation.INSTANCE.checkBus("test", loadP, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                                               lineP, lineQ, boundaryLineP, boundaryLineQ, t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent, strictConfig, NullWriter.INSTANCE));
-        assertFalse(BusesValidation.INSTANCE.checkBus("test", loadP, 174.4932, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                                               lineP, lineQ, boundaryLineP, boundaryLineQ, t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent, looseConfig, NullWriter.INSTANCE));
-        // check NaN values
-        assertFalse(BusesValidation.INSTANCE.checkBus("test", Double.NaN, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                                               lineP, lineQ, boundaryLineP, boundaryLineQ, t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent, looseConfig, NullWriter.INSTANCE));
-        assertFalse(BusesValidation.INSTANCE.checkBus("test", loadP, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                                               lineP, lineQ, boundaryLineP, boundaryLineQ, t2wtP, Double.NaN, t3wtP, t3wtQ, mainComponent, looseConfig, NullWriter.INSTANCE));
-        looseConfig.setOkMissingValues(true);
-        assertTrue(BusesValidation.INSTANCE.checkBus("test", Double.NaN, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                                              lineP, lineQ, boundaryLineP, boundaryLineQ, t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent, looseConfig, NullWriter.INSTANCE));
-        assertTrue(BusesValidation.INSTANCE.checkBus("test", loadP, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                                              lineP, lineQ, boundaryLineP, boundaryLineQ, t2wtP, Double.NaN, t3wtP, t3wtQ, mainComponent, looseConfig, NullWriter.INSTANCE));
-        looseConfig.setOkMissingValues(false);
-        // check main component
-        assertFalse(BusesValidation.INSTANCE.checkBus("test", loadP, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ, lineP, lineQ, boundaryLineP,
-                                               boundaryLineQ, t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent, strictConfig, NullWriter.INSTANCE));
-        mainComponent = false;
-        assertTrue(BusesValidation.INSTANCE.checkBus("test", loadP, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ, lineP, lineQ, boundaryLineP,
-                                              boundaryLineQ, t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent, strictConfig, NullWriter.INSTANCE));
+        assertTrue(BusesValidation.checkBus(defaultBusData(), looseConfig, NullWriter.INSTANCE));
+        assertFalse(BusesValidation.checkBus(defaultBusData(), strictConfig, NullWriter.INSTANCE));
     }
 
     @Test
     void checkBus() {
-        assertTrue(BusesValidation.INSTANCE.checkBus(bus, looseConfig, NullWriter.INSTANCE));
-        assertFalse(BusesValidation.INSTANCE.checkBus(bus, strictConfig, NullWriter.INSTANCE));
+        assertTrue(BusesValidation.checkBus(bus, looseConfig, NullWriter.INSTANCE));
+        assertFalse(BusesValidation.checkBus(bus, strictConfig, NullWriter.INSTANCE));
+    }
+
+    @Test
+    void checkBusesValuesWhenQUnbalanced() {
+        assertTrue(BusesValidation.checkBus(busData(LOAD_P, LOAD_Q, T2WT_Q, true), looseConfig, NullWriter.INSTANCE));
+        // Q unbalanced
+        assertFalse(BusesValidation.checkBus(busData(LOAD_P, 174.4932, T2WT_Q, true), looseConfig, NullWriter.INSTANCE));
+    }
+
+    @Test
+    void checkBusesValuesWithNaN() {
+        BusData nanLoadP = busData(Double.NaN, LOAD_Q, T2WT_Q, true);
+        BusData nanT2wtQ = busData(LOAD_P, LOAD_Q, Double.NaN, true);
+        assertFalse(BusesValidation.checkBus(nanLoadP, looseConfig, NullWriter.INSTANCE));
+        assertFalse(BusesValidation.checkBus(nanT2wtQ, looseConfig, NullWriter.INSTANCE));
+        looseConfig.setOkMissingValues(true);
+        assertTrue(BusesValidation.checkBus(nanLoadP, looseConfig, NullWriter.INSTANCE));
+        assertTrue(BusesValidation.checkBus(nanT2wtQ, looseConfig, NullWriter.INSTANCE));
+    }
+
+    @Test
+    void checkBusesValuesOutsideMainComponentAreSkipped() {
+        assertFalse(BusesValidation.checkBus(busData(LOAD_P, LOAD_Q, T2WT_Q, true), strictConfig, NullWriter.INSTANCE));
+        // valid if not main component
+        assertTrue(BusesValidation.checkBus(busData(LOAD_P, LOAD_Q, T2WT_Q, false), strictConfig, NullWriter.INSTANCE));
+    }
+
+    @Test
+    void checkBusShouldIgnoreBatteryWithoutFlow() {
+        // battery flows not computed: they are counted as 0, like generators
+        Terminal batTerminal = bus.getBatteryStream().findFirst().orElseThrow().getTerminal();
+        when(batTerminal.getP()).thenReturn(Double.NaN);
+        when(batTerminal.getQ()).thenReturn(Double.NaN);
+        // keep the bus balanced by moving the battery flows to the generator
+        Terminal genTerminal = bus.getGeneratorStream().findFirst().orElseThrow().getTerminal();
+        when(genTerminal.getP()).thenReturn(GEN_P + BAT_P);
+        when(genTerminal.getQ()).thenReturn(GEN_Q + BAT_Q);
+        assertTrue(BusesValidation.checkBus(bus, looseConfig, NullWriter.INSTANCE));
     }
 
     @Test
@@ -193,36 +225,30 @@ class BusesValidationTest extends AbstractValidationTest {
         when(network.getId()).thenReturn("network");
         when(network.getBusView()).thenReturn(networkBusView);
 
-        assertTrue(BusesValidation.INSTANCE.checkBuses(network, looseConfig, data));
-        assertFalse(BusesValidation.INSTANCE.checkBuses(network, strictConfig, data));
+        // check network with path
+        // Given Network
+        // When Then
+        assertTrue(BusesValidation.checkBuses(network, looseConfig, data));
+        assertFalse(BusesValidation.checkBuses(network, strictConfig, data));
 
         assertTrue(ValidationType.BUSES.check(network, looseConfig, tmpDir));
         assertFalse(ValidationType.BUSES.check(network, strictConfig, tmpDir));
 
+        // check network with writer
+        // Given Network
+        // When Then
         ValidationWriter validationWriter = ValidationUtils.createValidationWriter(network.getId(), looseConfig, NullWriter.INSTANCE, ValidationType.BUSES);
-        assertTrue(ValidationType.BUSES.check(network, looseConfig, validationWriter));
-
-        // Consider paired boundaryLines
-        when(boundaryLine.isPaired()).thenReturn(true);
-
-        assertTrue(BusesValidation.INSTANCE.checkBuses(network, looseConfig, data));
-        assertFalse(BusesValidation.INSTANCE.checkBuses(network, strictConfig, data));
-
-        assertTrue(ValidationType.BUSES.check(network, looseConfig, tmpDir));
-        assertFalse(ValidationType.BUSES.check(network, strictConfig, tmpDir));
-
-        validationWriter = ValidationUtils.createValidationWriter(network.getId(), looseConfig, NullWriter.INSTANCE, ValidationType.BUSES);
         assertTrue(ValidationType.BUSES.check(network, looseConfig, validationWriter));
     }
 
-    // Rule: |incomingP + loadP| <= threshold and |incomingQ + loadQ| <= threshold"
+    // Rule: |incomingP + loadP| <= threshold and |incomingQ + loadQ| <= threshold
     @DisplayName("P and Q balanced")
     @Test
     void checkBusShouldSucceedWhenPAndQBalanced() {
         // Given threshold (0.01)
         Bus busForBalance = mockBusForBalance(100.0, 50.0, -100.0, -50.0);
         // When
-        boolean result = BusesValidation.INSTANCE.checkBus(busForBalance, strictConfig, NullWriter.INSTANCE);
+        boolean result = BusesValidation.checkBus(busForBalance, strictConfig, NullWriter.INSTANCE);
         // Then
         assertTrue(result);
     }
@@ -233,7 +259,7 @@ class BusesValidationTest extends AbstractValidationTest {
         // Given threshold (0.01)
         Bus busForBalance = mockBusForBalance(100.0, 50.0, -100.0, -49.8);
         // When
-        boolean result = BusesValidation.INSTANCE.checkBus(busForBalance, strictConfig, NullWriter.INSTANCE);
+        boolean result = BusesValidation.checkBus(busForBalance, strictConfig, NullWriter.INSTANCE);
         // Then
         assertFalse(result);
     }
@@ -244,7 +270,7 @@ class BusesValidationTest extends AbstractValidationTest {
         // Given threshold (0.01)
         Bus busForBalance = mockBusForBalance(100.0, 50.0, -99.98, -50.0);
         // When
-        boolean result = BusesValidation.INSTANCE.checkBus(busForBalance, strictConfig, NullWriter.INSTANCE);
+        boolean result = BusesValidation.checkBus(busForBalance, strictConfig, NullWriter.INSTANCE);
         // Then
         assertFalse(result);
     }

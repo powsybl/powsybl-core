@@ -16,6 +16,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -23,6 +25,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author José Antonio Marqués {@literal <marquesja at aia.es>}
  */
 class BranchDataTest {
+
+    @Test
+    void testCreateEmpty() {
+        BranchData branchData = BranchData.createEmpty("branch");
+        assertEquals("branch", branchData.getId());
+        for (double value : new double[] {
+            branchData.getR(), branchData.getX(), branchData.getZ(), branchData.getY(), branchData.getKsi(),
+            branchData.getRho1(), branchData.getRho2(), branchData.getU1(), branchData.getU2(),
+            branchData.getTheta1(), branchData.getTheta2(), branchData.getAlpha1(), branchData.getAlpha2(),
+            branchData.getG1(), branchData.getG2(), branchData.getB1(), branchData.getB2(),
+            branchData.getP1(), branchData.getQ1(), branchData.getP2(), branchData.getQ2(),
+            branchData.getComputedP1(), branchData.getComputedQ1(), branchData.getComputedP2(), branchData.getComputedQ2()}) {
+            assertTrue(Double.isNaN(value));
+        }
+        assertFalse(branchData.isConnected1());
+        assertFalse(branchData.isConnected2());
+        assertFalse(branchData.isMainComponent1());
+        assertFalse(branchData.isMainComponent2());
+        assertEquals(0, branchData.getPhaseAngleClock());
+        assertThrows(NullPointerException.class, () -> BranchData.createEmpty(null));
+    }
 
     // Test BranchData
 

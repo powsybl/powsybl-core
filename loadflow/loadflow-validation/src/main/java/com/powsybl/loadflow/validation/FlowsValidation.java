@@ -13,17 +13,14 @@ import com.powsybl.iidm.network.TieLine;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.extensions.TwoWindingsTransformerPhaseAngleClock;
 import com.powsybl.iidm.network.util.BranchData;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Objects;
 
 import static com.powsybl.loadflow.validation.ValidationUtils.*;
@@ -36,22 +33,21 @@ public final class FlowsValidation {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FlowsValidation.class);
 
-    public static final FlowsValidation INSTANCE = new FlowsValidation();
-
     private FlowsValidation() {
     }
 
-    public boolean checkFlows(BranchData branch, ValidationConfig config, Writer writer) {
+    public static boolean checkFlows(Network network, ValidationConfig config, Path file) throws IOException {
+        return ValidationUtils.check(network, config, file, ValidationType.FLOWS);
+    }
+
+    public static boolean checkFlows(Network network, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(network, config, writer, ValidationType.FLOWS);
+    }
+
+    public static boolean checkFlows(BranchData branch, ValidationConfig config, Writer writer) {
         Objects.requireNonNull(branch);
         Objects.requireNonNull(branch.getId());
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter flowsWriter = createValidationWriter(branch.getId(), config, writer, ValidationType.FLOWS)) {
-            return checkFlows(branch, config, flowsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ValidationUtils.check(branch, BranchData::getId, config, writer, ValidationType.FLOWS, FlowsValidation::checkFlows);
     }
 
     /**
@@ -59,7 +55,7 @@ public final class FlowsValidation {
      * Rule: check connected terminal: |P - Pcalc| <= ε and |Q - Qcalc| <= ε
      * Rule: check disconnected terminal: P and Q must be undefined or ~0 <br/>
      */
-    public boolean checkFlows(BranchData branch, ValidationConfig config, ValidationWriter flowsWriter) {
+    public static boolean checkFlows(BranchData branch, ValidationConfig config, ValidationWriter flowsWriter) {
         Objects.requireNonNull(branch);
         Objects.requireNonNull(branch.getId());
         Objects.requireNonNull(config);
@@ -72,27 +68,13 @@ public final class FlowsValidation {
         if (!branch.isConnected2()) {
             validated &= checkDisconnectedTerminal(branch.getId(), "2", branch.getP2(), branch.getComputedP2(), branch.getQ2(), branch.getComputedQ2(), config.getThreshold());
         }
-        if (branch.isConnected1() && isMainComponent(config, branch.isMainComponent1())) {
+        if (isConnectedAndMainComponent(branch.isConnected1(), branch.isMainComponent1(), config)) {
             validated &= checkConnectedTerminal(branch.getId(), "1", branch.getP1(), branch.getComputedP1(), branch.getQ1(), branch.getComputedQ1(), config);
         }
-        if (branch.isConnected2() && isMainComponent(config, branch.isMainComponent2())) {
+        if (isConnectedAndMainComponent(branch.isConnected2(), branch.isMainComponent2(), config)) {
             validated &= checkConnectedTerminal(branch.getId(), "2", branch.getP2(), branch.getComputedP2(), branch.getQ2(), branch.getComputedQ2(), config);
         }
-        try {
-            flowsWriter.write(branch.getId(),
-                    branch.getP1(), branch.getComputedP1(), branch.getQ1(), branch.getComputedQ1(),
-                    branch.getP2(), branch.getComputedP2(), branch.getQ2(), branch.getComputedQ2(),
-                    branch.getR(), branch.getX(),
-                    branch.getG1(), branch.getG2(), branch.getB1(), branch.getB2(),
-                    branch.getRho1(), branch.getRho2(), branch.getAlpha1(), branch.getAlpha2(),
-                    branch.getU1(), branch.getU2(), branch.getTheta1(), branch.getTheta2(),
-                    branch.getZ(), branch.getY(), branch.getKsi(), branch.getPhaseAngleClock(),
-                    branch.isConnected1(), branch.isConnected2(),
-                    branch.isMainComponent1(), branch.isMainComponent2(),
-                    validated);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ValidationUtils.write(flowsWriter::writeBranch, new ValidationResult<>(branch, validated));
         return validated;
     }
 
@@ -122,19 +104,11 @@ public final class FlowsValidation {
         return validated;
     }
 
-    public boolean checkFlows(Line l, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(l);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter flowsWriter = createValidationWriter(l.getId(), config, writer, ValidationType.FLOWS)) {
-            return checkFlows(l, config, flowsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public static boolean checkFlows(Line l, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(l, Line::getId, config, writer, ValidationType.FLOWS, FlowsValidation::checkFlows);
     }
 
-    public boolean checkFlows(Line l, ValidationConfig config, ValidationWriter flowsWriter) {
+    public static boolean checkFlows(Line l, ValidationConfig config, ValidationWriter flowsWriter) {
         Objects.requireNonNull(l);
         Objects.requireNonNull(config);
         Objects.requireNonNull(flowsWriter);
@@ -143,19 +117,11 @@ public final class FlowsValidation {
         return checkFlows(branch, config, flowsWriter);
     }
 
-    public boolean checkFlows(TwoWindingsTransformer twt, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(twt);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter flowsWriter = createValidationWriter(twt.getId(), config, writer, ValidationType.FLOWS)) {
-            return checkFlows(twt, config, flowsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public static boolean checkFlows(TwoWindingsTransformer twt, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(twt, TwoWindingsTransformer::getId, config, writer, ValidationType.FLOWS, FlowsValidation::checkFlows);
     }
 
-    public boolean checkFlows(TwoWindingsTransformer twt, ValidationConfig config, ValidationWriter flowsWriter) {
+    public static boolean checkFlows(TwoWindingsTransformer twt, ValidationConfig config, ValidationWriter flowsWriter) {
         Objects.requireNonNull(twt);
         Objects.requireNonNull(config);
         Objects.requireNonNull(flowsWriter);
@@ -169,19 +135,11 @@ public final class FlowsValidation {
         return checkFlows(branch, config, flowsWriter);
     }
 
-    public boolean checkFlows(TieLine tl, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(tl);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter flowsWriter = createValidationWriter(tl.getId(), config, writer, ValidationType.FLOWS)) {
-            return checkFlows(tl, config, flowsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public static boolean checkFlows(TieLine tl, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(tl, TieLine::getId, config, writer, ValidationType.FLOWS, FlowsValidation::checkFlows);
     }
 
-    public boolean checkFlows(TieLine tl, ValidationConfig config, ValidationWriter flowsWriter) {
+    public static boolean checkFlows(TieLine tl, ValidationConfig config, ValidationWriter flowsWriter) {
         Objects.requireNonNull(tl);
         Objects.requireNonNull(config);
         Objects.requireNonNull(flowsWriter);
@@ -190,47 +148,17 @@ public final class FlowsValidation {
         return checkFlows(branch, config, flowsWriter);
     }
 
-    public boolean checkFlows(Network network, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter flowsWriter = createValidationWriter(network.getId(), config, writer, ValidationType.FLOWS)) {
-            return checkFlows(network, config, flowsWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    public boolean checkFlows(Network network, ValidationConfig config, Path file) throws IOException {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(file);
-        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            return checkFlows(network, config, writer);
-        }
-    }
-
-    public boolean checkFlows(Network network, ValidationConfig config, ValidationWriter flowsWriter) {
+    public static boolean checkFlows(Network network, ValidationConfig config, ValidationWriter flowsWriter) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(config);
         Objects.requireNonNull(flowsWriter);
         LOGGER.info("Checking flows of network {}", network.getId());
 
-        boolean linesValidated = network.getLineStream()
-                .sorted(Comparator.comparing(Line::getId))
-                .map(l -> checkFlows(l, config, flowsWriter))
-                .reduce(Boolean::logicalAnd).orElse(true);
+        boolean linesValidated = ValidationUtils.checkAll(network.getLineStream(), l -> checkFlows(l, config, flowsWriter));
 
-        boolean transformersValidated = network.getTwoWindingsTransformerStream()
-                .sorted(Comparator.comparing(TwoWindingsTransformer::getId))
-                .map(t -> checkFlows(t, config, flowsWriter))
-                .reduce(Boolean::logicalAnd).orElse(true);
+        boolean transformersValidated = ValidationUtils.checkAll(network.getTwoWindingsTransformerStream(), t -> checkFlows(t, config, flowsWriter));
 
-        boolean tieLinesValidated = network.getTieLineStream()
-            .sorted(Comparator.comparing(TieLine::getId))
-            .map(tl -> checkFlows(tl, config, flowsWriter))
-            .reduce(Boolean::logicalAnd).orElse(true);
+        boolean tieLinesValidated = ValidationUtils.checkAll(network.getTieLineStream(), tl -> checkFlows(tl, config, flowsWriter));
 
         return linesValidated && transformersValidated && tieLinesValidated;
     }

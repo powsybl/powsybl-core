@@ -15,11 +15,13 @@ import com.powsybl.iidm.network.Terminal.BusView;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.regulation.VoltageRegulation;
+import com.powsybl.loadflow.validation.data.SvcData;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.apache.commons.io.output.NullWriter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import java.io.IOException;
 import java.util.stream.Stream;
@@ -35,179 +37,172 @@ import static org.mockito.Mockito.when;
  */
 class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
 
-    private double p = 0;
-    private double q = 3.72344;
-    private double v = 380;
-    private double nominalV = 380;
-    private double reactivePowerSetpoint = 3.72344;
-    private final double voltageSetpoint = 380;
-    private RegulationMode regulationMode = RegulationMode.REACTIVE_POWER;
-    private boolean regulating = true;
-    private final double bMin = -.01;
-    private final double bMax = .1;
-    private final boolean connected = true;
-    private boolean mainComponent = true;
+    private static final double P = 0;
+    private static final double Q = 3.72344;
+    private static final double V = 380;
+    private static final double NOMINAL_V = 380;
+    private static final double REACTIVE_POWER_SETPOINT = 3.72344;
+    private static final double VOLTAGE_SETPOINT = 380;
+    private static final double B_MIN = -0.01;
+    private static final double B_MAX = 0.1;
+    private static final boolean CONNECTED = true;
+    private static final boolean MAIN_COMPONENT = true;
+    private static final double Q_MAX = -B_MIN * V * V;
+    private static final double Q_MIN = -B_MAX * V * V;
 
     private BusView svcBusView;
     private Terminal svcTerminal;
     private StaticVarCompensator svc;
 
+    @Override
     @BeforeEach
     void setUp() throws IOException {
         super.setUp();
+        setUpSVCMocks();
+    }
 
+    private static SvcData svcData(double p, double q, double v, double reactivePowerSetpoint, double voltageSetpoint,
+                                   RegulationMode mode, boolean regulating, double bMin, double bMax, boolean mainComponent) {
+        return new SvcData("test", p, q, v, v, NOMINAL_V, reactivePowerSetpoint, voltageSetpoint, mode, regulating,
+                bMin, bMax, CONNECTED, mainComponent);
+    }
+
+    private static SvcData reactivePowerData(double p, double q) {
+        return svcData(p, q, V, REACTIVE_POWER_SETPOINT, VOLTAGE_SETPOINT, RegulationMode.REACTIVE_POWER, true, B_MIN, B_MAX, MAIN_COMPONENT);
+    }
+
+    private static SvcData voltageData(double q, double vControlled) {
+        return new SvcData("test", P, q, vControlled, V, NOMINAL_V, REACTIVE_POWER_SETPOINT, VOLTAGE_SETPOINT,
+                RegulationMode.VOLTAGE, true, B_MIN, B_MAX, CONNECTED, MAIN_COMPONENT);
+    }
+
+    private void setUpSVCMocks() {
         Bus svcBus = mock(Bus.class);
-        when(svcBus.getV()).thenReturn(v);
-        when(svcBus.isInMainConnectedComponent()).thenReturn(mainComponent);
+        when(svcBus.getV()).thenReturn(V);
+        when(svcBus.isInMainConnectedComponent()).thenReturn(MAIN_COMPONENT);
 
         svcBusView = mock(BusView.class);
         when(svcBusView.getBus()).thenReturn(svcBus);
         when(svcBusView.getConnectableBus()).thenReturn(svcBus);
 
         VoltageLevel voltageLevel = mock(VoltageLevel.class);
-        when(voltageLevel.getNominalV()).thenReturn(nominalV);
+        when(voltageLevel.getNominalV()).thenReturn(NOMINAL_V);
 
         svcTerminal = mock(Terminal.class);
-        when(svcTerminal.getP()).thenReturn(p);
-        when(svcTerminal.getQ()).thenReturn(q);
+        when(svcTerminal.getP()).thenReturn(P);
+        when(svcTerminal.getQ()).thenReturn(Q);
         when(svcTerminal.getBusView()).thenReturn(svcBusView);
         when(svcTerminal.getVoltageLevel()).thenReturn(voltageLevel);
 
         svc = mock(StaticVarCompensator.class);
-        VoltageRegulation voltageRegulation = mock(VoltageRegulation.class);
         when(svc.getId()).thenReturn("svc");
         when(svc.getTerminal()).thenReturn(svcTerminal);
-        when(svc.getVoltageRegulation()).thenReturn(voltageRegulation);
-        when(voltageRegulation.getTargetValue()).thenReturn(reactivePowerSetpoint); // regulationMode = REACTIVE_POWER
-        when(svc.getRegulatingTargetV()).thenReturn(voltageSetpoint);
-        when(svc.getRegulatingTargetQ()).thenReturn(reactivePowerSetpoint);
-        when(svc.getLocalTargetQ()).thenReturn(Double.NaN);
-        when(svc.getLocalTargetV()).thenReturn(voltageSetpoint);
-        when(voltageRegulation.getMode()).thenReturn(regulationMode);
+        when(svc.getRegulatingTargetQ()).thenReturn(REACTIVE_POWER_SETPOINT);
+        when(svc.getRegulatingTargetV()).thenReturn(VOLTAGE_SETPOINT);
+        when(svc.getBmin()).thenReturn(B_MIN);
+        when(svc.getBmax()).thenReturn(B_MAX);
+        mockVoltageRegulation(RegulationMode.REACTIVE_POWER, true);
+    }
+
+    private void mockVoltageRegulation(RegulationMode mode, boolean regulating) {
+        VoltageRegulation voltageRegulation = mock(VoltageRegulation.class);
+        when(voltageRegulation.getMode()).thenReturn(mode);
         when(voltageRegulation.isRegulating()).thenReturn(regulating);
-        when(svc.getBmin()).thenReturn(bMin);
-        when(svc.getBmax()).thenReturn(bMax);
+        when(svc.getVoltageRegulation()).thenReturn(voltageRegulation);
     }
 
     @Test
-    void checkSvcValues() {
-        // active power should be equal to 0
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        p = -39.8;
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        p = -0.01;
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
+    void checkSvcValuesActivePower() {
+        // |p| <= e: active power should be equal to 0
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(reactivePowerData(P, Q), strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(reactivePowerData(-0.01, Q), strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(reactivePowerData(-39.8, Q), strictConfig, NullWriter.INSTANCE));
+    }
 
+    @Test
+    void checkSvcValuesWhenNotRegulating() {
         // if regulating = false then reactive power should be equal to 0
-        regulating = false;
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
+        SvcData notRegulating = svcData(P, Q, V, REACTIVE_POWER_SETPOINT, VOLTAGE_SETPOINT, RegulationMode.REACTIVE_POWER, false, B_MIN, B_MAX, MAIN_COMPONENT);
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(notRegulating, strictConfig, NullWriter.INSTANCE));
+    }
 
-        regulating = true;
-        //  if regulationMode = REACTIVE_POWER if the setpoint is in [Qmin=bMin*V*V, Qmax=bMax*V*V] then then reactive power should be equal to setpoint
-        regulationMode = RegulationMode.REACTIVE_POWER;
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        q = 3.7;
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, looseConfig, NullWriter.INSTANCE));
+    @Test
+    void checkSvcValuesReactivePowerMode() {
+        // REACTIVE_POWER mode: expected q = REACTIVE_POWER_SETPOINT
+        SvcData svcDataSlightlyInvalid = reactivePowerData(P, REACTIVE_POWER_SETPOINT + 0.05);
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svcDataSlightlyInvalid, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svcDataSlightlyInvalid, looseConfig, NullWriter.INSTANCE));
+    }
 
-        // check with NaN values
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            Float.NaN, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, looseConfig, NullWriter.INSTANCE));
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, Float.NaN, bMax, connected, mainComponent, looseConfig, NullWriter.INSTANCE));
+    @Test
+    void checkSvcValuesReactivePowerModeWithNaN() {
+        SvcData nanSetpoint = svcData(P, Q, V, Double.NaN, VOLTAGE_SETPOINT, RegulationMode.REACTIVE_POWER, true, B_MIN, B_MAX, MAIN_COMPONENT);
+        SvcData nanBMin = svcData(P, Q, V, REACTIVE_POWER_SETPOINT, VOLTAGE_SETPOINT, RegulationMode.REACTIVE_POWER, true, Double.NaN, B_MAX, MAIN_COMPONENT);
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(nanSetpoint, looseConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(nanBMin, looseConfig, NullWriter.INSTANCE));
         looseConfig.setOkMissingValues(true);
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            Float.NaN, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, looseConfig, NullWriter.INSTANCE));
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, Float.NaN, bMax, connected, mainComponent, looseConfig, NullWriter.INSTANCE));
-        looseConfig.setOkMissingValues(false);
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(nanSetpoint, looseConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(nanBMin, looseConfig, NullWriter.INSTANCE));
+    }
 
-        // if regulationMode = VOLTAGE then either V at the connected bus is equal to voltageSetpoint and q is bounded within [-Qmax=bMax*V*V, -Qmin=bMin*V*V]
-        regulating = true;
-        regulationMode = RegulationMode.VOLTAGE;
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        v = 400;
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        v = 380;
-        q = 1445;
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
+    @Test
+    void checkSvcValuesVoltageMode() {
+        // V at setpoint: q within [qMin, qMax]
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(voltageData(0, VOLTAGE_SETPOINT), strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(voltageData(Q_MAX + 1, VOLTAGE_SETPOINT), strictConfig, NullWriter.INSTANCE));
 
-        // check with NaN values
-        q = 3.7;
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, Float.NaN, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, Float.NaN, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, Float.NaN, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
+        double vBelowSetpoint = 360; // < VOLTAGE_SETPOINT = 380 kV
+        // V < setpoint: q must be qMax
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(voltageData(Q_MAX, vBelowSetpoint), strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(voltageData(Q_MAX - 100, vBelowSetpoint), strictConfig, NullWriter.INSTANCE));
+
+        double vAboveSetpoint = 400; // > VOLTAGE_SETPOINT = 380 kV
+        // V > setpoint: q must be qMin
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(voltageData(Q_MIN, vAboveSetpoint), strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(voltageData(Q_MIN + 100, vAboveSetpoint), strictConfig, NullWriter.INSTANCE));
+    }
+
+    @Test
+    void checkSvcValuesVoltageModeWithNaN() {
+        SvcData nanBMin = svcData(P, Q, V, REACTIVE_POWER_SETPOINT, VOLTAGE_SETPOINT, RegulationMode.VOLTAGE, true, Double.NaN, B_MAX, MAIN_COMPONENT);
+        SvcData nanBMax = svcData(P, Q, V, REACTIVE_POWER_SETPOINT, VOLTAGE_SETPOINT, RegulationMode.VOLTAGE, true, B_MIN, Double.NaN, MAIN_COMPONENT);
+        SvcData nanVoltageSetpoint = svcData(P, Q, V, REACTIVE_POWER_SETPOINT, Double.NaN, RegulationMode.VOLTAGE, true, B_MIN, B_MAX, MAIN_COMPONENT);
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(nanBMin, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(nanBMax, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(nanVoltageSetpoint, strictConfig, NullWriter.INSTANCE));
         strictConfig.setOkMissingValues(true);
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, Float.NaN, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, Float.NaN, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, Float.NaN, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        strictConfig.setOkMissingValues(false);
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(nanBMin, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(nanBMax, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(nanVoltageSetpoint, strictConfig, NullWriter.INSTANCE));
+    }
 
-        // if regulationMode = VOLTAGE then either q is equal to -bMin * V * V and V is lower than voltageSetpoint
-        q = 1296;
-        v = 360;
-        nominalV = 360;
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        v = 340;
-        nominalV = 340;
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
+    @Test
+    void checkSvcValuesOutsideMainComponentAreSkipped() {
+        SvcData svcDataMainComponent = svcData(P, -16000, 420, REACTIVE_POWER_SETPOINT, VOLTAGE_SETPOINT, RegulationMode.VOLTAGE, true, B_MIN, B_MAX, true);
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svcDataMainComponent, strictConfig, NullWriter.INSTANCE));
 
-        // if regulationMode = VOLTAGE then either q is equal to -bMax * V * V and V is higher than voltageSetpoint
-        q = -16000;
-        v = 400;
-        nominalV = 400;
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        v = 420;
-        nominalV = 420;
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        // check main component
-        mainComponent = false;
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        mainComponent = true;
+        SvcData svcDataNotMainComponent = svcData(P, -16000, 420, REACTIVE_POWER_SETPOINT, VOLTAGE_SETPOINT, RegulationMode.VOLTAGE, true, B_MIN, B_MAX, false);
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svcDataNotMainComponent, strictConfig, NullWriter.INSTANCE));
+    }
 
-        // a validation error should be detected if there is both a voltage and a target but no p or q
-        v = 380;
-        nominalV = 380;
-        p = Float.NaN;
-        q = Float.NaN;
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
-        reactivePowerSetpoint = 0;
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC("test", p, q, v, v, nominalV,
-            reactivePowerSetpoint, voltageSetpoint, regulationMode, regulating, bMin, bMax, connected, mainComponent, strictConfig, NullWriter.INSTANCE));
+    @Test
+    void checkSvcValuesWithoutFlows() {
+        // reactivePowerSetpoint must be 0 if p or q is missing
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(reactivePowerData(Double.NaN, Double.NaN), strictConfig, NullWriter.INSTANCE));
+        SvcData zeroSetpoint = svcData(Double.NaN, Double.NaN, V, 0, VOLTAGE_SETPOINT, RegulationMode.VOLTAGE, true, B_MIN, B_MAX, MAIN_COMPONENT);
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(zeroSetpoint, strictConfig, NullWriter.INSTANCE));
     }
 
     @Test
     void checkSvc() {
         // active power should be equal to 0
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
-        when(svcTerminal.getP()).thenReturn(-39.8);
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        Mockito.when(svcTerminal.getP()).thenReturn(-39.8);
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
 
         // the unit is disconnected
-        when(svcBusView.getBus()).thenReturn(null);
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        Mockito.when(svcBusView.getBus()).thenReturn(null);
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
     }
 
     @Test
@@ -216,7 +211,7 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
         when(network.getId()).thenReturn("network");
         when(network.getStaticVarCompensatorStream()).thenAnswer(dummy -> Stream.of(svc));
 
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVCs(network, looseConfig, data));
+        assertTrue(StaticVarCompensatorsValidation.checkSVCs(network, looseConfig, data));
 
         assertTrue(ValidationType.SVCS.check(network, looseConfig, tmpDir));
 
@@ -229,13 +224,13 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
     void checkSVCActivePowerShouldBeZeroWithinThreshold() {
         // Given (p = 0)
         when(svcTerminal.getP()).thenReturn(0.0);
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
         // Given (p = 0.01 ~ threshold)
         when(svcTerminal.getP()).thenReturn(0.01);
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
         // Given (p > 0.01)
         when(svcTerminal.getP()).thenReturn(0.02);
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule: reactivePowerSetpoint must be 0 if p or q is missing")
@@ -245,10 +240,10 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
         when(svcTerminal.getP()).thenReturn(Double.NaN);
         when(svcTerminal.getQ()).thenReturn(Double.NaN);
         when(svc.getRegulatingTargetQ()).thenReturn(5.0);
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
         // zero setpoint with missing p/q => OK
         when(svc.getRegulatingTargetQ()).thenReturn(0.0);
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule: regulationMode = REACTIVE_POWER, OK only if okMissingValues=true")
@@ -256,7 +251,7 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
     void checkSVCReactivePowerModeMissingInputs() {
         // Given regulation enabled, and regulationMode is REACTIVE_POWER
         VoltageRegulation voltageRegulation = mock(VoltageRegulation.class);
-        when(voltageRegulation.getTargetValue()).thenReturn(reactivePowerSetpoint); // regulationMode = REACTIVE_POWER
+        when(voltageRegulation.getTargetValue()).thenReturn(REACTIVE_POWER_SETPOINT); // regulationMode = REACTIVE_POWER
         when(voltageRegulation.getMode()).thenReturn(RegulationMode.REACTIVE_POWER);
         when(voltageRegulation.isRegulating()).thenReturn(true);
         when(svc.getVoltageRegulation()).thenReturn(voltageRegulation);
@@ -267,11 +262,11 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
         // When
         strictConfig.setOkMissingValues(false);
         // Then
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
         // When
         strictConfig.setOkMissingValues(true);
         // Then
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule: regulationMode = REACTIVE_POWER, Q must match reactivePowerSetpoint")
@@ -290,11 +285,11 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
         // When
         when(svcTerminal.getQ()).thenReturn(3.01);
         // Then
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
         // When
         when(svcTerminal.getQ()).thenReturn(3.5); // diff > (threshold = 0.01)
         // Then
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule: regulationMode = VOLTAGE, OK only if okMissingValues=true")
@@ -313,11 +308,11 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
         // When
         strictConfig.setOkMissingValues(false);
         // Then
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
         // When
         strictConfig.setOkMissingValues(true);
         // Then
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule: regulationMode = VOLTAGE, V controlled < V setPoint, then Q must match maxQ.")
@@ -335,14 +330,12 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
         Terminal regulatingTerminal = regulatingTerminalWithVoltage(360.0); // V controlled = 360.0
         when(svc.getRegulatingTerminal()).thenReturn(regulatingTerminal);
         when(svc.getRegulatingTargetV()).thenReturn(380.0); // V setpoint 380.0
-        double expectedQmax = -bMin * v * v;
-        assertEquals(1444.0, expectedQmax);
         // Given q matching Qmax
-        when(svcTerminal.getQ()).thenReturn(expectedQmax);
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        when(svcTerminal.getQ()).thenReturn(Q_MAX);
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
         // Given q not matching Qmax
         when(svcTerminal.getQ()).thenReturn(1300.0);
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule: regulationMode = VOLTAGE, V regulation > V setPoint, then Q must match minQ")
@@ -360,14 +353,12 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
         Terminal regulatingTerminal = regulatingTerminalWithVoltage(400.0); // V controlled = 400.0
         when(svc.getRegulatingTerminal()).thenReturn(regulatingTerminal);
         when(svc.getRegulatingTargetV()).thenReturn(380.0); // V setpoint 380.0
-        double expectedQmin = -bMax * v * v;
-        assertEquals(-14440.0, expectedQmin);
         // Given q matching Qmin
-        when(svcTerminal.getQ()).thenReturn(expectedQmin);
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        when(svcTerminal.getQ()).thenReturn(Q_MIN);
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
         // Given q not matching Qmin
         when(svcTerminal.getQ()).thenReturn(-13000.0);
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule: regulationMode = VOLTAGE, V regulation ~ V setPoint, then Q must be within [minQ, maxQ]")
@@ -385,16 +376,12 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
         Terminal regulatingTerminal = regulatingTerminalWithVoltage(380.0); // V controlled = 380.0.0
         when(svc.getRegulatingTerminal()).thenReturn(regulatingTerminal);
         when(svc.getRegulatingTargetV()).thenReturn(380.0); // V setpoint 380.0
-        double expectedQmax = -bMin * v * v;
-        assertEquals(1444.0, expectedQmax);
-        double expectedQmin = -bMax * v * v;
-        assertEquals(-14440.0, expectedQmin);
         // Given q inside bounds [-14440.0, 1444.0]
         when(svcTerminal.getQ()).thenReturn(0.0); // inside bounds [-14440.0, 1444.0]
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
         // Given q outside bounds [-14440.0, 1444.0]
         when(svcTerminal.getQ()).thenReturn(2000.0);
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
     }
 
     @DisplayName("Rule: regulationMode = VOLTAGE, if regulating is false then reactive power (Q) should be equal to 0 ")
@@ -408,9 +395,9 @@ class StaticVarCompensatorsValidationTest extends AbstractValidationTest {
         when(svc.isRegulating()).thenReturn(false);
         when(svcTerminal.getP()).thenReturn(0.0);
         when(svcTerminal.getQ()).thenReturn(0.009); // ~ threshold => invalid result
-        assertTrue(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertTrue(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
         when(svcTerminal.getQ()).thenReturn(0.02); // > threshold => invalid result
-        assertFalse(StaticVarCompensatorsValidation.INSTANCE.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
+        assertFalse(StaticVarCompensatorsValidation.checkSVC(svc, strictConfig, NullWriter.INSTANCE));
     }
 
     private Terminal regulatingTerminalWithVoltage(double vControlled) {

@@ -8,17 +8,15 @@
 package com.powsybl.loadflow.validation;
 
 import com.powsybl.iidm.network.*;
+import com.powsybl.loadflow.validation.data.BusData;
+import com.powsybl.loadflow.validation.data.ValidationResult;
 import com.powsybl.loadflow.validation.io.ValidationWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.Objects;
 
 import static com.powsybl.loadflow.validation.ValidationUtils.*;
@@ -31,54 +29,28 @@ public final class BusesValidation {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BusesValidation.class);
 
-    public static final BusesValidation INSTANCE = new BusesValidation();
-
     private BusesValidation() {
     }
 
-    public boolean checkBuses(Network network, ValidationConfig config, Path file) throws IOException {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(file);
-        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            return checkBuses(network, config, writer);
-        }
+    public static boolean checkBuses(Network network, ValidationConfig config, Path file) throws IOException {
+        return ValidationUtils.check(network, config, file, ValidationType.BUSES);
+
     }
 
-    public boolean checkBuses(Network network, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(network);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-        try (ValidationWriter busesWriter = ValidationUtils.createValidationWriter(network.getId(), config, writer, ValidationType.BUSES)) {
-            return checkBuses(network, config, busesWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public static boolean checkBuses(Network network, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(network, config, writer, ValidationType.BUSES);
     }
 
-    public boolean checkBuses(Network network, ValidationConfig config, ValidationWriter busesWriter) {
+    public static boolean checkBuses(Network network, ValidationConfig config, ValidationWriter busesWriter) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(config);
         Objects.requireNonNull(busesWriter);
         LOGGER.info("Checking buses of network {}", network.getId());
-        return network.getBusView()
-                      .getBusStream()
-                      .sorted(Comparator.comparing(Bus::getId))
-                      .map(bus -> checkBus(bus, config, busesWriter))
-                      .reduce(Boolean::logicalAnd)
-                      .orElse(true);
+        return ValidationUtils.checkAll(network.getBusView().getBusStream(), bus -> checkBus(bus, config, busesWriter));
     }
 
-    public boolean checkBus(Bus bus, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(bus);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter bussWriter = ValidationUtils.createValidationWriter(bus.getId(), config, writer, ValidationType.BUSES)) {
-            return checkBus(bus, config, bussWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public static boolean checkBus(Bus bus, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(bus, Bus::getId, config, writer, ValidationType.BUSES, BusesValidation::checkBus);
     }
 
     /**
@@ -86,7 +58,7 @@ public final class BusesValidation {
      * |incomingP + loadP| <= threshold <br/>
      * |incomingQ + loadQ| <= threshold
      */
-    public boolean checkBus(Bus bus, ValidationConfig config, ValidationWriter busesWriter) {
+    public static boolean checkBus(Bus bus, ValidationConfig config, ValidationWriter busesWriter) {
         Objects.requireNonNull(bus);
         Objects.requireNonNull(config);
         Objects.requireNonNull(busesWriter);
@@ -111,16 +83,19 @@ public final class BusesValidation {
         double t2wtQ = bus.getTwoWindingsTransformerStream().map(twt -> getBranchTerminal(twt, bus)).mapToDouble(Terminal::getQ).sum();
         double t3wtP = bus.getThreeWindingsTransformerStream().map(tlt -> getThreeWindingsTransformerTerminal(tlt, bus)).mapToDouble(Terminal::getP).sum();
         double t3wtQ = bus.getThreeWindingsTransformerStream().map(tlt -> getThreeWindingsTransformerTerminal(tlt, bus)).mapToDouble(Terminal::getQ).sum();
+
         boolean mainComponent = bus.isInMainConnectedComponent();
-        return checkBus(bus.getId(), loadP, loadQ, getValue(genP), getValue(genQ), batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                lineP, lineQ, boundaryLineP, boundaryLineQ, t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent, config, busesWriter);
+        BusData d = new BusData(bus.getId(), loadP, loadQ, getValue(genP), getValue(genQ), getValue(batP), getValue(batQ), shuntP, shuntQ, svcP, svcQ,
+                vscCSP, vscCSQ, lineP, lineQ, boundaryLineP, boundaryLineQ,
+                t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent);
+        return checkBus(d, config, busesWriter);
     }
 
     private static double getValue(double value) {
         return Double.isNaN(value) ? 0.0 : value;
     }
 
-    private static Terminal getBranchTerminal(Branch branch, Bus bus) {
+    private static Terminal getBranchTerminal(Branch<?> branch, Bus bus) {
         if (branch.getTerminal1().isConnected() && bus.getId().equals(branch.getTerminal1().getBusView().getBus().getId())) {
             return branch.getTerminal1();
         } else {
@@ -138,47 +113,25 @@ public final class BusesValidation {
         }
     }
 
-    public boolean checkBus(String id, double loadP, double loadQ, double genP, double genQ, double batP, double batQ,
-                            double shuntP, double shuntQ, double svcP, double svcQ, double vscCSP, double vscCSQ,
-                            double lineP, double lineQ, double boundaryLineP, double boundaryLineQ,
-                            double t2wtP, double t2wtQ, double t3wtP, double t3wtQ, boolean mainComponent, ValidationConfig config, Writer writer) {
-        Objects.requireNonNull(id);
-        Objects.requireNonNull(config);
-        Objects.requireNonNull(writer);
-
-        try (ValidationWriter busesWriter = ValidationUtils.createValidationWriter(id, config, writer, ValidationType.BUSES)) {
-            return checkBus(id, loadP, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ, lineP, lineQ,
-                              boundaryLineP, boundaryLineQ, t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent, config, busesWriter);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public static boolean checkBus(BusData d, ValidationConfig config, Writer writer) {
+        return ValidationUtils.check(d, BusData::busId, config, writer, ValidationType.BUSES, BusesValidation::checkBus);
     }
 
-    public boolean checkBus(String id, double loadP, double loadQ, double genP, double genQ, double batP, double batQ, double shuntP,
-                            double shuntQ, double svcP, double svcQ, double vscCSP, double vscCSQ, double lineP, double lineQ,
-                            double boundaryLineP, double boundaryLineQ, double t2wtP, double t2wtQ, double t3wtP, double t3wtQ,
-                            boolean mainComponent, ValidationConfig config, ValidationWriter busesWriter) {
-        Objects.requireNonNull(id);
+    public static boolean checkBus(BusData d, ValidationConfig config, ValidationWriter busesWriter) {
+        Objects.requireNonNull(d);
         boolean validated = true;
 
-        double incomingP = genP + batP + shuntP + svcP + vscCSP + lineP + boundaryLineP + t2wtP + t3wtP;
-        double incomingQ = genQ + batQ + shuntQ + svcQ + vscCSQ + lineQ + boundaryLineQ + t2wtQ + t3wtQ;
-        if (isMainComponent(config, mainComponent)) {
+        if (ValidationUtils.isMainComponent(config, d.mainComponent())) {
             // |incomingP + loadP| <= threshold
-            validated &= validatePowerBalance(id, "P", incomingP, loadP, config);
+            validated &= validatePowerBalance(d.busId(), "P", d.incomingP(), d.loadP(), config);
             // |incomingQ + loadQ| <= threshold
-            validated &= validatePowerBalance(id, "Q", incomingQ, loadQ, config);
+            validated &= validatePowerBalance(d.busId(), "Q", d.incomingQ(), d.loadQ(), config);
         }
-        try {
-            busesWriter.write(id, incomingP, incomingQ, loadP, loadQ, genP, genQ, batP, batQ, shuntP, shuntQ, svcP, svcQ, vscCSP, vscCSQ,
-                              lineP, lineQ, boundaryLineP, boundaryLineQ, t2wtP, t2wtQ, t3wtP, t3wtQ, mainComponent, validated);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ValidationUtils.write(busesWriter::writeBus, new ValidationResult<>(d, validated));
         return validated;
     }
 
-    private boolean validatePowerBalance(String id, String balanceType, double incomingPower, double loadPower, ValidationConfig config) {
+    private static boolean validatePowerBalance(String id, String balanceType, double incomingPower, double loadPower, ValidationConfig config) {
         if (!areNaN(config, incomingPower, loadPower) && !isBalanceInconsistent(incomingPower, loadPower, config.getThreshold())) {
             return true;
         }

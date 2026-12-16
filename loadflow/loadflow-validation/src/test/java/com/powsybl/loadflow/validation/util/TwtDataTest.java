@@ -15,6 +15,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -22,6 +24,35 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Massimo Ferraro {@literal <massimo.ferraro@techrain.eu>}
  */
 class TwtDataTest {
+
+    @Test
+    void testCreateEmpty() {
+        TwtData twtData = TwtData.createEmpty("twt");
+        assertEquals("twt", twtData.getId());
+        for (ThreeSides side : ThreeSides.values()) {
+            assertTrue(Double.isNaN(twtData.getP(side)));
+            assertTrue(Double.isNaN(twtData.getQ(side)));
+            assertTrue(Double.isNaN(twtData.getComputedP(side)));
+            assertTrue(Double.isNaN(twtData.getComputedQ(side)));
+            assertTrue(Double.isNaN(twtData.getU(side)));
+            assertTrue(Double.isNaN(twtData.getTheta(side)));
+            assertTrue(Double.isNaN(twtData.getR(side)));
+            assertTrue(Double.isNaN(twtData.getX(side)));
+            assertTrue(Double.isNaN(twtData.getG1(side)));
+            assertTrue(Double.isNaN(twtData.getB1(side)));
+            assertTrue(Double.isNaN(twtData.getG2(side)));
+            assertTrue(Double.isNaN(twtData.getB2(side)));
+            assertTrue(Double.isNaN(twtData.getRatedU(side)));
+            assertFalse(twtData.isConnected(side));
+            assertFalse(twtData.isMainComponent(side));
+        }
+        assertTrue(Double.isNaN(twtData.getStarU()));
+        assertTrue(Double.isNaN(twtData.getStarTheta()));
+        assertTrue(Double.isNaN(twtData.getRatedU0()));
+        assertEquals(0, twtData.getPhaseAngleClock2());
+        assertEquals(0, twtData.getPhaseAngleClock3());
+        assertThrows(NullPointerException.class, () -> TwtData.createEmpty(null));
+    }
 
     @Test
     void test() {
