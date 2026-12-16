@@ -480,7 +480,8 @@ public final class Networks {
      * changers tap position.
      */
     public static void unsetSolvedValues(Network network) {
-        network.getBusView().getBusStream().forEach(Bus::unsetSolvedValues);
+        // the bus/breaker view also holds the buses without connected equipment, which have no bus in the bus view
+        network.getBusBreakerView().getBusStream().forEach(Bus::unsetSolvedValues);
         network.getConnectableStream().forEach(Connectable::unsetSolvedValues);
         network.getDcBusStream().forEach(bus -> bus.setV(Double.NaN));
         network.getDcConnectableStream().forEach(DcConnectable::unsetSolvedValues);
