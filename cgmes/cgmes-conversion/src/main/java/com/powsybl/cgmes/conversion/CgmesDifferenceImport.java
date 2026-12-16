@@ -36,11 +36,9 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Properties;
 
 /**
@@ -142,8 +140,7 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * Update the network, or throw and set the network back. The update fails if it throws,
-     * or if it ignores a target value with no exception, for example a tap step out of range.
+     * Update the network, or throw and set the network back.
      */
     @SuppressWarnings("checkstyle:IllegalCatchWarning") // Every exception of the update sets the network back, and is rethrown
     private static void updateOrLeaveUnchanged(Network network, CgmesDifferencePlan plan, MemDataSource partialSsh, ReportNode reportNode) {
@@ -151,18 +148,12 @@ public final class CgmesDifferenceImport {
         SshUpdateUndo undo = SshUpdateUndo.start(network);
         try {
             sshUpdate(network, partialSsh, reportNode, id);
-            List<String> mismatches = mismatches(network, plan);
-            if (!mismatches.isEmpty()) {
-                throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update does not give the target values "
-                    + mismatches);
-            }
         } catch (Exception e) {
             undo.stop();
             undoAfter(undo, e);
             throw e;
-        } finally {
-            undo.stop();
         }
+        undo.stop();
     }
 
     @SuppressWarnings("checkstyle:IllegalCatchWarning") // The failure of the update stays the main exception
@@ -183,28 +174,6 @@ public final class CgmesDifferenceImport {
             throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update fails: "
                 + Objects.toString(e.getMessage(), e.getClass().getSimpleName()), e);
         }
-    }
-
-    /**
-     * The target values that the SSH export of the network does not give. The comparison is that of {@link #plan}.
-     */
-    private static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
-        List<CgmesStatement> forward = plan.changes().stream().flatMap(change -> change.forwardStatements().stream()).toList();
-        SshDifferenceStatements currentObjects = SshDifferenceStatements.of(network, List.of(), forward);
-        List<String> mismatches = new ArrayList<>();
-        for (CgmesObjectChange change : plan.changes()) {
-            CgmesObject target = change.forward();
-            Map<String, String> values = new HashMap<>();
-            Optional.ofNullable(currentObjects.current(target.subject()))
-                .ifPresent(current -> current.properties().forEach(p -> values.put(p.predicate(), p.object())));
-            for (CgmesProperty property : target.properties()) {
-                if (!CgmesProperty.sameObject(property.object(), values.get(property.predicate()))) {
-                    mismatches.add(target.type() + " " + target.subject() + " " + property.predicate() + ": target " + property.object()
-                        + ", network " + values.get(property.predicate()));
-                }
-            }
-        }
-        return mismatches;
     }
 
     /**
