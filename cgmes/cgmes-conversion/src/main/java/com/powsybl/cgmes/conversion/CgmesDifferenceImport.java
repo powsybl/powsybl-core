@@ -89,7 +89,7 @@ public final class CgmesDifferenceImport {
         checkProfiles(difference.header(), sshProfile, behavior);
         checkSupersedes(network, difference.header());
 
-        SshDifferenceStatements statements = SshDifferenceStatements.of(network, difference.reverse(), difference.forward());
+        SshDifferenceStatements statements = SshDifferenceStatements.of(network, context, difference.reverse(), difference.forward());
         List<CgmesObjectChange> changes = new ArrayList<>();
         for (String subject : statements.subjects()) {
             CgmesObjectChange change = change(subject, statements, behavior);
