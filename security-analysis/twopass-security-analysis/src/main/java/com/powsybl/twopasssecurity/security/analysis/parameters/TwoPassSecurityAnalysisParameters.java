@@ -11,7 +11,12 @@ import com.powsybl.commons.config.PlatformConfig;
 import com.powsybl.commons.extensions.AbstractExtension;
 import com.powsybl.security.SecurityAnalysisParameters;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -33,6 +38,12 @@ public class TwoPassSecurityAnalysisParameters extends AbstractExtension<Securit
      */
     private String secondProviderName;
 
+    /**
+     * List of contingency ids or names that should be forced to the second pass,
+     * regardless of the automatic selection criteria.
+     */
+    private List<String> forcedSecondPassContingencies = new ArrayList<>();
+
     public String getFirstProviderName() {
         return firstProviderName;
     }
@@ -51,6 +62,15 @@ public class TwoPassSecurityAnalysisParameters extends AbstractExtension<Securit
         return this;
     }
 
+    public List<String> getForcedSecondPassContingencies() {
+        return forcedSecondPassContingencies;
+    }
+
+    public TwoPassSecurityAnalysisParameters setForcedSecondPassContingencies(List<String> forcedSecondPassContingencies) {
+        this.forcedSecondPassContingencies = Objects.requireNonNull(forcedSecondPassContingencies);
+        return this;
+    }
+
     @Override
     public String getName() {
         return NAME;
@@ -62,10 +82,12 @@ public class TwoPassSecurityAnalysisParameters extends AbstractExtension<Securit
 
     public static TwoPassSecurityAnalysisParameters load(PlatformConfig platformConfig) {
         TwoPassSecurityAnalysisParameters parameters = new TwoPassSecurityAnalysisParameters();
-        platformConfig.getOptionalModuleConfig(NAME).ifPresent(config ->
-            parameters.setFirstProviderName(config.getStringProperty("firstProviderName"))
-                      .setSecondProviderName(config.getStringProperty("secondProviderName")));
-
+        platformConfig.getOptionalModuleConfig(NAME).ifPresent(config -> {
+            parameters.setFirstProviderName(config.getStringProperty("firstProviderName"));
+            parameters.setSecondProviderName(config.getStringProperty("secondProviderName"));
+            parameters.setForcedSecondPassContingencies(
+                config.getStringListProperty("forcedSecondPassContingencies", Collections.emptyList()));
+        });
         return parameters;
     }
 
@@ -76,6 +98,8 @@ public class TwoPassSecurityAnalysisParameters extends AbstractExtension<Securit
     public TwoPassSecurityAnalysisParameters update(Map<String, String> properties) {
         Optional.ofNullable(properties.get("firstProviderName")).ifPresent(this::setFirstProviderName);
         Optional.ofNullable(properties.get("secondProviderName")).ifPresent(this::setSecondProviderName);
+        Optional.ofNullable(properties.get("forcedSecondPassContingencies"))
+            .ifPresent(v -> setForcedSecondPassContingencies(Arrays.asList(v.split("\\s*,\\s*"))));
         return this;
     }
 }
