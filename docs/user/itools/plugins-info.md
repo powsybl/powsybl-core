@@ -8,7 +8,7 @@ kind of plugins are:
 - [loadflow-validation computation](loadflow-validation.md)
 
 ## Usage
-```shell
+```console
 $> itools plugins-info
 Plugins:
 +---------------------------------+-----------------------------------------------------+

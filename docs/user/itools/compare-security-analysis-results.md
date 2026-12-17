@@ -30,7 +30,7 @@ contingency2;;;NHV1_NHV2_2;ONE;CURRENT;;1100,00;950,000;;1100,09;950,000;;;equiv
 ```
 
 ## Usage
-```
+```console
 $> itools compare-security-analysis-results --help
 usage: itools [OPTIONS] compare-security-analysis-results [--help] --output-file
        <FILE> --result1-file <FILE> --result2-file <FILE> [--threshold
@@ -68,14 +68,14 @@ Use the `--threshold` parameter to specify the threshold used for comparing valu
 
 This example shows how to compare two security analysis results and to store the comparison results in the `$HOME/comparison_results.csv` file:
 
-```
+```console
 $> itools compare-security-analysis-results --result1-file $HOME/result1.json --result2-file $HOME/result2.json --output-file $HOME/comparison_results.csv
 Comparison result: fail
 ```
 
 This example shows how to specify the threshold to be used in the comparison:
 
-```
+```console
 $> itools compare-security-analysis-results --result1-file $HOME/result1.json --result2-file $HOME/result2.json --output-file $HOME/comparison_results.csv  --threshold 0.1
 Comparison result: success
 ```

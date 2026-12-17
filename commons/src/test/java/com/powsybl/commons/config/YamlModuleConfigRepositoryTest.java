@@ -18,6 +18,7 @@ import java.io.StringReader;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -93,6 +94,25 @@ class YamlModuleConfigRepositoryTest {
                     assertTrue(new YamlModuleConfigRepository(reader, fileSystem).getModuleNames().isEmpty());
                 }
             }
+        }
+    }
+
+    @Test
+    void readerConstructorSubstitutesEnvironmentVariablesButNotConfigDir() throws IOException {
+        String yaml = String.join(System.lineSeparator(),
+                "module1:",
+                "    host: ${HOST}",
+                "    port: \"${PORT:-8080}\"",
+                "    data: ${config_dir}/data.txt");
+        // config_dir set in the environment must not leak in: a reader has no directory
+        Map<String, String> env = Map.of("HOST", "example.org", "config_dir", "/from/env");
+        try (FileSystem fileSystem = Jimfs.newFileSystem(Configuration.unix());
+             Reader reader = new StringReader(yaml)) {
+            ModuleConfig config = new YamlModuleConfigRepository(reader, fileSystem, env)
+                    .getModuleConfig("module1").orElseThrow();
+            assertEquals("example.org", config.getStringProperty("host"));
+            assertEquals(8080, config.getIntProperty("port"));
+            assertEquals("${config_dir}/data.txt", config.getStringProperty("data"));
         }
     }
 }

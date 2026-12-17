@@ -17,6 +17,8 @@ import com.powsybl.timeseries.json.TimeSeriesJsonModule;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.threeten.extra.Interval;
 
 import java.io.IOException;
@@ -436,5 +438,53 @@ class CalculatedTimeSeriesTest {
             "} ]");
         e0 = assertThrows(TimeSeriesException.class, () -> TimeSeries.parseJson(jsonValueNull));
         assertEquals("Unexpected JSON token: VALUE_NULL", e0.getMessage());
+    }
+
+    @ParameterizedTest(name = "Import time serie JSON - overflow = {0}")
+    @CsvSource({"true", "false"})
+    void jsonTestNoOverflow(boolean overflow) {
+        int nestingCount = NodeCalc.JSON_READ_NESTING_THRESHOLD;
+        if (overflow) {
+            nestingCount++;
+        }
+        String nestedBinaryOps = """
+                "binaryOp": {"op" :"PLUS",  "integer" : 0,
+                """.repeat(nestingCount);
+        String hugeExpr = """
+                { %s "bigDecimal": 0 %s }
+                """.formatted(nestedBinaryOps, "}".repeat(nestingCount));
+
+        String json = String.join(System.lineSeparator(),
+                "[ {",
+                "  \"metadata\" : {",
+                "    \"name\" : \"ts\",",
+                "    \"dataType\" : \"DOUBLE\",",
+                "    \"tags\" : [ ],",
+                "    \"regularIndex\" : {",
+                "      \"startTime\" : 1420070400000,",
+                "      \"endTime\" : 1437350400000,",
+                "      \"spacing\" : 17280000000",
+                "    }",
+                "  },",
+                "  \"chunks\" : [ {",
+                "    \"offset\" : 0,",
+                "    \"values\" : [ 1.0, 2.0 ]",
+                "  } ]",
+                "}, {",
+                "  \"name\" : \"ts_calc\",",
+                "  \"expr\" : ",
+                hugeExpr,
+                "} ]");
+
+        if (overflow) {
+            // An exception is thrown preventing to overflow the stack
+            TimeSeriesException exception = assertThrows(TimeSeriesException.class, () -> TimeSeries.parseJson(json));
+            assertTrue(exception.getMessage().startsWith("JSON parsing: Too much nested objects."));
+        } else {
+            // The time serie is imported
+            List<TimeSeries> ts = TimeSeries.parseJson(json);
+            assertNotNull(ts);
+            assertFalse(ts.isEmpty());
+        }
     }
 }

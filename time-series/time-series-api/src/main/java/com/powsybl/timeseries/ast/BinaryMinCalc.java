@@ -38,8 +38,16 @@ public class BinaryMinCalc extends AbstractBinaryMinMax {
         return NAME;
     }
 
+    /**
+     * @deprecated Use {@link #parseJson(JsonParser, int)} instead.
+     */
+    @Deprecated(forRemoval = true)
     static NodeCalc parseJson(JsonParser parser) throws IOException {
-        ParsingContext context = parseJson2(parser);
+        return parseJson(parser, 0);
+    }
+
+    static NodeCalc parseJson(JsonParser parser, int depth) throws IOException {
+        ParsingContext context = parseJson2(parser, depth);
         return new BinaryMinCalc(context.left, context.right);
     }
 
