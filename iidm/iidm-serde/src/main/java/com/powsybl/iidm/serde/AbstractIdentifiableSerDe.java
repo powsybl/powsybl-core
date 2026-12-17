@@ -67,6 +67,13 @@ abstract class AbstractIdentifiableSerDe<T extends Identifiable<T>, A extends Id
         return Stream.empty();
     }
 
+    protected void readVariantAttributes(T identifiable, NetworkDeserializerContext context) {
+        List<TrackedAttribute<?>> attributes = getVariantAttributes(identifiable, null).toList();
+        if (!attributes.isEmpty()) {
+            attributes.forEach(attribute -> attribute.readAndApply(context.getReader()));
+        }
+    }
+
     protected abstract A createAdder(P parent);
 
     public abstract void read(P parent, NetworkDeserializerContext context);

@@ -43,8 +43,8 @@ class HvdcLineSerDe extends AbstractSimpleIdentifiableSerDe<HvdcLine, HvdcLineAd
 
     @Override
     public Stream<TrackedAttribute<?>> getVariantAttributes(final HvdcLine l, NetworkSerializerContext context) {
-        return Stream.concat(Stream.of(TrackedAttribute.ofDouble("activePowerSetpoint", l::getActivePowerSetpoint)),
-                Stream.of(TrackedAttribute.ofEnum("convertersMode", l::getConvertersMode)));
+        return Stream.concat(Stream.of(TrackedAttribute.ofDouble("activePowerSetpoint", l::getActivePowerSetpoint, l::setActivePowerSetpoint)),
+                Stream.of(TrackedAttribute.ofEnum("convertersMode", HvdcLine.ConvertersMode.class, l::getConvertersMode, l::setConvertersMode)));
     }
 
     @Override

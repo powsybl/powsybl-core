@@ -133,12 +133,12 @@ class ThreeWindingsTransformerSerDe extends AbstractTransformerSerDe<ThreeWindin
         addConnectableBusAttribute(twt, trackedAttributes, ThreeSides.ONE, context);
         addConnectableBusAttribute(twt, trackedAttributes, ThreeSides.TWO, context);
         addConnectableBusAttribute(twt, trackedAttributes, ThreeSides.THREE, context);
-        trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getLeg1().getTerminal()::getP));
-        trackedAttributes.add(TrackedAttribute.ofDouble("q1", twt.getLeg1().getTerminal()::getQ));
-        trackedAttributes.add(TrackedAttribute.ofDouble("p2", twt.getLeg2().getTerminal()::getP));
-        trackedAttributes.add(TrackedAttribute.ofDouble("q2", twt.getLeg2().getTerminal()::getQ));
-        trackedAttributes.add(TrackedAttribute.ofDouble("p3", twt.getLeg3().getTerminal()::getP));
-        trackedAttributes.add(TrackedAttribute.ofDouble("q3", twt.getLeg3().getTerminal()::getQ));
+        trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getLeg1().getTerminal()::getP, twt.getLeg1().getTerminal()::setP));
+        trackedAttributes.add(TrackedAttribute.ofDouble("q1", twt.getLeg1().getTerminal()::getQ, twt.getLeg1().getTerminal()::setQ));
+        trackedAttributes.add(TrackedAttribute.ofDouble("p2", twt.getLeg2().getTerminal()::getP, twt.getLeg2().getTerminal()::setP));
+        trackedAttributes.add(TrackedAttribute.ofDouble("q2", twt.getLeg2().getTerminal()::getQ, twt.getLeg2().getTerminal()::setQ));
+        trackedAttributes.add(TrackedAttribute.ofDouble("p3", twt.getLeg3().getTerminal()::getP, twt.getLeg3().getTerminal()::setP));
+        trackedAttributes.add(TrackedAttribute.ofDouble("q3", twt.getLeg3().getTerminal()::getQ, twt.getLeg3().getTerminal()::setQ));
         return trackedAttributes.stream();
     }
 
@@ -155,7 +155,7 @@ class ThreeWindingsTransformerSerDe extends AbstractTransformerSerDe<ThreeWindin
 
     private static void addConnectableBusAttribute(List<TrackedAttribute<?>> trackedAttributes, Bus bus, ThreeSides side) {
         trackedAttributes.add(TrackedAttribute.ofString("connectableBus" + side,
-                () -> Optional.ofNullable(bus).map(Bus::getId).orElse("")));
+                () -> Optional.ofNullable(bus).map(Bus::getId).orElse(""), bus::setId));
     }
 
     private static void writeRatioTapChanger(RatioTapChanger rtc, int index, NetworkSerializerContext context) {

@@ -41,6 +41,16 @@ public class NetworkDeserializerContext extends AbstractNetworkSerDeContext<Impo
     private Set<String> ignoredEquipments = new HashSet<>();
     private final Map<IdentifiableIdSide, Collection<String>> selectedOperationalLimitGroupsByIdentifiableId = new HashMap<>();
 
+    private String workingVariantId = VariantManagerConstants.INITIAL_VARIANT_ID;
+
+    public String getWorkingVariantId() {
+        return workingVariantId;
+    }
+
+    void setWorkingVariantId(String workingVariantId) {
+        this.workingVariantId = Objects.requireNonNull(workingVariantId);
+    }
+
     public NetworkDeserializerContext(Anonymizer anonymizer, TreeDataReader reader) {
         this(anonymizer, reader, new ImportOptions(), CURRENT_IIDM_VERSION, Collections.emptyMap());
     }

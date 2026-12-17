@@ -1102,8 +1102,49 @@ public final class NetworkSerDe {
             case DcSwitchSerDe.ROOT_ELEMENT_NAME -> checkSupportedAndReadDcSwitch(context, networks);
             case EXTENSION_ROOT_ELEMENT_NAME -> readExtensionTag(networks.getFirst(), context,
                     extensionNamesImported, extensionNamesNotFound, extensionsSupplier, reportNode);
+            case VARIANT_ROOT_ELEMENT_NAME -> readVariant(networks.getFirst(), context);
             default -> throw new PowsyblException("Unknown element name '" + elementName + "' in 'network'");
         }
+    }
+
+    private static void readVariant(Network network, NetworkDeserializerContext context) {
+        String variantId = context.getReader().readStringAttribute(ID);
+        if (!context.getOptions().isVariantImported(variantId)) {
+            context.getReader().skipNode();
+            return;
+        }
+        network.getVariantManager().cloneVariant(context.getWorkingVariantId(), variantId);
+        network.getVariantManager().setWorkingVariant(variantId);
+        context.getReader().readChildNodes(elementName -> readVariantElement(network, elementName, context));
+        network.getVariantManager().setWorkingVariant(context.getWorkingVariantId());
+    }
+
+    private static void readVariantElement(Network network, String elementName, NetworkDeserializerContext context) {
+        String id = context.getAnonymizer().deanonymizeString(context.getReader().readStringAttribute(ID));
+        if (network.getIdentifiable(id) == null) {
+            throw new PowsyblException("Variant element '" + elementName + "' references '" + id + "', which is not a known " + elementName);
+        }
+        switch (elementName) {
+            case AreaSerDe.ROOT_ELEMENT_NAME -> AreaSerDe.INSTANCE.readVariantAttributes(network.getArea(id), context);
+            case BatterySerDe.ROOT_ELEMENT_NAME -> BatterySerDe.INSTANCE.readVariantAttributes(network.getBattery(id), context);
+            case BoundaryLineSerDe.ROOT_ELEMENT_NAME -> BoundaryLineSerDe.INSTANCE.readVariantAttributes(network.getBoundaryLine(id), context);
+            case DcGroundSerDe.ROOT_ELEMENT_NAME -> DcGroundSerDe.INSTANCE.readVariantAttributes(network.getDcGround(id), context);
+            case DcLineSerDe.ROOT_ELEMENT_NAME -> DcLineSerDe.INSTANCE.readVariantAttributes(network.getDcLine(id), context);
+            case DcNodeSerDe.ROOT_ELEMENT_NAME -> DcNodeSerDe.INSTANCE.readVariantAttributes(network.getDcNode(id), context);
+            case DcSwitchSerDe.ROOT_ELEMENT_NAME -> DcSwitchSerDe.INSTANCE.readVariantAttributes(network.getDcSwitch(id), context);
+            case GeneratorSerDe.ROOT_ELEMENT_NAME -> GeneratorSerDe.INSTANCE.readVariantAttributes(network.getGenerator(id), context);
+            case HvdcLineSerDe.ROOT_ELEMENT_NAME -> HvdcLineSerDe.INSTANCE.readVariantAttributes(network.getHvdcLine(id), context);
+            case LoadSerDe.ROOT_ELEMENT_NAME -> LoadSerDe.INSTANCE.readVariantAttributes(network.getLoad(id), context);
+            case OverloadManagementSystemSerDe.ROOT_ELEMENT_NAME -> OverloadManagementSystemSerDe.INSTANCE.readVariantAttributes(network.getOverloadManagementSystem(id), context);
+            case ShuntCompensatorSerDe.ROOT_ELEMENT_NAME -> ShuntCompensatorSerDe.INSTANCE.readVariantAttributes(network.getShuntCompensator(id), context);
+            case StaticVarCompensatorSerDe.ROOT_ELEMENT_NAME -> StaticVarCompensatorSerDe.INSTANCE.readVariantAttributes(network.getStaticVarCompensator(id), context);
+            case ThreeWindingsTransformerSerDe.ROOT_ELEMENT_NAME -> ThreeWindingsTransformerSerDe.INSTANCE.readVariantAttributes(network.getThreeWindingsTransformer(id), context);
+            case TwoWindingsTransformerSerDe.ROOT_ELEMENT_NAME -> TwoWindingsTransformerSerDe.INSTANCE.readVariantAttributes(network.getTwoWindingsTransformer(id), context);
+            case VoltageSourceConverterSerDe.ROOT_ELEMENT_NAME -> VoltageSourceConverterSerDe.INSTANCE.readVariantAttributes(network.getVoltageSourceConverter(id), context);
+            case VscConverterStationSerDe.ROOT_ELEMENT_NAME -> VscConverterStationSerDe.INSTANCE.readVariantAttributes(network.getVscConverterStation(id), context);
+            default -> throw new PowsyblException("Unknown element name '" + elementName + "' in 'variant'");
+        }
+        context.getReader().readEndNode();
     }
 
     private static void checkSupportedAndReadAlias(Network network, NetworkDeserializerContext context) {

@@ -58,8 +58,8 @@ class LoadSerDe extends AbstractComplexIdentifiableSerDe<Load, LoadAdder, Voltag
     @Override
     public Stream<TrackedAttribute<?>> getVariantAttributes(final Load load, NetworkSerializerContext context) {
         return Stream.concat(
-                Stream.of(TrackedAttribute.ofDouble("p0", load::getP0)),
-                Stream.of(TrackedAttribute.ofDouble("q0", load::getQ0))
+                Stream.of(TrackedAttribute.ofDouble("p0", load::getP0, load::setP0)),
+                Stream.of(TrackedAttribute.ofDouble("q0", load::getQ0, load::setQ0))
         );
     }
 

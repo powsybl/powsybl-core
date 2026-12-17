@@ -48,8 +48,8 @@ public class DcLineSerDe extends AbstractSimpleIdentifiableSerDe<DcLine, DcLineA
         DcTerminal dcTerminal1 = dcLine.getDcTerminal1();
         DcTerminal dcTerminal2 = dcLine.getDcTerminal2();
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
-        trackedAttributes.add(TrackedAttribute.ofBoolean("connected1", dcTerminal1::isConnected));
-        trackedAttributes.add(TrackedAttribute.ofBoolean("connected2", dcTerminal1::isConnected));
+        trackedAttributes.add(TrackedAttribute.ofBoolean("connected1", dcTerminal1::isConnected, dcTerminal1::setConnected));
+        trackedAttributes.add(TrackedAttribute.ofBoolean("connected2", dcTerminal2::isConnected, dcTerminal2::setConnected));
         trackedAttributes.addAll(getTrackedAttributePI(dcTerminal1).toList());
         trackedAttributes.addAll(getTrackedAttributePI(dcTerminal2).toList());
         return trackedAttributes.stream();

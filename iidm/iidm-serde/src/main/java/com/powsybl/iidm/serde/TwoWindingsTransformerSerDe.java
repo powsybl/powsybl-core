@@ -86,10 +86,10 @@ class TwoWindingsTransformerSerDe extends AbstractTransformerSerDe<TwoWindingsTr
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
         addConnectableBusAttribute(twt, trackedAttributes, TwoSides.ONE, context);
         addConnectableBusAttribute(twt, trackedAttributes, TwoSides.TWO, context);
-        trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getTerminal1()::getP));
-        trackedAttributes.add(TrackedAttribute.ofDouble("q1", twt.getTerminal1()::getQ));
-        trackedAttributes.add(TrackedAttribute.ofDouble("p2", twt.getTerminal2()::getP));
-        trackedAttributes.add(TrackedAttribute.ofDouble("q2", twt.getTerminal2()::getQ));
+        trackedAttributes.add(TrackedAttribute.ofDouble("p1", twt.getTerminal1()::getP, twt.getTerminal1()::setP));
+        trackedAttributes.add(TrackedAttribute.ofDouble("q1", twt.getTerminal1()::getQ, twt.getTerminal1()::setQ));
+        trackedAttributes.add(TrackedAttribute.ofDouble("p2", twt.getTerminal2()::getP, twt.getTerminal2()::setP));
+        trackedAttributes.add(TrackedAttribute.ofDouble("q2", twt.getTerminal2()::getQ, twt.getTerminal2()::setQ));
         return trackedAttributes.stream();
     }
 

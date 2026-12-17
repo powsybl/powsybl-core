@@ -118,12 +118,12 @@ class BoundaryLineSerDe extends AbstractSimpleIdentifiableSerDe<BoundaryLine, Bo
     public Stream<TrackedAttribute<?>> getVariantAttributes(final BoundaryLine boundaryLine, NetworkSerializerContext context) {
         Generation generation = boundaryLine.getGeneration();
         List<TrackedAttribute<?>> trackedAttributes = new ArrayList<>(6) { };
-        trackedAttributes.add(TrackedAttribute.ofDouble("p0", boundaryLine::getP0));
-        trackedAttributes.add(TrackedAttribute.ofDouble("q0", boundaryLine::getQ0));
-        trackedAttributes.add(TrackedAttribute.ofBoolean("generationVoltageRegulationOn", generation::isVoltageRegulationOn));
-        trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_P, generation::getTargetP));
-        trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_V, generation::getTargetV));
-        trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_Q, generation::getTargetQ));
+        trackedAttributes.add(TrackedAttribute.ofDouble("p0", boundaryLine::getP0, boundaryLine::setP0));
+        trackedAttributes.add(TrackedAttribute.ofDouble("q0", boundaryLine::getQ0, boundaryLine::setQ0));
+        trackedAttributes.add(TrackedAttribute.ofBoolean("generationVoltageRegulationOn", generation::isVoltageRegulationOn, generation::setVoltageRegulationOn));
+        trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_P, generation::getTargetP, generation::setTargetP));
+        trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_V, generation::getTargetV, generation::setTargetV));
+        trackedAttributes.add(TrackedAttribute.ofDouble(GENERATION_TARGET_Q, generation::getTargetQ, generation::setTargetQ));
         return trackedAttributes.stream();
     }
 
