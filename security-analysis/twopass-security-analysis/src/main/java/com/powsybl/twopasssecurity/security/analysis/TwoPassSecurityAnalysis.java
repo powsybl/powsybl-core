@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,8 @@ public class TwoPassSecurityAnalysis {
     private final SecurityAnalysisRunParameters runParameters;
     private final SecurityAnalysisProvider firstProvider;
     private final SecurityAnalysisProvider secondProvider;
+    private final TwoPassContingencySelector contingencySelector;
+    private final List<String> forcedSecondPassContingencies;
     private ReportNode reportNode;
     private List<Contingency> allContingencies;
 
@@ -51,18 +54,30 @@ public class TwoPassSecurityAnalysis {
                                                 SecurityAnalysisRunParameters runParameters, TwoPassSecurityAnalysisParameters parameters) {
         this(network, workingVariantId, contingenciesProvider, runParameters,
                 findProvider(parameters.getFirstProviderName()),
-                findProvider(parameters.getSecondProviderName()));
+                findProvider(parameters.getSecondProviderName()),
+                new TwoPassContingencySelector(),
+                parameters.getForcedSecondPassContingencies());
     }
 
     public TwoPassSecurityAnalysis(Network network, String workingVariantId, ContingenciesProvider contingenciesProvider,
                                    SecurityAnalysisRunParameters runParameters,
                                    SecurityAnalysisProvider firstProvider, SecurityAnalysisProvider secondProvider) {
+        this(network, workingVariantId, contingenciesProvider, runParameters, firstProvider, secondProvider,
+                new TwoPassContingencySelector(), Collections.emptyList());
+    }
+
+    public TwoPassSecurityAnalysis(Network network, String workingVariantId, ContingenciesProvider contingenciesProvider,
+                                   SecurityAnalysisRunParameters runParameters,
+                                   SecurityAnalysisProvider firstProvider, SecurityAnalysisProvider secondProvider,
+                                   TwoPassContingencySelector contingencySelector, List<String> forcedSecondPassContingencies) {
         this.network = network;
         this.workingVariantId = workingVariantId;
         this.contingenciesProvider = contingenciesProvider;
         this.runParameters = runParameters;
         this.firstProvider = Objects.requireNonNull(firstProvider, "First provider is required");
         this.secondProvider = Objects.requireNonNull(secondProvider, "Second provider is required");
+        this.contingencySelector = Objects.requireNonNull(contingencySelector);
+        this.forcedSecondPassContingencies = Objects.requireNonNull(forcedSecondPassContingencies);
         if (TwoPassSecurityAnalysisProvider.PROVIDER_NAME.equals(firstProvider.getName())
                 || TwoPassSecurityAnalysisProvider.PROVIDER_NAME.equals(secondProvider.getName())) {
             throw new IllegalArgumentException("'TwoPassSecurityAnalysis' provider cannot be used as first or second provider for the 2-pass security analysis.");
@@ -104,8 +119,8 @@ public class TwoPassSecurityAnalysis {
     private CompletableFuture<SecurityAnalysisReport> processFirstPassResults(SecurityAnalysisReport firstReport) {
         LOGGER.info("First pass analysis completed");
 
-        List<Contingency> contingenciesForSecondPass = selectContingenciesForSecondPass(
-                firstReport.getResult(), allContingencies);
+        List<Contingency> contingenciesForSecondPass = contingencySelector.selectForSecondPass(
+                firstReport.getResult(), allContingencies, forcedSecondPassContingencies);
         TwoPassSecurityAnalysisReports.reportSecondPassRequired(reportNode, contingenciesForSecondPass.size());
 
         // If no contingencies need second pass analysis, return first pass results
@@ -118,35 +133,6 @@ public class TwoPassSecurityAnalysis {
         TwoPassSecurityAnalysisReports.reportSecondPassStarted(reportNode, secondProvider.getName());
         return runSecondPassAnalysis(contingenciesForSecondPass)
                 .thenApply(secondReport -> mergeResults(firstReport, secondReport));
-    }
-
-    /**
-     * Selects contingencies that should be re-analyzed with the second provider:
-     * those that did not converge or changed a phase tap changer.
-     */
-    private List<Contingency> selectContingenciesForSecondPass(SecurityAnalysisResult firstResult,
-                                                                     List<Contingency> allContingencies) {
-        Map<String, Contingency> contingencyById = allContingencies.stream()
-            .collect(Collectors.toMap(Contingency::getId, Function.identity()));
-
-        return firstResult.getPostContingencyResults().stream()
-            .filter(this::requiresSecondPass)
-            .map(r -> contingencyById.get(r.getContingency().getId()))
-            .filter(Objects::nonNull)
-            .collect(Collectors.toList());
-    }
-
-    private boolean requiresSecondPass(PostContingencyResult result) {
-        PostContingencyComputationStatus status = result.getStatus();
-        boolean diverged = status != PostContingencyComputationStatus.CONVERGED && status != PostContingencyComputationStatus.NO_IMPACT;
-        boolean hasChangedPhaseTapChanger = !result.getChangedPhaseTapChangers().isEmpty();
-        if (hasChangedPhaseTapChanger) {
-            LOGGER.debug("Contingency {} has changed phase tap changer (status: {}), scheduling second pass analysis", result.getContingency().getId(), status);
-        }
-        if (diverged) {
-            LOGGER.debug("Contingency {} did not converge (status: {}), scheduling second pass analysis", result.getContingency().getId(), status);
-        }
-        return hasChangedPhaseTapChanger || diverged;
     }
 
     /**
