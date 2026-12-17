@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -65,21 +66,60 @@ public class YamlModuleConfigRepository extends AbstractModuleConfigRepository {
         variables.put(CONFIG_DIR_VARIABLE, configDir != null ? configDir.toString() : "");
 
         try (Reader reader = Files.newBufferedReader(yamlConfigFile, StandardCharsets.UTF_8)) {
-            Yaml yaml = new Yaml();
-            Object data = yaml.load(reader);
-            if (!(data instanceof Map)) {
-                throw new PowsyblException("Named modules are expected at the first level of the YAML");
-            }
-            for (Map.Entry<String, Object> e : ((Map<String, Object>) data).entrySet()) {
-                String moduleName = e.getKey();
-                if (!(e.getValue() instanceof Map)) {
-                    throw new PowsyblException("Properties are expected at the second level of the YAML");
-                }
-                Map<Object, Object> properties = (Map<Object, Object>) substituteEnvVars(e.getValue(), variables);
-                configs.put(moduleName, new MapModuleConfig(properties, yamlConfigFile.getFileSystem()));
-            }
+            read(reader, yamlConfigFile.getFileSystem(), variables, false);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Reads the configuration from an already opened reader, for sources which are not files,
+     * classpath resources in particular. The given file system is the one used to resolve
+     * path typed properties.
+     *
+     * <p>Environment variable placeholders are substituted as for a file. {@value #CONFIG_DIR_VARIABLE}
+     * is not defined, since such a source has no directory: a placeholder referencing it is left
+     * unchanged.
+     *
+     * <p>The caller retains ownership of {@code reader}: this constructor reads from it but
+     * does not close it.
+     */
+    public YamlModuleConfigRepository(Reader reader, FileSystem fileSystem) {
+        this(reader, fileSystem, System.getenv());
+    }
+
+    YamlModuleConfigRepository(Reader reader, FileSystem fileSystem, Map<String, String> env) {
+        Objects.requireNonNull(reader);
+        Objects.requireNonNull(fileSystem);
+        Objects.requireNonNull(env);
+
+        Map<String, String> variables = new HashMap<>(env);
+        variables.remove(CONFIG_DIR_VARIABLE);
+        read(reader, fileSystem, variables, true);
+    }
+
+    /**
+     * @param allowEmptyDocument when true, a document holding nothing at all yields no module instead of
+     *                           being rejected. Used for the resources bundled in a jar, where an empty
+     *                           placeholder must not bring the whole platform configuration down, whereas
+     *                           an empty configuration file of the user stays a mistake worth reporting.
+     */
+    private void read(Reader reader, FileSystem fileSystem, Map<String, String> variables, boolean allowEmptyDocument) {
+        Yaml yaml = new Yaml();
+        Object data = yaml.load(reader);
+        if (data == null && allowEmptyDocument) {
+            return;
+        }
+        if (!(data instanceof Map)) {
+            throw new PowsyblException("Named modules are expected at the first level of the YAML");
+        }
+        for (Map.Entry<String, Object> e : ((Map<String, Object>) data).entrySet()) {
+            String moduleName = e.getKey();
+            if (!(e.getValue() instanceof Map)) {
+                throw new PowsyblException("Properties are expected at the second level of the YAML");
+            }
+            Map<Object, Object> properties = (Map<Object, Object>) substituteEnvVars(e.getValue(), variables);
+            configs.put(moduleName, new MapModuleConfig(properties, fileSystem));
         }
     }
 
