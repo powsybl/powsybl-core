@@ -50,6 +50,30 @@ public final class OperationalLimitTypeEq {
         writer.writeEndElement();
     }
 
+    /**
+     * Write the OperationalLimitType of a tripping current limit.
+     *
+     * @param name               the name of the limit type: TC or TCT, followed by the acceptable duration for a delayed TCT.
+     * @param kind               the CGMES limit kind: tc or tct.
+     * @param acceptableDuration the acceptable duration (protection delay) of a delayed TCT; 0 for an instantaneous
+     *                           tripping current, in which case no acceptable duration is written.
+     */
+    public static void writeTrippingCurrent(String id, String name, String kind, int acceptableDuration, String cimNamespace, String euNamespace,
+                                            XMLStreamWriter writer, CgmesExportContext context) throws XMLStreamException {
+        CgmesExportUtil.writeStartIdName("OperationalLimitType", id, name, cimNamespace, writer, context);
+        writeDirection(cimNamespace, writer);
+        writeKind(kind, euNamespace, writer, context);
+        if (context.getCimVersion() == 100) {
+            writeInfiniteDuration(false, cimNamespace, writer);
+        }
+        if (acceptableDuration > 0) {
+            writer.writeStartElement(cimNamespace, "OperationalLimitType.acceptableDuration");
+            writer.writeCharacters(CgmesExportUtil.format(acceptableDuration));
+            writer.writeEndElement();
+        }
+        writer.writeEndElement();
+    }
+
     private static void writeDirection(String cimNamespace, XMLStreamWriter writer) throws XMLStreamException {
         writer.writeEmptyElement(cimNamespace, "OperationalLimitType.direction");
         writer.writeAttribute(RDF_NAMESPACE, CgmesNames.RESOURCE, cimNamespace + ABSOLUTEVALUE_LIMITDIRECTION);

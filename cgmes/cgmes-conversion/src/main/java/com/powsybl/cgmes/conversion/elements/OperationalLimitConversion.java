@@ -15,6 +15,7 @@ import com.powsybl.triplestore.api.PropertyBag;
 
 import java.util.*;
 import java.util.function.DoubleBinaryOperator;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -33,6 +34,11 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
     private static final String OPERATIONAL_LIMIT_SET_NAME = "OperationalLimitSetName";
     private static final String PERMANENT_LIMIT = "Permanent Limit";
     private static final String TEMPORARY_LIMIT = "Temporary Limit";
+    private static final String TRIPPING_CURRENT_LIMIT = "Tripping Current Limit";
+    private static final int DEFAULT_TRIPPING_CURRENT_ACCEPTABLE_DURATION = 0;
+    private static final String TATL = "TATL";
+    private static final String TC = "TC";
+    private static final String TCT = "TCT";
 
     public OperationalLimitConversion(PropertyBag l, Context context) {
         super(CgmesNames.OPERATIONAL_LIMIT, l, context);
@@ -44,6 +50,11 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
 
         Terminal terminal = null;
         if (isLoadingLimits()) {
+            if (isTrippingCurrent() && !CgmesNames.CURRENT_LIMIT.equals(limitSubclass)) {
+                // Only current limits are considered for tripping limits. Other limit types are discarded and reported in valid()
+                unsupportedTrippingCurrent = true;
+                return;
+            }
             if (terminalId != null) {
                 terminal = context.terminalMapping().findForFlowLimits(terminalId);
             }
@@ -93,15 +104,22 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
         limitsGroup.setProperty(PROPERTY_OPERATIONAL_LIMIT_SET_NAME, limitSetName);
     }
 
+    private OLGA newOlga(OperationalLimitsGroup limitsGroup) {
+        LoadingLimitsAdder<?, ?> adder = context.limitsMapping().getLoadingLimitsAdder(limitsGroup, limitSubclass);
+        if (isTrippingCurrent()) {
+            adder.setDetectionKind(DetectionKind.LOW);
+        }
+        return new OLGA(limitsGroup, adder);
+    }
+
     /**
      * Create the LoadingLimitsAdder for the given branch + side and the given limit set + subclass.
      * @param terminalNumber The side of the branch to which the OperationalLimit applies.
-     * @param limitSubclass The subclass of the OperationalLimit.
      * @param limitSetId The id of the set containing the OperationalLimit.
      * @param limitSetName The name of the set containing the OperationalLimit.
      * @param b The branch to which the OperationalLimit applies.
      */
-    private void createLimitsAdder(int terminalNumber, String limitSubclass, String limitSetId, String limitSetName, Branch<?> b, boolean addProperties) {
+    private void createLimitsAdder(int terminalNumber, String limitSetId, String limitSetName, Branch<?> b, boolean addProperties) {
         if (terminalNumber == 1) {
             OperationalLimitsGroup limitsGroup = b.getOperationalLimitsGroup1(limitSetId).orElseGet(() -> {
                 OperationalLimitsGroup newLimitsGroup = b.newOperationalLimitsGroup1(limitSetId);
@@ -110,7 +128,7 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
                 }
                 return newLimitsGroup;
             });
-            olga1 = new OLGA(limitsGroup, context.limitsMapping().getLoadingLimitsAdder(limitsGroup, limitSubclass));
+            olga1 = newOlga(limitsGroup);
         } else if (terminalNumber == 2) {
             OperationalLimitsGroup limitsGroup = b.getOperationalLimitsGroup2(limitSetId).orElseGet(() -> {
                 OperationalLimitsGroup newLimitsGroup = b.newOperationalLimitsGroup2(limitSetId);
@@ -119,7 +137,7 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
                 }
                 return newLimitsGroup;
             });
-            olga2 = new OLGA(limitsGroup, context.limitsMapping().getLoadingLimitsAdder(limitsGroup, limitSubclass));
+            olga2 = newOlga(limitsGroup);
         } else {
             throw new IllegalArgumentException();
         }
@@ -127,50 +145,48 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
 
     /**
      * Create the LoadingLimitsAdder for the given boundary line and the given limit set + subclass.
-     * @param limitSubclass The subclass of the OperationalLimit.
      * @param limitSetId The set containing the OperationalLimit.
      * @param limitSetName The name of the set containing the OperationalLimit.
      * @param bl The boundary line to which the OperationalLimit applies.
      */
-    private void createLimitsAdder(String limitSubclass, String limitSetId, String limitSetName, BoundaryLine bl) {
+    private void createLimitsAdder(String limitSetId, String limitSetName, BoundaryLine bl) {
         OperationalLimitsGroup limitsGroup = bl.getOperationalLimitsGroup(limitSetId).orElseGet(() -> {
             OperationalLimitsGroup newLimitsGroup = bl.newOperationalLimitsGroup(limitSetId);
             addProperties(newLimitsGroup, limitSetId, limitSetName);
             return newLimitsGroup;
         });
-        olga = new OLGA(limitsGroup, context.limitsMapping().getLoadingLimitsAdder(limitsGroup, limitSubclass));
+        olga = newOlga(limitsGroup);
     }
 
     /**
      * Create the LoadingLimitsAdder for the given 3w-transformer + side and the given limit set + subclass.
      * @param terminalNumber The side of the transformer to which the OperationalLimit applies.
-     * @param limitSubclass The subclass of the OperationalLimit.
      * @param limitSetId The set containing the OperationalLimit.
      * @param limitSetName The name of the set containing the OperationalLimit.
      * @param twt The 3w-transformer to which the OperationalLimit applies.
      */
-    private void createLimitsAdder(int terminalNumber, String limitSubclass, String limitSetId, String limitSetName, ThreeWindingsTransformer twt) {
+    private void createLimitsAdder(int terminalNumber, String limitSetId, String limitSetName, ThreeWindingsTransformer twt) {
         if (terminalNumber == 1) {
             OperationalLimitsGroup limitsGroup = twt.getLeg1().getOperationalLimitsGroup(limitSetId).orElseGet(() -> {
                 OperationalLimitsGroup newLimitsGroup = twt.getLeg1().newOperationalLimitsGroup(limitSetId);
                 addProperties(newLimitsGroup, limitSetId, limitSetName);
                 return newLimitsGroup;
             });
-            olga1 = new OLGA(limitsGroup, context.limitsMapping().getLoadingLimitsAdder(limitsGroup, limitSubclass));
+            olga1 = newOlga(limitsGroup);
         } else if (terminalNumber == 2) {
             OperationalLimitsGroup limitsGroup = twt.getLeg2().getOperationalLimitsGroup(limitSetId).orElseGet(() -> {
                 OperationalLimitsGroup newLimitsGroup = twt.getLeg2().newOperationalLimitsGroup(limitSetId);
                 addProperties(newLimitsGroup, limitSetId, limitSetName);
                 return newLimitsGroup;
             });
-            olga2 = new OLGA(limitsGroup, context.limitsMapping().getLoadingLimitsAdder(limitsGroup, limitSubclass));
+            olga2 = newOlga(limitsGroup);
         } else if (terminalNumber == 3) {
             OperationalLimitsGroup limitsGroup = twt.getLeg3().getOperationalLimitsGroup(limitSetId).orElseGet(() -> {
                 OperationalLimitsGroup newLimitsGroup = twt.getLeg3().newOperationalLimitsGroup(limitSetId);
                 addProperties(newLimitsGroup, limitSetId, limitSetName);
                 return newLimitsGroup;
             });
-            olga3 = new OLGA(limitsGroup, context.limitsMapping().getLoadingLimitsAdder(limitsGroup, limitSubclass));
+            olga3 = newOlga(limitsGroup);
         } else {
             throw new IllegalArgumentException();
         }
@@ -190,7 +206,7 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
         if (identifiable instanceof Branch) {
             checkAndCreateLimitsAdderBranch((Branch<?>) identifiable, terminalNumber, limitSetId, limitSetName);
         } else if (identifiable instanceof BoundaryLine bl) {
-            createLimitsAdder(limitSubclass, limitSetId, limitSetName, bl);
+            createLimitsAdder(limitSetId, limitSetName, bl);
         } else if (identifiable instanceof ThreeWindingsTransformer t3w) {
             checkAndCreateLimitsAdderThreeWindingsTransformers(t3w, terminalNumber, limitSetId, limitSetName);
         } else if (identifiable instanceof Switch) {
@@ -203,11 +219,11 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
 
     private void checkAndCreateLimitsAdderBranch(Branch<?> b, int terminalNumber, String limitSetId, String limitSetName) {
         if (terminalNumber == 1 || terminalNumber == 2) {
-            createLimitsAdder(terminalNumber, limitSubclass, limitSetId, limitSetName, b, true);
+            createLimitsAdder(terminalNumber, limitSetId, limitSetName, b, true);
         } else if (terminalNumber == -1 && b instanceof Line) {
             // Limits applied to the whole equipment == to both sides. Properties are stored only on side 1 limit set.
-            createLimitsAdder(1, limitSubclass, limitSetId, limitSetName, b, true);
-            createLimitsAdder(2, limitSubclass, limitSetId + "-1", limitSetName, b, false);
+            createLimitsAdder(1, limitSetId, limitSetName, b, true);
+            createLimitsAdder(2, limitSetId + "-1", limitSetName, b, false);
         } else {
             if (terminalNumber == -1 && b instanceof TwoWindingsTransformer) {
                 context.ignored(limitSubclass, "Defined for Equipment TwoWindingsTransformer. Should be defined for one Terminal of Two");
@@ -218,7 +234,7 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
 
     private void checkAndCreateLimitsAdderThreeWindingsTransformers(ThreeWindingsTransformer t3w, int terminalNumber, String limitSetId, String limitSetName) {
         if (terminalNumber == 1 || terminalNumber == 2 || terminalNumber == 3) {
-            createLimitsAdder(terminalNumber, limitSubclass, limitSetId, limitSetName, t3w);
+            createLimitsAdder(terminalNumber, limitSetId, limitSetName, t3w);
         } else {
             if (terminalNumber == -1) {
                 context.ignored(limitSubclass, "Defined for Equipment ThreeWindingsTransformer. Should be defined for one Terminal of Three");
@@ -229,6 +245,11 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
 
     @Override
     public boolean valid() {
+        if (unsupportedTrippingCurrent) {
+            context.ignored(TRIPPING_CURRENT_LIMIT, () -> String.format("%s %s is defined as %s. Only CurrentLimit is supported for tripping limits",
+                    isTc() ? "TC" : "TCT", id, limitSubclass));
+            return false;
+        }
         if (notAssigned) {
             // a "not assigned" log was already issued
             return false;
@@ -262,6 +283,8 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
                 convertPatl(value);
             } else if (isTatl()) { // Temporary Admissible Transmission Loading
                 convertTatl(value);
+            } else if (isTrippingCurrent()) { // TC or TCT
+                convertTrippingCurrent(value);
             }
         }
     }
@@ -377,72 +400,152 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
         return "TATL".equals(limitTypeName) || "LimitTypeKind.tatl".equals(limitType) || "LimitKind.tatl".equals(limitType);
     }
 
+    private boolean isTc() {
+        String limitTypeName = p.getLocal(OPERATIONAL_LIMIT_TYPE_NAME);
+        String limitType = p.getLocal(LIMIT_TYPE);
+        return "TC".equals(limitTypeName) || "LimitTypeKind.tc".equals(limitType) || "LimitKind.tc".equals(limitType);
+    }
+
+    private boolean isTct() {
+        String limitTypeName = p.getLocal(OPERATIONAL_LIMIT_TYPE_NAME);
+        String limitType = p.getLocal(LIMIT_TYPE);
+        return "TCT".equals(limitTypeName) || "LimitTypeKind.tct".equals(limitType) || "LimitKind.tct".equals(limitType);
+    }
+
+    private boolean isTrippingCurrent() {
+        return false;   // JAM TODO
+        //return isTc() || isTct();
+    }
+
     private boolean addTatl(String name, double value, int acceptableDuration, LoadingLimitsAdder<?, ?> adder) {
+        Supplier<String> duplicateMessage = terminalId != null
+                ? () -> String.format("Several temporary limits defined for same acceptable duration (%d s) for Terminal %s. Only the lowest is kept.",
+                acceptableDuration, terminalId)
+                : () -> String.format("Several temporary limits defined for same acceptable duration (%d s) for Equipment %s. Only the lowest is kept.",
+                acceptableDuration, equipmentId);
+        return addTemporaryLimit(name, value, acceptableDuration, adder, TEMPORARY_LIMIT, duplicateMessage);
+    }
+
+    private boolean addTrippingCurrent(String name, double value, int acceptableDuration, String limitKind, LoadingLimitsAdder<?, ?> adder) {
+        // A TC with a non-zero acceptable duration is discarded, as only a TCT can represent a delayed tripping current.
+        if (TC.equals(limitKind) && acceptableDuration != 0) {
+            Supplier<String> discardedMessage = terminalId != null
+                    ? () -> String.format("TC limit %s for Terminal %s is discarded. Only TCT limits can have a non-zero acceptable duration (%d s).", name, terminalId, acceptableDuration)
+                    : () -> String.format("TC limit %s for Equipment %s is discarded. Only TCT limits can have a non-zero acceptable duration (%d s).", name, equipmentId, acceptableDuration);
+            context.ignored(TRIPPING_CURRENT_LIMIT, discardedMessage);
+            return false;
+        }
+        // A TCT with a zero acceptable duration is discarded, as only a TC can represent an instantaneous tripping current.
+        if (TCT.equals(limitKind) && acceptableDuration == 0) {
+            Supplier<String> discardedMessage = terminalId != null
+                    ? () -> String.format("TCT limit %s for Terminal %s is discarded. A zero acceptable duration is only valid for TC limits.", name, terminalId)
+                    : () -> String.format("TCT limit %s for Equipment %s is discarded. A zero acceptable duration is only valid for TC limits.", name, equipmentId);
+            context.ignored(TRIPPING_CURRENT_LIMIT, discardedMessage);
+            return false;
+        }
+        // Tripping current limits sharing the same acceptable duration, only the lowest one is kept
+        Supplier<String> duplicateMessage = terminalId != null
+                ? () -> String.format("Several tripping current limits (%s) defined for same acceptable duration (%d s) for Terminal %s. Only the lowest is kept.",
+                limitKind, acceptableDuration, terminalId)
+                : () -> String.format("Several tripping current limits (%s) defined for same acceptable duration (%d s) for Equipment %s. Only the lowest is kept.",
+                limitKind, acceptableDuration, equipmentId);
+        return addTemporaryLimit(name, value, acceptableDuration, adder, TRIPPING_CURRENT_LIMIT, duplicateMessage);
+    }
+
+    private boolean addTemporaryLimit(String name, double value, int acceptableDuration, LoadingLimitsAdder<?, ?> adder,
+                                      String reportKey, Supplier<String> duplicateMessage) {
         if (Double.isNaN(value)) {
-            context.ignored(TEMPORARY_LIMIT, "Temporary limit value is undefined");
+            context.ignored(reportKey, "Temporary limit value is undefined");
             return false;
         }
 
-        if (Double.isNaN(adder.getTemporaryLimitValue(acceptableDuration))) {
-            adder.beginTemporaryLimit()
-                    .setAcceptableDuration(acceptableDuration)
-                    .setName(name)
-                    .setValue(value)
-                    .ensureNameUnicity()
-                    .endTemporaryLimit();
+        double existingValue = adder.getTemporaryLimitValue(acceptableDuration);
+        if (!Double.isNaN(existingValue)) {
+            context.fixed(reportKey, duplicateMessage);
+            if (existingValue <= value) {
+                return false;
+            }
+        }
+
+        adder.beginTemporaryLimit()
+                .setAcceptableDuration(acceptableDuration)
+                .setName(name)
+                .setValue(value)
+                .ensureNameUnicity()
+                .endTemporaryLimit();
+        return true;
+    }
+
+    // We only accept high or absoluteValue (considered as high when
+    // current from the conducting equipment to the terminal) limits
+    private boolean hasValidLoadingLimitDirection(String reportKey, String limitKind) {
+        String direction = p.getId("direction");
+        if (direction == null || direction.endsWith("high") || direction.endsWith("absoluteValue")) {
             return true;
+        }
+        if (direction.endsWith("low")) {
+            context.invalid(reportKey, () -> String.format("%s %s is a low limit", limitKind, id));
         } else {
-            if (terminalId != null) {
-                context.fixed(TEMPORARY_LIMIT, () -> String.format("Several temporary limits defined for same acceptable duration (%d s) for Terminal %s. Only the lowest is kept.",
-                    acceptableDuration, terminalId));
-            } else {
-                context.fixed(TEMPORARY_LIMIT, () -> String.format("Several temporary limits defined for same acceptable duration (%d s) for Equipment %s. Only the lowest is kept.",
-                    acceptableDuration, equipmentId));
-            }
-            if (adder.getTemporaryLimitValue(acceptableDuration) > value) {
-                adder.beginTemporaryLimit()
-                        .setAcceptableDuration(acceptableDuration)
-                        .setName(name)
-                        .setValue(value)
-                        .ensureNameUnicity()
-                        .endTemporaryLimit();
-                return true;
-            }
+            context.invalid(reportKey, () -> String.format("%s %s does not have a valid direction", limitKind, id));
         }
         return false;
     }
 
+    private String limitName() {
+        return Optional.ofNullable(p.getId("shortName")).orElse(p.getId("name"));
+    }
+
     private void convertTatl(double value) {
         int acceptableDuration = p.containsKey("acceptableDuration") ? (int) p.asDouble("acceptableDuration") : Integer.MAX_VALUE;
-        // We only accept high or absoluteValue (considered as high when
-        // current from the conducting equipment to the terminal) limits
-        String direction = p.getId("direction");
 
-        // if there is no direction, the limit is considered as absoluteValue (cf. CGMES specification)
-        if (direction == null || direction.endsWith("high") || direction.endsWith("absoluteValue")) {
+        if (hasValidLoadingLimitDirection(TEMPORARY_LIMIT, TATL)) {
             String operationalLimitId = p.getId(CgmesNames.OPERATIONAL_LIMIT);
-            String name = Optional.ofNullable(p.getId("shortName")).orElse(p.getId("name"));
-
-            addTemporaryLoadingLimits(name, value, acceptableDuration, operationalLimitId);
-        } else if (direction.endsWith("low")) {
-            context.invalid(TEMPORARY_LIMIT, () -> String.format("TATL %s is a low limit", id));
-        } else {
-            context.invalid(TEMPORARY_LIMIT, () -> String.format("TATL %s does not have a valid direction", id));
+            addTemporaryLoadingLimits(limitName(), value, acceptableDuration, operationalLimitId);
         }
     }
 
+    private void convertTrippingCurrent(double value) {
+        String limitKind = isTc() ? TC : TCT;
+        if (!hasValidLoadingLimitDirection(TRIPPING_CURRENT_LIMIT, limitKind)) {
+            return;
+        }
+        int acceptableDuration = trippingCurrentAcceptableDuration();
+        String operationalLimitId = p.getId(CgmesNames.OPERATIONAL_LIMIT);
+        addTrippingCurrentLimits(limitName(), value, acceptableDuration, limitKind, operationalLimitId);
+    }
+
+    private int trippingCurrentAcceptableDuration() {
+        if (isTc() || !p.containsKey("acceptableDuration")) {
+            return DEFAULT_TRIPPING_CURRENT_ACCEPTABLE_DURATION;
+        }
+        double duration = p.asDouble("acceptableDuration");
+        if (Double.isNaN(duration)) {
+            return DEFAULT_TRIPPING_CURRENT_ACCEPTABLE_DURATION;
+        }
+        return Math.max((int) duration, DEFAULT_TRIPPING_CURRENT_ACCEPTABLE_DURATION);
+    }
+
     private void addTemporaryLoadingLimits(String name, double value, int acceptableDuration, String operationalLimitId) {
-        if (olga != null && addTatl(name, value, acceptableDuration, olga.loadingLimitsAdder)) {
+        addTemporaryLimitToLimitsGroups(adder -> addTatl(name, value, acceptableDuration, adder),
+                acceptableDuration, operationalLimitId, value);
+    }
+
+    private void addTrippingCurrentLimits(String name, double value, int acceptableDuration, String limitKind, String operationalLimitId) {
+        addTemporaryLimitToLimitsGroups(adder -> addTrippingCurrent(name, value, acceptableDuration, limitKind, adder),
+                acceptableDuration, operationalLimitId, value);
+    }
+
+    // Add the temporary limit to the operational limits groups it belongs to.
+    // If the limit is kept, store its CGMES ID and value as group properties for later updates.
+    private void addTemporaryLimitToLimitsGroups(Predicate<LoadingLimitsAdder<?, ?>> addLimit, int acceptableDuration,
+                                                 String operationalLimitId, double value) {
+        if (olga != null && addLimit.test(olga.loadingLimitsAdder)) {
             addTemporaryOperationalLimitProperties(olga.operationalLimitsGroup, acceptableDuration, operationalLimitId, value);
         } else {
-            if (olga1 != null && addTatl(name, value, acceptableDuration, olga1.loadingLimitsAdder)) {
-                addTemporaryOperationalLimitProperties(olga1.operationalLimitsGroup, acceptableDuration, operationalLimitId, value);
-            }
-            if (olga2 != null && addTatl(name, value, acceptableDuration, olga2.loadingLimitsAdder)) {
-                addTemporaryOperationalLimitProperties(olga2.operationalLimitsGroup, acceptableDuration, operationalLimitId, value);
-            }
-            if (olga3 != null && addTatl(name, value, acceptableDuration, olga3.loadingLimitsAdder)) {
-                addTemporaryOperationalLimitProperties(olga3.operationalLimitsGroup, acceptableDuration, operationalLimitId, value);
+            for (OLGA sideOlga : Arrays.asList(olga1, olga2, olga3)) {
+                if (sideOlga != null && addLimit.test(sideOlga.loadingLimitsAdder)) {
+                    addTemporaryOperationalLimitProperties(sideOlga.operationalLimitsGroup, acceptableDuration, operationalLimitId, value);
+                }
             }
         }
     }
@@ -544,7 +647,10 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
     }
 
     private static void updateLoadingLimits(String limitSubclass, LoadingLimits loadingLimits, OperationalLimitsGroup operationalLimitsGroup, Context context) {
-        loadingLimits.setPermanentLimit(getValue(limitSubclass, true, 0, operationalLimitsGroup, loadingLimits.getPermanentLimit(), context));
+        // Low loading limits (tripping current limits) have no permanent limit
+        if (loadingLimits.getDetectionKind() == DetectionKind.HIGH) {
+            loadingLimits.setPermanentLimit(getValue(limitSubclass, true, 0, operationalLimitsGroup, loadingLimits.getPermanentLimit(), context));
+        }
         loadingLimits.getTemporaryLimits().forEach(temporaryLimit -> {
             int duration = temporaryLimit.getAcceptableDuration();
             loadingLimits.setTemporaryLimitValue(duration, getValue(limitSubclass, false, duration, operationalLimitsGroup, temporaryLimit.getValue(), context));
@@ -604,6 +710,7 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
     private final String limitSubclass;
 
     private boolean notAssigned = false;
+    private boolean unsupportedTrippingCurrent = false;
 
     private OLGA olga;
     private OLGA olga1;

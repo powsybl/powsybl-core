@@ -19,8 +19,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.*;
 
-import static com.powsybl.cgmes.conversion.Conversion.PROPERTY_OPERATIONAL_LIMIT_SET_NAME;
-import static com.powsybl.cgmes.conversion.Conversion.PROPERTY_OPERATIONAL_LIMIT_SET_RDFID;
+import static com.powsybl.cgmes.conversion.Conversion.*;
 import static com.powsybl.cgmes.conversion.test.ConversionUtil.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,6 +35,7 @@ class OperationalLimitConversionTest extends AbstractSerDeTest {
     private static final Pattern CURRENT_LIMIT = Pattern.compile("<cim:CurrentLimit rdf:ID=\"(.*?)\">");
 
     private static final String DIR = "/issues/operational-limits/";
+    private static final String DIR_LOWER_LIMITS = "/issues/lower-limits/";
 
     @Test
     void importMultipleLimitsGroupsOnSameLineEndTest() {
@@ -339,4 +339,59 @@ class OperationalLimitConversionTest extends AbstractSerDeTest {
         assertTrue(currentLimits.contains("<cim:IdentifiedObject.name>TATL 600</cim:IdentifiedObject.name>"));
     }
 
+    //@Test
+    void currentLowerLimitsTest() {
+        Network network = readCgmesResources(DIR_LOWER_LIMITS, "lower_limits_EQ.xml", "lower_limits_SSH.xml");
+
+        Line line = network.getLine("ACLineSegment12");
+        assertNotNull(line);
+
+        // Side 1
+        assertEquals(2, line.getOperationalLimitsGroups1().size());
+        assertEquals("OperationalLimitSet_T1", line.getSelectedOperationalLimitsGroupId1().orElseThrow());
+        assertHighCurrentLimits(line.getCurrentLimits1().orElseThrow(), 1000.0, "TATL 900 Current T1", 1200.0);
+
+        //OperationalLimitsGroup lowerLimitsGroup1 = line.getOperationalLimitsGroup1("OperationalLimitSet_T1" + TRIPPING_CURRENT_LIMITS_GROUP_SUFFIX).orElseThrow();
+        //assertFalse(line.getAllSelectedOperationalLimitsGroups(TwoSides.ONE).contains(lowerLimitsGroup1)); // Lower limits are not selected
+        //assertLowerCurrentLimits(lowerLimitsGroup1, "OperationalLimitSet_T1", 1500.0, "TC Current T1", "tc");
+
+        // Side 2
+        assertEquals(2, line.getOperationalLimitsGroups2().size());
+        assertEquals("OperationalLimitSet_T2", line.getSelectedOperationalLimitsGroupId2().orElseThrow());
+        assertHighCurrentLimits(line.getCurrentLimits2().orElseThrow(), 1050.0, "TATL 900 Current T2", 1250.0);
+
+        //OperationalLimitsGroup lowerLimitsGroup2 = line.getOperationalLimitsGroup2("OperationalLimitSet_T2" + TRIPPING_CURRENT_LIMITS_GROUP_SUFFIX).orElseThrow();
+        //assertFalse(line.getAllSelectedOperationalLimitsGroups(TwoSides.TWO).contains(lowerLimitsGroup2));
+        //assertLowerCurrentLimits(lowerLimitsGroup2, "OperationalLimitSet_T2", 1500.0, "TC Current T2", "tc");
+    }
+
+    private static void assertHighCurrentLimits(CurrentLimits currentLimits, double permanentLimit, String tatlName, double temporaryLimit) {
+        assertEquals(DetectionKind.HIGH, currentLimits.getDetectionKind());
+        assertEquals(permanentLimit, currentLimits.getPermanentLimit());
+        assertEquals(1, currentLimits.getTemporaryLimits().size());
+        LoadingLimits.TemporaryLimit tatl = currentLimits.getTemporaryLimit(900);
+        assertNotNull(tatl);
+        assertEquals(temporaryLimit, tatl.getValue());
+        assertEquals(tatlName, tatl.getName());
+        // Tripping currents are not mixed with the high loading limits
+        assertNull(currentLimits.getTemporaryLimit(800));
+    }
+
+    private static void assertLowerCurrentLimits(OperationalLimitsGroup limitsGroup, String operationalLimitSetId,
+                                                 double expectedValue, String expectedName, String expectedKind) {
+        //assertTrue(isTrippingCurrentLimitsGroup(limitsGroup)); JAM TODO
+        // The group shares the CGMES OperationalLimitSet of the high limits (used at export)
+        assertEquals(operationalLimitSetId, limitsGroup.getProperty(PROPERTY_OPERATIONAL_LIMIT_SET_RDFID));
+        assertTrue(limitsGroup.getActivePowerLimits().isEmpty());
+        assertTrue(limitsGroup.getApparentPowerLimits().isEmpty());
+
+        CurrentLimits lowerLimits = limitsGroup.getCurrentLimits().orElseThrow();
+        assertEquals(DetectionKind.LOW, lowerLimits.getDetectionKind());
+        assertEquals(1, lowerLimits.getTemporaryLimits().size());
+        LoadingLimits.TemporaryLimit trippingLimit = lowerLimits.getTemporaryLimit(0);
+        assertNotNull(trippingLimit);
+        assertEquals(expectedValue, trippingLimit.getValue());
+        assertEquals(expectedName, trippingLimit.getName());
+        //assertEquals(expectedKind, trippingLimit.getProperty(PROPERTY_LIMIT_KIND));
+    }
 }
