@@ -6,11 +6,15 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 package com.powsybl.twopasssecurity.security.analysis.parameters;
+
+import com.powsybl.commons.config.ModuleConfigRepository;
+import com.powsybl.commons.config.PlatformConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -57,31 +61,16 @@ class TwoPassSecurityAnalysisParametersTest {
     }
 
     @Test
-    void testUpdate() {
-        TwoPassSecurityAnalysisParameters parameters = new TwoPassSecurityAnalysisParameters();
+    void testLoadFromConfigYml() {
+        Path testConfigDir = Paths.get("src/test/resources");
+        ModuleConfigRepository repository = PlatformConfig.loadModuleRepository(testConfigDir, "config");
+        PlatformConfig config = new PlatformConfig(repository, testConfigDir);
 
-        // Initial state
-        assertNull(parameters.getFirstProviderName());
-        assertNull(parameters.getSecondProviderName());
+        TwoPassSecurityAnalysisParameters parameters = TwoPassSecurityAnalysisParameters.load(config);
 
-        // Update both
-        Map<String, String> properties = new HashMap<>();
-        properties.put("firstProviderName", "static-flow");
-        properties.put("secondProviderName", "dynamic-sim");
-
-        parameters.update(properties);
-
-        assertEquals("static-flow", parameters.getFirstProviderName());
-        assertEquals("dynamic-sim", parameters.getSecondProviderName());
-
-        // Partial update: only second provider
-        Map<String, String> partialProperties = new HashMap<>();
-        partialProperties.put("secondProviderName", "new-dynamic-sim");
-
-        parameters.update(partialProperties);
-
-        // First one should remain unchanged
-        assertEquals("static-flow", parameters.getFirstProviderName());
-        assertEquals("new-dynamic-sim", parameters.getSecondProviderName());
+        assertEquals("LoadFlow", parameters.getFirstProviderName());
+        assertEquals("DynaFlow", parameters.getSecondProviderName());
+        assertEquals(List.of("contingency1", "contingency2", "contingency3"),
+                parameters.getForcedSecondPassContingencies());
     }
 }

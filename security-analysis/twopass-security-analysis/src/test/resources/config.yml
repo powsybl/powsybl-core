@@ -1,3 +1,7 @@
 twopass-security-analysis-parameters:
   firstProviderName: LoadFlow
   secondProviderName: DynaFlow
+  forcedSecondPassContingencies:
+    - contingency1
+    - contingency2
+    - contingency3
