@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:cim="http://iec.ch/TC57/CIM100#"
+         xmlns:eu="http://iec.ch/TC57/CIM100-European#"
+         xmlns:md="http://iec.ch/TC57/61970-552/ModelDescription/1#"
+         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+
+  <md:FullModel rdf:about="urn:uuid:7c1e2f30-0000-4000-8000-000000000002">
+    <md:Model.created>2026-12-10T13:00:00Z</md:Model.created>
+    <md:Model.scenarioTime>2026-12-10T13:00:00Z</md:Model.scenarioTime>
+    <md:Model.version>1</md:Model.version>
+    <md:Model.description>Loading limits PATL, TATL, TC y TCT</md:Model.description>
+    <md:Model.modelingAuthoritySet>http://www.example.com/EnergyTeam</md:Model.modelingAuthoritySet>
+    <md:Model.profile>http://iec.ch/TC57/ns/CIM/SteadyStateHypothesis-EU/3.0</md:Model.profile>
+    <md:Model.DependentOn rdf:resource="urn:uuid:7c1e2f30-0000-4000-8000-000000000001"/>
+  </md:FullModel>
+
+  <cim:Terminal rdf:about="#_ExternalNetworkInjection1_T">
+    <cim:ACDCTerminal.connected>true</cim:ACDCTerminal.connected>
+  </cim:Terminal>
+  <cim:Terminal rdf:about="#_EnergyConsumer2_T">
+    <cim:ACDCTerminal.connected>true</cim:ACDCTerminal.connected>
+  </cim:Terminal>
+  <cim:Terminal rdf:about="#_ACLineSegment12_T1">
+    <cim:ACDCTerminal.connected>true</cim:ACDCTerminal.connected>
+  </cim:Terminal>
+  <cim:Terminal rdf:about="#_ACLineSegment12_T2">
+    <cim:ACDCTerminal.connected>true</cim:ACDCTerminal.connected>
+  </cim:Terminal>
+
+  <cim:ExternalNetworkInjection rdf:about="#_ExternalNetworkInjection1">
+    <cim:ExternalNetworkInjection.p>-200</cim:ExternalNetworkInjection.p>
+    <cim:ExternalNetworkInjection.q>-50</cim:ExternalNetworkInjection.q>
+    <cim:ExternalNetworkInjection.referencePriority>1</cim:ExternalNetworkInjection.referencePriority>
+    <cim:RegulatingCondEq.controlEnabled>false</cim:RegulatingCondEq.controlEnabled>
+  </cim:ExternalNetworkInjection>
+
+  <cim:EnergyConsumer rdf:about="#_EnergyConsumer2">
+    <cim:EnergyConsumer.p>200</cim:EnergyConsumer.p>
+    <cim:EnergyConsumer.q>50</cim:EnergyConsumer.q>
+  </cim:EnergyConsumer>
+
+  <cim:CurrentLimit rdf:about="#_CurrentLimit_T1_PATL">
+    <cim:CurrentLimit.value>1000</cim:CurrentLimit.value>
+  </cim:CurrentLimit>
+  <cim:CurrentLimit rdf:about="#_CurrentLimit_T1_TATL">
+    <cim:CurrentLimit.value>1200</cim:CurrentLimit.value>
+  </cim:CurrentLimit>
+  <cim:CurrentLimit rdf:about="#_CurrentLimit_T1_TC">
+    <cim:CurrentLimit.value>1500</cim:CurrentLimit.value>
+  </cim:CurrentLimit>
+  <cim:CurrentLimit rdf:about="#_CurrentLimit_T1_TCT">
+    <cim:CurrentLimit.value>1400</cim:CurrentLimit.value>
+  </cim:CurrentLimit>
+
+  <cim:CurrentLimit rdf:about="#_CurrentLimit_T2_PATL">
+    <cim:CurrentLimit.value>1050</cim:CurrentLimit.value>
+  </cim:CurrentLimit>
+  <cim:CurrentLimit rdf:about="#_CurrentLimit_T2_TATL">
+    <cim:CurrentLimit.value>1250</cim:CurrentLimit.value>
+  </cim:CurrentLimit>
+  <cim:CurrentLimit rdf:about="#_CurrentLimit_T2_TC">
+    <cim:CurrentLimit.value>1500</cim:CurrentLimit.value>
+  </cim:CurrentLimit>
+  <cim:CurrentLimit rdf:about="#_CurrentLimit_T2_TCT">
+    <cim:CurrentLimit.value>1350</cim:CurrentLimit.value>
+  </cim:CurrentLimit>
+
+</rdf:RDF>

@@ -399,7 +399,7 @@ public class Conversion {
 
     /**
      * Retrieve the Collection of OperationalLimitGroups for identifiable that have flow limits
-     * (branch, boundary line, 3w-transformer).
+     * (branch, boundary line, 3w-transformer). Only high limits are considered.
      * If the collection has only one element, it gets to be the identifiable's selectedGroup.
      * If there is more than one element in the collection, don't set any as selected.
      * @param context The conversion's Context.
@@ -407,33 +407,35 @@ public class Conversion {
     private void setSelectedOperationalLimitsGroup(Context context) {
         // Set selected limits group for branches
         context.network().getBranchStream().map(b -> (Branch<?>) b).forEach(branch -> {
-            // Side 1
-            Collection<OperationalLimitsGroup> limitsHolder1 = branch.getOperationalLimitsGroups1();
-            if (limitsHolder1.size() == 1) {
-                branch.setSelectedOperationalLimitsGroup1(limitsHolder1.iterator().next().getId());
-            }
-            // Side 2
-            Collection<OperationalLimitsGroup> limitsHolder2 = branch.getOperationalLimitsGroups2();
-            if (limitsHolder2.size() == 1) {
-                branch.setSelectedOperationalLimitsGroup2(limitsHolder2.iterator().next().getId());
-            }
+            selectSingleLimitsGroup(branch.getOperationalLimitsGroups1()).ifPresent(branch::setSelectedOperationalLimitsGroup1);
+            selectSingleLimitsGroup(branch.getOperationalLimitsGroups2()).ifPresent(branch::setSelectedOperationalLimitsGroup2);
         });
 
         // Set selected limits group for Boundary lines
-        context.network().getBoundaryLineStream().forEach(bl -> {
-            Collection<OperationalLimitsGroup> limitsHolder = bl.getOperationalLimitsGroups();
-            if (limitsHolder.size() == 1) {
-                bl.setSelectedOperationalLimitsGroup(limitsHolder.iterator().next().getId());
-            }
-        });
+        context.network().getBoundaryLineStream().forEach(bl ->
+                selectSingleLimitsGroup(bl.getOperationalLimitsGroups()).ifPresent(bl::setSelectedOperationalLimitsGroup));
 
         // Set selected limits group for 3w transformers legs
-        context.network().getThreeWindingsTransformerStream().flatMap(ThreeWindingsTransformer::getLegStream).forEach(leg -> {
-            Collection<OperationalLimitsGroup> limitsHolder = leg.getOperationalLimitsGroups();
-            if (limitsHolder.size() == 1) {
-                leg.setSelectedOperationalLimitsGroup(limitsHolder.iterator().next().getId());
-            }
-        });
+        context.network().getThreeWindingsTransformerStream().flatMap(ThreeWindingsTransformer::getLegStream).forEach(leg ->
+                selectSingleLimitsGroup(leg.getOperationalLimitsGroups()).ifPresent(leg::setSelectedOperationalLimitsGroup));
+    }
+
+    private static Optional<String> selectSingleLimitsGroup(
+            Collection<OperationalLimitsGroup> limitsGroups) {
+
+        List<OperationalLimitsGroup> candidates = limitsGroups.stream()
+                .filter(Conversion::isOverloadLimitsGroup)
+                .limit(2)
+                .toList();
+
+        return candidates.size() == 1 ? Optional.of(candidates.get(0).getId()) : Optional.empty();
+    }
+
+    private static boolean isOverloadLimitsGroup(OperationalLimitsGroup limitsGroup) {
+        return Stream.of(LimitType.CURRENT, LimitType.ACTIVE_POWER, LimitType.APPARENT_POWER)
+                .map(limitsGroup::getLoadingLimits)
+                .flatMap(Optional::stream)
+                .anyMatch(limits -> limits.getDetectionKind() == DetectionKind.HIGH);
     }
 
     private void handleDangingLineDisconnectedAtBoundary(Network network, Context context) {

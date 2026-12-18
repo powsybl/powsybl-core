@@ -58,8 +58,13 @@ public class LimitsMapping {
         Stream.of(currentLimitsAdders, activePowerLimitsAdders, apparentPowerLimitsAdders)
                 .flatMap(m -> m.values().stream())
                 .filter(adder -> !Double.isNaN(adder.getPermanentLimit()) || adder.hasTemporaryLimits())
-                .forEach(adder -> adder.fixLimits(context.config().getMissingPermanentLimitPercentage(), context::fixed)
-                        .add());
+                .forEach(adder -> {
+                    // Low loading limits (tripping current limits) have no permanent limit: there is nothing to fix
+                    if (adder.getDetectionKind() == DetectionKind.HIGH) {
+                        adder.fixLimits(context.config().getMissingPermanentLimitPercentage(), context::fixed);
+                    }
+                    adder.add();
+                });
 
         Stream.of(currentLimitsAdders, activePowerLimitsAdders, apparentPowerLimitsAdders).forEach(Map::clear);
 

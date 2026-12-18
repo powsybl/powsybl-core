@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:cim="http://iec.ch/TC57/CIM100#"
+         xmlns:eu="http://iec.ch/TC57/CIM100-European#"
+         xmlns:md="http://iec.ch/TC57/61970-552/ModelDescription/1#"
+         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+
+  <md:FullModel rdf:about="urn:uuid:7c1e2f30-0000-4000-8000-000000000001">
+    <md:Model.created>2026-12-10T13:00:00Z</md:Model.created>
+    <md:Model.scenarioTime>2026-12-10T13:00:00Z</md:Model.scenarioTime>
+    <md:Model.version>1</md:Model.version>
+    <md:Model.description>Loading limits PATL, TATL, TC y TCT</md:Model.description>
+    <md:Model.modelingAuthoritySet>http://www.example.com/EnergyTeam</md:Model.modelingAuthoritySet>
+    <md:Model.profile>http://iec.ch/TC57/ns/CIM/CoreEquipment-EU/3.0</md:Model.profile>
+  </md:FullModel>
+
+  <cim:GeographicalRegion rdf:ID="_GeographicalRegionTest">
+    <cim:IdentifiedObject.mRID>GeographicalRegionTest</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>REGION</cim:IdentifiedObject.name>
+  </cim:GeographicalRegion>
+
+  <cim:SubGeographicalRegion rdf:ID="_SubGeographicalRegionTest">
+    <cim:IdentifiedObject.mRID>SubGeographicalRegionTest</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>SUBREGION</cim:IdentifiedObject.name>
+    <cim:SubGeographicalRegion.Region rdf:resource="#_GeographicalRegionTest"/>
+  </cim:SubGeographicalRegion>
+
+  <cim:BaseVoltage rdf:ID="_BaseVoltage400">
+    <cim:IdentifiedObject.mRID>BaseVoltage400</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>400 kV</cim:IdentifiedObject.name>
+    <cim:BaseVoltage.nominalVoltage>400</cim:BaseVoltage.nominalVoltage>
+  </cim:BaseVoltage>
+
+  <cim:Substation rdf:ID="_Substation1">
+    <cim:IdentifiedObject.mRID>Substation1</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>SUB1</cim:IdentifiedObject.name>
+    <cim:Substation.Region rdf:resource="#_SubGeographicalRegionTest"/>
+  </cim:Substation>
+
+  <cim:VoltageLevel rdf:ID="_VoltageLevel1">
+    <cim:IdentifiedObject.mRID>VoltageLevel1</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>SUB1_400</cim:IdentifiedObject.name>
+    <cim:VoltageLevel.BaseVoltage rdf:resource="#_BaseVoltage400"/>
+    <cim:VoltageLevel.Substation rdf:resource="#_Substation1"/>
+  </cim:VoltageLevel>
+
+  <cim:ConnectivityNode rdf:ID="_ConnectivityNode1">
+    <cim:IdentifiedObject.mRID>ConnectivityNode1</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>Connectivity Node 1</cim:IdentifiedObject.name>
+    <cim:ConnectivityNode.ConnectivityNodeContainer rdf:resource="#_VoltageLevel1" />
+  </cim:ConnectivityNode>
+
+  <cim:ExternalNetworkInjection rdf:ID="_ExternalNetworkInjection1">
+    <cim:IdentifiedObject.mRID>ExternalNetworkInjection1</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>EXTERNAL_NETWORK</cim:IdentifiedObject.name>
+    <cim:Equipment.EquipmentContainer rdf:resource="#_VoltageLevel1"/>
+    <cim:ExternalNetworkInjection.governorSCD>0</cim:ExternalNetworkInjection.governorSCD>
+    <cim:ExternalNetworkInjection.maxP>1000</cim:ExternalNetworkInjection.maxP>
+    <cim:ExternalNetworkInjection.minP>-1000</cim:ExternalNetworkInjection.minP>
+    <cim:ExternalNetworkInjection.maxQ>500</cim:ExternalNetworkInjection.maxQ>
+    <cim:ExternalNetworkInjection.minQ>-500</cim:ExternalNetworkInjection.minQ>
+  </cim:ExternalNetworkInjection>
+
+  <cim:Terminal rdf:ID="_ExternalNetworkInjection1_T">
+    <cim:IdentifiedObject.mRID>ExternalNetworkInjection1_T</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>EXTERNAL_NETWORK_T</cim:IdentifiedObject.name>
+    <cim:Terminal.ConductingEquipment rdf:resource="#_ExternalNetworkInjection1"/>
+    <cim:ACDCTerminal.sequenceNumber>1</cim:ACDCTerminal.sequenceNumber>
+    <cim:Terminal.ConnectivityNode rdf:resource="#_ConnectivityNode1"/>
+  </cim:Terminal>
+
+  <cim:Substation rdf:ID="_Substation2">
+    <cim:IdentifiedObject.mRID>Substation2</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>SUB2</cim:IdentifiedObject.name>
+    <cim:Substation.Region rdf:resource="#_SubGeographicalRegionTest"/>
+  </cim:Substation>
+
+  <cim:VoltageLevel rdf:ID="_VoltageLevel2">
+    <cim:IdentifiedObject.mRID>VoltageLevel2</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>SUB2_400</cim:IdentifiedObject.name>
+    <cim:VoltageLevel.BaseVoltage rdf:resource="#_BaseVoltage400"/>
+    <cim:VoltageLevel.Substation rdf:resource="#_Substation2"/>
+  </cim:VoltageLevel>
+
+  <cim:ConnectivityNode rdf:ID="_ConnectivityNode2">
+    <cim:IdentifiedObject.mRID>ConnectivityNode2</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>Connectivity Node 2</cim:IdentifiedObject.name>
+    <cim:ConnectivityNode.ConnectivityNodeContainer rdf:resource="#_VoltageLevel2" />
+  </cim:ConnectivityNode>
+
+  <cim:EnergyConsumer rdf:ID="_EnergyConsumer2">
+    <cim:IdentifiedObject.mRID>EnergyConsumer2</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>LOAD</cim:IdentifiedObject.name>
+    <cim:Equipment.EquipmentContainer rdf:resource="#_VoltageLevel2"/>
+  </cim:EnergyConsumer>
+
+  <cim:Terminal rdf:ID="_EnergyConsumer2_T">
+    <cim:IdentifiedObject.mRID>EnergyConsumer2_T</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>LOAD_T</cim:IdentifiedObject.name>
+    <cim:Terminal.ConductingEquipment rdf:resource="#_EnergyConsumer2"/>
+    <cim:ACDCTerminal.sequenceNumber>1</cim:ACDCTerminal.sequenceNumber>
+    <cim:Terminal.ConnectivityNode rdf:resource="#_ConnectivityNode2"/>
+  </cim:Terminal>
+
+  <cim:ACLineSegment rdf:ID="_ACLineSegment12">
+    <cim:IdentifiedObject.mRID>ACLineSegment12</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>LINE_SUB1_SUB2</cim:IdentifiedObject.name>
+    <cim:ConductingEquipment.BaseVoltage rdf:resource="#_BaseVoltage400"/>
+    <cim:Conductor.length>50</cim:Conductor.length>
+    <cim:ACLineSegment.r>1.5</cim:ACLineSegment.r>
+    <cim:ACLineSegment.x>15</cim:ACLineSegment.x>
+    <cim:ACLineSegment.bch>0.0001</cim:ACLineSegment.bch>
+    <cim:ACLineSegment.gch>0</cim:ACLineSegment.gch>
+  </cim:ACLineSegment>
+
+  <cim:Terminal rdf:ID="_ACLineSegment12_T1">
+    <cim:IdentifiedObject.mRID>ACLineSegment12_T1</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>LINE_SUB1_SUB2_T1</cim:IdentifiedObject.name>
+    <cim:Terminal.ConductingEquipment rdf:resource="#_ACLineSegment12"/>
+    <cim:ACDCTerminal.sequenceNumber>1</cim:ACDCTerminal.sequenceNumber>
+    <cim:Terminal.ConnectivityNode rdf:resource="#_ConnectivityNode1"/>
+  </cim:Terminal>
+
+  <cim:Terminal rdf:ID="_ACLineSegment12_T2">
+    <cim:IdentifiedObject.mRID>ACLineSegment12_T2</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>LINE_SUB1_SUB2_T2</cim:IdentifiedObject.name>
+    <cim:Terminal.ConductingEquipment rdf:resource="#_ACLineSegment12"/>
+    <cim:ACDCTerminal.sequenceNumber>2</cim:ACDCTerminal.sequenceNumber>
+    <cim:Terminal.ConnectivityNode rdf:resource="#_ConnectivityNode2"/>
+  </cim:Terminal>
+
+  <cim:OperationalLimitType rdf:ID="_OperationalLimitType_PATL">
+    <cim:IdentifiedObject.mRID>OperationalLimitType_PATL</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>PATL</cim:IdentifiedObject.name>
+    <eu:OperationalLimitType.kind rdf:resource="http://iec.ch/TC57/CIM100-European#LimitKind.patl"/>
+    <cim:OperationalLimitType.direction rdf:resource="http://iec.ch/TC57/CIM100#OperationalLimitDirectionKind.absoluteValue"/>
+    <cim:OperationalLimitType.isInfiniteDuration>true</cim:OperationalLimitType.isInfiniteDuration>
+  </cim:OperationalLimitType>
+
+  <cim:OperationalLimitType rdf:ID="_OperationalLimitType_TATL_900">
+    <cim:IdentifiedObject.mRID>OperationalLimitType_TATL_900</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>TATL 900</cim:IdentifiedObject.name>
+    <eu:OperationalLimitType.kind rdf:resource="http://iec.ch/TC57/CIM100-European#LimitKind.tatl"/>
+    <cim:OperationalLimitType.direction rdf:resource="http://iec.ch/TC57/CIM100#OperationalLimitDirectionKind.absoluteValue"/>
+    <cim:OperationalLimitType.isInfiniteDuration>false</cim:OperationalLimitType.isInfiniteDuration>
+    <cim:OperationalLimitType.acceptableDuration>900</cim:OperationalLimitType.acceptableDuration>
+  </cim:OperationalLimitType>
+
+  <cim:OperationalLimitType rdf:ID="_OperationalLimitType_TC">
+    <cim:IdentifiedObject.mRID>OperationalLimitType_TC</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>TC</cim:IdentifiedObject.name>
+    <eu:OperationalLimitType.kind rdf:resource="http://iec.ch/TC57/CIM100-European#LimitKind.tc"/>
+    <cim:OperationalLimitType.direction rdf:resource="http://iec.ch/TC57/CIM100#OperationalLimitDirectionKind.absoluteValue"/>
+    <cim:OperationalLimitType.isInfiniteDuration>false</cim:OperationalLimitType.isInfiniteDuration>
+  </cim:OperationalLimitType>
+
+  <cim:OperationalLimitType rdf:ID="_OperationalLimitType_TCT">
+    <cim:IdentifiedObject.mRID>OperationalLimitType_TCT</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>TCT</cim:IdentifiedObject.name>
+    <eu:OperationalLimitType.kind rdf:resource="http://iec.ch/TC57/CIM100-European#LimitKind.tct"/>
+    <cim:OperationalLimitType.direction rdf:resource="http://iec.ch/TC57/CIM100#OperationalLimitDirectionKind.absoluteValue"/>
+    <cim:OperationalLimitType.isInfiniteDuration>false</cim:OperationalLimitType.isInfiniteDuration>
+    <cim:OperationalLimitType.acceptableDuration>800</cim:OperationalLimitType.acceptableDuration>
+  </cim:OperationalLimitType>
+
+  <cim:OperationalLimitSet rdf:ID="_OperationalLimitSet_T1">
+    <cim:IdentifiedObject.mRID>OperationalLimitSet_T1</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>Limit Set T1</cim:IdentifiedObject.name>
+    <cim:OperationalLimitSet.Terminal rdf:resource="#_ACLineSegment12_T1"/>
+    <cim:OperationalLimitSet.Equipment rdf:resource="#_ACLineSegment12"/>
+  </cim:OperationalLimitSet>
+
+  <cim:CurrentLimit rdf:ID="_CurrentLimit_T1_PATL">
+    <cim:IdentifiedObject.mRID>CurrentLimit_T1_PATL</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>PATL Current T1</cim:IdentifiedObject.name>
+    <cim:OperationalLimit.OperationalLimitSet rdf:resource="#_OperationalLimitSet_T1"/>
+    <cim:OperationalLimit.OperationalLimitType rdf:resource="#_OperationalLimitType_PATL"/>
+    <cim:CurrentLimit.normalValue>1000</cim:CurrentLimit.normalValue>
+  </cim:CurrentLimit>
+
+  <cim:CurrentLimit rdf:ID="_CurrentLimit_T1_TATL">
+    <cim:IdentifiedObject.mRID>CurrentLimit_T1_TATL</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>TATL 900 Current T1</cim:IdentifiedObject.name>
+    <cim:OperationalLimit.OperationalLimitSet rdf:resource="#_OperationalLimitSet_T1"/>
+    <cim:OperationalLimit.OperationalLimitType rdf:resource="#_OperationalLimitType_TATL_900"/>
+    <cim:CurrentLimit.normalValue>1200</cim:CurrentLimit.normalValue>
+  </cim:CurrentLimit>
+
+  <cim:CurrentLimit rdf:ID="_CurrentLimit_T1_TC">
+    <cim:IdentifiedObject.mRID>CurrentLimit_T1_TC</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>TC Current T1</cim:IdentifiedObject.name>
+    <cim:OperationalLimit.OperationalLimitSet rdf:resource="#_OperationalLimitSet_T1"/>
+    <cim:OperationalLimit.OperationalLimitType rdf:resource="#_OperationalLimitType_TC"/>
+    <cim:CurrentLimit.normalValue>1500</cim:CurrentLimit.normalValue>
+  </cim:CurrentLimit>
+
+  <cim:CurrentLimit rdf:ID="_CurrentLimit_T1_TCT">
+    <cim:IdentifiedObject.mRID>CurrentLimit_T1_TCT</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>TCT Current T1</cim:IdentifiedObject.name>
+    <cim:OperationalLimit.OperationalLimitSet rdf:resource="#_OperationalLimitSet_T1"/>
+    <cim:OperationalLimit.OperationalLimitType rdf:resource="#_OperationalLimitType_TCT"/>
+    <cim:CurrentLimit.normalValue>1400</cim:CurrentLimit.normalValue>
+  </cim:CurrentLimit>
+
+  <cim:OperationalLimitSet rdf:ID="_OperationalLimitSet_T2">
+    <cim:IdentifiedObject.mRID>OperationalLimitSet_T2</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>Limit Set T2</cim:IdentifiedObject.name>
+    <cim:OperationalLimitSet.Terminal rdf:resource="#_ACLineSegment12_T2"/>
+    <cim:OperationalLimitSet.Equipment rdf:resource="#_ACLineSegment12"/>
+  </cim:OperationalLimitSet>
+
+  <cim:CurrentLimit rdf:ID="_CurrentLimit_T2_PATL">
+    <cim:IdentifiedObject.mRID>CurrentLimit_T2_PATL</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>PATL Current T2</cim:IdentifiedObject.name>
+    <cim:OperationalLimit.OperationalLimitSet rdf:resource="#_OperationalLimitSet_T2"/>
+    <cim:OperationalLimit.OperationalLimitType rdf:resource="#_OperationalLimitType_PATL"/>
+    <cim:CurrentLimit.normalValue>1000</cim:CurrentLimit.normalValue>
+  </cim:CurrentLimit>
+
+  <cim:CurrentLimit rdf:ID="_CurrentLimit_T2_TATL">
+    <cim:IdentifiedObject.mRID>CurrentLimit_T2_TATL</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>TATL 900 Current T2</cim:IdentifiedObject.name>
+    <cim:OperationalLimit.OperationalLimitSet rdf:resource="#_OperationalLimitSet_T2"/>
+    <cim:OperationalLimit.OperationalLimitType rdf:resource="#_OperationalLimitType_TATL_900"/>
+    <cim:CurrentLimit.normalValue>1200</cim:CurrentLimit.normalValue>
+  </cim:CurrentLimit>
+
+  <cim:CurrentLimit rdf:ID="_CurrentLimit_T2_TC">
+    <cim:IdentifiedObject.mRID>CurrentLimit_T2_TC</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>TC Current T2</cim:IdentifiedObject.name>
+    <cim:OperationalLimit.OperationalLimitSet rdf:resource="#_OperationalLimitSet_T2"/>
+    <cim:OperationalLimit.OperationalLimitType rdf:resource="#_OperationalLimitType_TC"/>
+    <cim:CurrentLimit.normalValue>1500</cim:CurrentLimit.normalValue>
+  </cim:CurrentLimit>
+
+  <cim:CurrentLimit rdf:ID="_CurrentLimit_T2_TCT">
+    <cim:IdentifiedObject.mRID>CL_L12_T2_TCT</cim:IdentifiedObject.mRID>
+    <cim:IdentifiedObject.name>TCT Current T2</cim:IdentifiedObject.name>
+    <cim:OperationalLimit.OperationalLimitSet rdf:resource="#_OperationalLimitSet_T2"/>
+    <cim:OperationalLimit.OperationalLimitType rdf:resource="#_OperationalLimitType_TCT"/>
+    <cim:CurrentLimit.normalValue>1450</cim:CurrentLimit.normalValue>
+  </cim:CurrentLimit>
+
+</rdf:RDF>
