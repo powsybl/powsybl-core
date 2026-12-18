@@ -36,6 +36,7 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
     private static final String TEMPORARY_LIMIT = "Temporary Limit";
     private static final String TRIPPING_CURRENT_LIMIT = "Tripping Current Limit";
     private static final int DEFAULT_TRIPPING_CURRENT_ACCEPTABLE_DURATION = 0;
+    private static final String TRIPPING_CURRENT_LIMITS_GROUP_SUFFIX = "_TRIPPING_LIMITS";
     private static final String TATL = "TATL";
     private static final String TC = "TC";
     private static final String TCT = "TCT";
@@ -120,9 +121,10 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
      * @param b The branch to which the OperationalLimit applies.
      */
     private void createLimitsAdder(int terminalNumber, String limitSetId, String limitSetName, Branch<?> b, boolean addProperties) {
+        String modifiedLimitSetId = limitsGroupId(limitSetId);
         if (terminalNumber == 1) {
-            OperationalLimitsGroup limitsGroup = b.getOperationalLimitsGroup1(limitSetId).orElseGet(() -> {
-                OperationalLimitsGroup newLimitsGroup = b.newOperationalLimitsGroup1(limitSetId);
+            OperationalLimitsGroup limitsGroup = b.getOperationalLimitsGroup1(modifiedLimitSetId).orElseGet(() -> {
+                OperationalLimitsGroup newLimitsGroup = b.newOperationalLimitsGroup1(modifiedLimitSetId);
                 if (addProperties) {
                     addProperties(newLimitsGroup, limitSetId, limitSetName);
                 }
@@ -130,8 +132,8 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
             });
             olga1 = newOlga(limitsGroup);
         } else if (terminalNumber == 2) {
-            OperationalLimitsGroup limitsGroup = b.getOperationalLimitsGroup2(limitSetId).orElseGet(() -> {
-                OperationalLimitsGroup newLimitsGroup = b.newOperationalLimitsGroup2(limitSetId);
+            OperationalLimitsGroup limitsGroup = b.getOperationalLimitsGroup2(modifiedLimitSetId).orElseGet(() -> {
+                OperationalLimitsGroup newLimitsGroup = b.newOperationalLimitsGroup2(modifiedLimitSetId);
                 if (addProperties) {
                     addProperties(newLimitsGroup, limitSetId, limitSetName);
                 }
@@ -150,8 +152,9 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
      * @param bl The boundary line to which the OperationalLimit applies.
      */
     private void createLimitsAdder(String limitSetId, String limitSetName, BoundaryLine bl) {
-        OperationalLimitsGroup limitsGroup = bl.getOperationalLimitsGroup(limitSetId).orElseGet(() -> {
-            OperationalLimitsGroup newLimitsGroup = bl.newOperationalLimitsGroup(limitSetId);
+        String modifiedLimitSetId = limitsGroupId(limitSetId);
+        OperationalLimitsGroup limitsGroup = bl.getOperationalLimitsGroup(modifiedLimitSetId).orElseGet(() -> {
+            OperationalLimitsGroup newLimitsGroup = bl.newOperationalLimitsGroup(modifiedLimitSetId);
             addProperties(newLimitsGroup, limitSetId, limitSetName);
             return newLimitsGroup;
         });
@@ -166,23 +169,24 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
      * @param twt The 3w-transformer to which the OperationalLimit applies.
      */
     private void createLimitsAdder(int terminalNumber, String limitSetId, String limitSetName, ThreeWindingsTransformer twt) {
+        String modifiedLimitSetId = limitsGroupId(limitSetId);
         if (terminalNumber == 1) {
-            OperationalLimitsGroup limitsGroup = twt.getLeg1().getOperationalLimitsGroup(limitSetId).orElseGet(() -> {
-                OperationalLimitsGroup newLimitsGroup = twt.getLeg1().newOperationalLimitsGroup(limitSetId);
+            OperationalLimitsGroup limitsGroup = twt.getLeg1().getOperationalLimitsGroup(modifiedLimitSetId).orElseGet(() -> {
+                OperationalLimitsGroup newLimitsGroup = twt.getLeg1().newOperationalLimitsGroup(modifiedLimitSetId);
                 addProperties(newLimitsGroup, limitSetId, limitSetName);
                 return newLimitsGroup;
             });
             olga1 = newOlga(limitsGroup);
         } else if (terminalNumber == 2) {
-            OperationalLimitsGroup limitsGroup = twt.getLeg2().getOperationalLimitsGroup(limitSetId).orElseGet(() -> {
-                OperationalLimitsGroup newLimitsGroup = twt.getLeg2().newOperationalLimitsGroup(limitSetId);
+            OperationalLimitsGroup limitsGroup = twt.getLeg2().getOperationalLimitsGroup(modifiedLimitSetId).orElseGet(() -> {
+                OperationalLimitsGroup newLimitsGroup = twt.getLeg2().newOperationalLimitsGroup(modifiedLimitSetId);
                 addProperties(newLimitsGroup, limitSetId, limitSetName);
                 return newLimitsGroup;
             });
             olga2 = newOlga(limitsGroup);
         } else if (terminalNumber == 3) {
-            OperationalLimitsGroup limitsGroup = twt.getLeg3().getOperationalLimitsGroup(limitSetId).orElseGet(() -> {
-                OperationalLimitsGroup newLimitsGroup = twt.getLeg3().newOperationalLimitsGroup(limitSetId);
+            OperationalLimitsGroup limitsGroup = twt.getLeg3().getOperationalLimitsGroup(modifiedLimitSetId).orElseGet(() -> {
+                OperationalLimitsGroup newLimitsGroup = twt.getLeg3().newOperationalLimitsGroup(modifiedLimitSetId);
                 addProperties(newLimitsGroup, limitSetId, limitSetName);
                 return newLimitsGroup;
             });
@@ -190,6 +194,10 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
         } else {
             throw new IllegalArgumentException();
         }
+    }
+
+    private String limitsGroupId(String limitSetId) {
+        return isTrippingCurrent() ? limitSetId + TRIPPING_CURRENT_LIMITS_GROUP_SUFFIX : limitSetId;
     }
 
     /**
@@ -413,8 +421,7 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
     }
 
     private boolean isTrippingCurrent() {
-        return false;   // JAM TODO
-        //return isTc() || isTct();
+        return isTc() || isTct();
     }
 
     private boolean addTatl(String name, double value, int acceptableDuration, LoadingLimitsAdder<?, ?> adder) {

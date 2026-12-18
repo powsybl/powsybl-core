@@ -198,7 +198,7 @@
     <cim:IdentifiedObject.name>TCT Current T1</cim:IdentifiedObject.name>
     <cim:OperationalLimit.OperationalLimitSet rdf:resource="#_OperationalLimitSet_T1"/>
     <cim:OperationalLimit.OperationalLimitType rdf:resource="#_OperationalLimitType_TCT"/>
-    <cim:CurrentLimit.normalValue>1600</cim:CurrentLimit.normalValue>
+    <cim:CurrentLimit.normalValue>1400</cim:CurrentLimit.normalValue>
   </cim:CurrentLimit>
 
   <cim:OperationalLimitSet rdf:ID="_OperationalLimitSet_T2">
@@ -237,7 +237,7 @@
     <cim:IdentifiedObject.name>TCT Current T2</cim:IdentifiedObject.name>
     <cim:OperationalLimit.OperationalLimitSet rdf:resource="#_OperationalLimitSet_T2"/>
     <cim:OperationalLimit.OperationalLimitType rdf:resource="#_OperationalLimitType_TCT"/>
-    <cim:CurrentLimit.normalValue>1600</cim:CurrentLimit.normalValue>
+    <cim:CurrentLimit.normalValue>1450</cim:CurrentLimit.normalValue>
   </cim:CurrentLimit>
 
 </rdf:RDF>

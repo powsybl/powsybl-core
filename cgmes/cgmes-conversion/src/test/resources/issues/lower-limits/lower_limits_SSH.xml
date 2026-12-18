@@ -49,7 +49,7 @@
     <cim:CurrentLimit.value>1500</cim:CurrentLimit.value>
   </cim:CurrentLimit>
   <cim:CurrentLimit rdf:about="#_CurrentLimit_T1_TCT">
-    <cim:CurrentLimit.value>1600</cim:CurrentLimit.value>
+    <cim:CurrentLimit.value>1400</cim:CurrentLimit.value>
   </cim:CurrentLimit>
 
   <cim:CurrentLimit rdf:about="#_CurrentLimit_T2_PATL">
@@ -62,7 +62,7 @@
     <cim:CurrentLimit.value>1500</cim:CurrentLimit.value>
   </cim:CurrentLimit>
   <cim:CurrentLimit rdf:about="#_CurrentLimit_T2_TCT">
-    <cim:CurrentLimit.value>1400</cim:CurrentLimit.value>
+    <cim:CurrentLimit.value>1350</cim:CurrentLimit.value>
   </cim:CurrentLimit>
 
 </rdf:RDF>

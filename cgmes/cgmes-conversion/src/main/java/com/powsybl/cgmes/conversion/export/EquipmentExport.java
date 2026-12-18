@@ -1483,8 +1483,8 @@ public final class EquipmentExport {
         String className = loadingLimitClassName(limits);
         for (LoadingLimits.TemporaryLimit temporaryLimit : limits.getTemporaryLimits()) {
             int acceptableDuration = temporaryLimit.getAcceptableDuration();
-            boolean delayed = acceptableDuration == 0;
-            CgmesObjectReference.Part limitTypePart = delayed ? TC : TCT;
+            boolean delayed = acceptableDuration != 0;
+            CgmesObjectReference.Part limitTypePart = delayed ? TCT : TC;
 
             String limitTypeName = delayed ? limitTypePart + " " + acceptableDuration : limitTypePart.toString();
 
@@ -1509,7 +1509,7 @@ public final class EquipmentExport {
     }
 
     private static String getLimitTypeKind(boolean delayed) {
-        return delayed ? "tc" : "tct";
+        return delayed ? "tct" : "tc";
     }
 
     private static void writeHvdcLines(Network network, String cimNamespace, XMLStreamWriter writer, CgmesExportContext context) throws XMLStreamException {
