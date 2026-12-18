@@ -27,7 +27,7 @@ public final class OperationalLimitTypeEq {
     private static final String TATL = "tatl";
 
     public static void writePatl(String id, String cimNamespace, String euNamespace, XMLStreamWriter writer, CgmesExportContext context) throws XMLStreamException {
-        CgmesExportUtil.writeStartIdName("OperationalLimitType", id, "PATL", cimNamespace, writer, context);
+        CgmesExportUtil.writeStartIdName(CgmesNames.OPERATIONAL_LIMIT_TYPE, id, "PATL", cimNamespace, writer, context);
         writeDirection(cimNamespace, writer);
         writeKind(PATL, euNamespace, writer, context);
         if (context.getCimVersion() == 100) {
@@ -38,7 +38,7 @@ public final class OperationalLimitTypeEq {
 
     public static void writeTatl(String id, int acceptableDuration, String cimNamespace, String euNamespace,
                                  XMLStreamWriter writer, CgmesExportContext context) throws XMLStreamException {
-        CgmesExportUtil.writeStartIdName("OperationalLimitType", id, "TATL " + acceptableDuration, cimNamespace, writer, context);
+        CgmesExportUtil.writeStartIdName(CgmesNames.OPERATIONAL_LIMIT_TYPE, id, "TATL " + acceptableDuration, cimNamespace, writer, context);
         writeDirection(cimNamespace, writer);
         writeKind(TATL, euNamespace, writer, context);
         if (context.getCimVersion() == 100) {
@@ -60,7 +60,7 @@ public final class OperationalLimitTypeEq {
      */
     public static void writeTrippingCurrent(String id, String name, String kind, int acceptableDuration, String cimNamespace, String euNamespace,
                                             XMLStreamWriter writer, CgmesExportContext context) throws XMLStreamException {
-        CgmesExportUtil.writeStartIdName("OperationalLimitType", id, name, cimNamespace, writer, context);
+        CgmesExportUtil.writeStartIdName(CgmesNames.OPERATIONAL_LIMIT_TYPE, id, name, cimNamespace, writer, context);
         writeDirection(cimNamespace, writer);
         writeKind(kind, euNamespace, writer, context);
         if (context.getCimVersion() == 100) {

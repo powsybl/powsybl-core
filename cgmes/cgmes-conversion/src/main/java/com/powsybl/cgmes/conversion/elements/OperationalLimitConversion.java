@@ -503,7 +503,7 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
     }
 
     private void convertTatl(double value) {
-        int acceptableDuration = p.containsKey("acceptableDuration") ? (int) p.asDouble("acceptableDuration") : Integer.MAX_VALUE;
+        int acceptableDuration = p.containsKey(CgmesNames.ACCEPTABLE_DURATION) ? (int) p.asDouble(CgmesNames.ACCEPTABLE_DURATION) : Integer.MAX_VALUE;
 
         if (hasValidLoadingLimitDirection(TEMPORARY_LIMIT, TATL)) {
             String operationalLimitId = p.getId(CgmesNames.OPERATIONAL_LIMIT);
@@ -522,10 +522,10 @@ public class OperationalLimitConversion extends AbstractIdentifiedObjectConversi
     }
 
     private int trippingCurrentAcceptableDuration() {
-        if (isTc() || !p.containsKey("acceptableDuration")) {
+        if (isTc() || !p.containsKey(CgmesNames.ACCEPTABLE_DURATION)) {
             return DEFAULT_TRIPPING_CURRENT_ACCEPTABLE_DURATION;
         }
-        double duration = p.asDouble("acceptableDuration");
+        double duration = p.asDouble(CgmesNames.ACCEPTABLE_DURATION);
         if (Double.isNaN(duration)) {
             return DEFAULT_TRIPPING_CURRENT_ACCEPTABLE_DURATION;
         }
