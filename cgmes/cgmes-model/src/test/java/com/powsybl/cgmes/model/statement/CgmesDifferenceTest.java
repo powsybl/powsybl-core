@@ -55,6 +55,35 @@ class CgmesDifferenceTest {
         assertThrows(CgmesModelException.class, () -> new CgmesObjectChange(gen1, otherClass));
     }
 
+    @Test
+    void changeNeedsAnObject() {
+        assertThrows(CgmesModelException.class, () -> new CgmesObjectChange(null, null));
+    }
+
+    // An addition and a removal contain the class statement: the receiver must create or delete the object
+    @Test
+    void additionAndRemoval() {
+        CgmesObjectChange addition = CgmesObjectChange.addition(terminal(true));
+        CgmesObjectChange removal = CgmesObjectChange.removal(terminal(false));
+        CgmesObjectChange change = new CgmesObjectChange(terminal(true), terminal(false));
+
+        assertTrue(addition.isAdditionOrRemoval());
+        assertTrue(removal.isAdditionOrRemoval());
+        assertFalse(change.isAdditionOrRemoval());
+        assertEquals("t1", addition.subject());
+        assertEquals("t1", removal.subject());
+        assertEquals(List.of(), addition.reverseStatements());
+        assertEquals(List.of(
+                new CgmesStatement("t1", CgmesStatement.TYPE, "Terminal", true),
+                new CgmesStatement("t1", "ACDCTerminal.connected", "true", false)),
+            addition.forwardStatements());
+        assertEquals(List.of(
+                new CgmesStatement("t1", CgmesStatement.TYPE, "Terminal", true),
+                new CgmesStatement("t1", "ACDCTerminal.connected", "false", false)),
+            removal.reverseStatements());
+        assertEquals(List.of(), removal.forwardStatements());
+    }
+
     // A difference has only one change for each object, so that each container describes an object only once
     @Test
     void differenceNeedsOneChangeForEachSubject() {
@@ -114,6 +143,40 @@ class CgmesDifferenceTest {
                 + "<rdf:Description rdf:about=\"#_t1\">"
                 + "<cim:ACDCTerminal.connected>false</cim:ACDCTerminal.connected>"
                 + "</rdf:Description>"
+                + "</dm:forwardDifferences>",
+            stringWriter.toString());
+    }
+
+    // An added or removed object is an element of its class, only in the container of its side.
+    // A property can have another namespace than the CIM namespace.
+    @Test
+    void writeAdditionAndRemoval() throws XMLStreamException {
+        String eu = "http://iec.ch/TC57/CIM100-European#";
+        CgmesObject limitType = CgmesObject.builder("OperationalLimitType", "olt1")
+            .literal("IdentifiedObject.name", "TATL")
+            .resource(eu, "OperationalLimitType.kind", eu + "LimitKind.tatl")
+            .build();
+        CgmesDifference difference = new CgmesDifference(List.of(
+            CgmesObjectChange.addition(limitType),
+            CgmesObjectChange.removal(terminal(true))));
+        StringWriter stringWriter = new StringWriter();
+        XMLStreamWriter writer = XMLOutputFactory.newInstance().createXMLStreamWriter(stringWriter);
+        writer.setPrefix("cim", CIM);
+        writer.setPrefix("eu", eu);
+        writer.setPrefix("rdf", RDF_NAMESPACE);
+        writer.setPrefix("dm", DM_NAMESPACE);
+        new CgmesDifferenceXmlWriter(writer, CIM, subject -> "#_" + subject).write(difference);
+        writer.close();
+        assertEquals("<dm:reverseDifferences rdf:parseType=\"Statements\">"
+                + "<cim:Terminal rdf:about=\"#_t1\">"
+                + "<cim:ACDCTerminal.connected>true</cim:ACDCTerminal.connected>"
+                + "</cim:Terminal>"
+                + "</dm:reverseDifferences>"
+                + "<dm:forwardDifferences rdf:parseType=\"Statements\">"
+                + "<cim:OperationalLimitType rdf:about=\"#_olt1\">"
+                + "<cim:IdentifiedObject.name>TATL</cim:IdentifiedObject.name>"
+                + "<eu:OperationalLimitType.kind rdf:resource=\"" + eu + "LimitKind.tatl\"/>"
+                + "</cim:OperationalLimitType>"
                 + "</dm:forwardDifferences>",
             stringWriter.toString());
     }

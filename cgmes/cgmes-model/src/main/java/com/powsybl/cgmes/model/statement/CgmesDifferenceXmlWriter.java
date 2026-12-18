@@ -19,7 +19,8 @@ import static com.powsybl.cgmes.model.CgmesNamespace.RDF_NAMESPACE;
 /**
  * Write a {@link CgmesDifference} in RDF/XML as the two containers of a difference model.
  * {@code dm:reverseDifferences} contains the objects before the changes. {@code dm:forwardDifferences} contains the objects after the changes.
- * Each object is an rdf:Description without its class.
+ * The object of a change is an rdf:Description without its class.
+ * The object of an addition or a removal is an element of its class, because the receiver must create or delete it.
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
@@ -55,7 +56,12 @@ public final class CgmesDifferenceXmlWriter {
         writer.writeStartElement(DM_NAMESPACE, name);
         writer.writeAttribute(RDF_NAMESPACE, PARSE_TYPE, STATEMENTS);
         for (CgmesObjectChange change : difference.changes()) {
-            objectWriter.writeDescription(side.apply(change));
+            CgmesObject cgmesObject = side.apply(change);
+            if (cgmesObject != null && change.isAdditionOrRemoval()) {
+                objectWriter.write(cgmesObject);
+            } else if (cgmesObject != null) {
+                objectWriter.writeDescription(cgmesObject);
+            }
         }
         writer.writeEndElement();
     }

@@ -31,7 +31,7 @@ public final class CgmesObjectXmlWriter {
 
     /**
      * @param writer the XML writer
-     * @param cimNamespace the CIM namespace of the class and of the predicates
+     * @param cimNamespace the CIM namespace of the class and of the predicates without a namespace
      * @param toRdfAbout convert the subject of an object to its rdf:about reference
      */
     public CgmesObjectXmlWriter(XMLStreamWriter writer, String cimNamespace, UnaryOperator<String> toRdfAbout) {
@@ -59,11 +59,12 @@ public final class CgmesObjectXmlWriter {
     private void writeAboutAndProperties(CgmesObject cgmesObject) throws XMLStreamException {
         writer.writeAttribute(RDF_NAMESPACE, CgmesNames.ABOUT, toRdfAbout.apply(cgmesObject.subject()));
         for (CgmesProperty property : cgmesObject.properties()) {
+            String namespace = property.namespace() != null ? property.namespace() : cimNamespace;
             if (property.resource()) {
-                writer.writeEmptyElement(cimNamespace, property.predicate());
+                writer.writeEmptyElement(namespace, property.predicate());
                 writer.writeAttribute(RDF_NAMESPACE, CgmesNames.RESOURCE, property.object());
             } else {
-                writer.writeStartElement(cimNamespace, property.predicate());
+                writer.writeStartElement(namespace, property.predicate());
                 writer.writeCharacters(property.object());
                 writer.writeEndElement();
             }

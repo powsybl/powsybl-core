@@ -90,6 +90,8 @@ public class CgmesExportContext {
     private Collection<Identifiable<?>> sshExportedIdentifiables;
     private List<NetworkEvent> sshDifferenceEvents;
     private SshExportedIdentifiables.UnsupportedChangeBehavior sshDifferenceUnsupportedChangeBehavior;
+    private List<NetworkEvent> eqDifferenceEvents;
+    private SshExportedIdentifiables.UnsupportedChangeBehavior eqDifferenceUnsupportedChangeBehavior;
     private boolean encodeIds = ENCODE_IDS_DEFAULT_VALUE;
     private final Map<Double, BaseVoltageSource> baseVoltageMapping = new HashMap<>();
     private final Map<String, GeographicalRegionEq> regionsById = new HashMap<>();
@@ -410,14 +412,51 @@ public class CgmesExportContext {
      * Set the recorded events of an SSH difference export, and make the SSH export a difference model.
      * The export selects the changed identifiables with {@link SshExportedIdentifiables#fromEvents},
      * and it takes the values before the changes from the old values of the events.
-     * The context keeps a copy of the events, in the same order.
+     * The context keeps a copy of the events, in the same order. The SSH export ignores the changes that an EQ difference supports.
      *
      * @param events the recorded events, for example of a {@link com.powsybl.iidm.network.NetworkEventRecorder}
-     * @param behavior what to do with a change that the difference cannot write
+     * @param behavior what to do with a change that no difference can write
      */
     public CgmesExportContext setSshDifferenceEvents(Collection<NetworkEvent> events, SshExportedIdentifiables.UnsupportedChangeBehavior behavior) {
         this.sshDifferenceEvents = List.copyOf(Objects.requireNonNull(events));
         this.sshDifferenceUnsupportedChangeBehavior = Objects.requireNonNull(behavior);
+        return this;
+    }
+
+    /**
+     * If true, the EQ export writes a difference model: the EQ data before and after the recorded changes.
+     * It is true when the events of the difference are set.
+     */
+    public boolean isEqDifferenceExport() {
+        return eqDifferenceEvents != null;
+    }
+
+    /**
+     * The recorded events of an EQ difference export. The list is empty if the export is not a difference.
+     */
+    public List<NetworkEvent> getEqDifferenceEvents() {
+        return eqDifferenceEvents != null ? eqDifferenceEvents : List.of();
+    }
+
+    /**
+     * What an EQ difference export does with a change that it cannot write, or null if the export is not a difference.
+     */
+    public SshExportedIdentifiables.UnsupportedChangeBehavior getEqDifferenceUnsupportedChangeBehavior() {
+        return eqDifferenceUnsupportedChangeBehavior;
+    }
+
+    /**
+     * Set the recorded events of an EQ difference export, and make the EQ export a difference model.
+     * The export selects the changed identifiables with {@link EqExportedIdentifiables#fromEvents},
+     * and it takes the values before the changes from the old values of the events.
+     * The context keeps a copy of the events, in the same order. The EQ export ignores the changes that an SSH difference supports.
+     *
+     * @param events the recorded events, for example of a {@link com.powsybl.iidm.network.NetworkEventRecorder}
+     * @param behavior what to do with a change that no difference can write
+     */
+    public CgmesExportContext setEqDifferenceEvents(Collection<NetworkEvent> events, SshExportedIdentifiables.UnsupportedChangeBehavior behavior) {
+        this.eqDifferenceEvents = List.copyOf(Objects.requireNonNull(events));
+        this.eqDifferenceUnsupportedChangeBehavior = Objects.requireNonNull(behavior);
         return this;
     }
 

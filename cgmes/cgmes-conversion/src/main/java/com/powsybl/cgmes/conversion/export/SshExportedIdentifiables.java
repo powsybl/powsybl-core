@@ -39,8 +39,9 @@ import static java.util.Map.entry;
  *
  * <p>A partial SSH export writes all the SSH data of each changed identifiable.
  * A change is supported only if this SSH data contains the changed value.
+ * The changes that an EQ difference supports (for example the resistance of a line) are left to the EQ export.
  * The other changes are unsupported: the creation or the removal of an identifiable,
- * a change of equipment data (for example the resistance of a line), a change of a property,
+ * a change of other equipment data (for example the name of a generator), a change of a property,
  * the removal of an extension, or a change recorded on another variant.
  * {@link UnsupportedChangeBehavior} tells what to do with them.</p>
  *
@@ -152,6 +153,7 @@ public final class SshExportedIdentifiables {
     /**
      * The identifiables changed by the events, each one only once, in the order of their first event.
      * The events that are not a change of the network state, for example the creation of a variant, are skipped.
+     * The changes that an EQ difference supports are also skipped.
      *
      * @param network the network of the events. Its working variant is the exported variant
      * @param events the recorded events
@@ -171,11 +173,19 @@ public final class SshExportedIdentifiables {
             String reason = unsupportedReason(network, event, workingVariantId);
             if (reason == null) {
                 identifiables.add(network.getIdentifiable(identifiableId(event)));
-            } else {
+            } else if (!EqExportedIdentifiables.isSupported(network, event)) {
+                // A change of the EQ data is left to the EQ export
                 unsupported(event, reason, behavior);
             }
         }
         return identifiables;
+    }
+
+    /**
+     * True if the partial SSH export can write the change of the event, on the working variant of the network.
+     */
+    static boolean isSupported(Network network, NetworkEvent event) {
+        return !(event instanceof VariantNetworkEvent) && unsupportedReason(network, event, network.getVariantManager().getWorkingVariantId()) == null;
     }
 
     /**

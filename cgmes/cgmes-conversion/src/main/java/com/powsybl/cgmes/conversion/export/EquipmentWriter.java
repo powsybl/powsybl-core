@@ -9,12 +9,16 @@ package com.powsybl.cgmes.conversion.export;
 
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesSubset;
+import com.powsybl.cgmes.model.statement.CgmesDifference;
+import com.powsybl.cgmes.model.statement.CgmesDifferenceXmlWriter;
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.iidm.network.Network;
 
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 
 import static com.powsybl.cgmes.model.CgmesNames.*;
+import static com.powsybl.cgmes.model.CgmesNamespace.DM_NAMESPACE;
 
 /**
  * <p>The serialization of the CGMES Equipment profile.</p>
@@ -420,6 +424,28 @@ public final class EquipmentWriter extends AbstractCgmesWriter {
     }
 
     /**
+     * Write the given difference as a complete difference model of the CGMES Equipment profile:
+     * the RDF root, the DifferenceModel element with the metadata of the given model, and the containers of the differences.
+     *
+     * @throws PowsyblException if the given model has no superseded model. Nothing is written then.
+     */
+    public void writeDifference(Network network, CgmesMetadataModel model, CgmesDifference difference) throws XMLStreamException {
+        // A receiver applies a difference only on the model that it supersedes
+        if (model.getSupersedes().isEmpty()) {
+            throw new PowsyblException("The EQ difference can not be exported: its header has no superseded model. "
+                + "Set the id of the model that the difference changes with CgmesMetadataModel.addSupersedes. "
+                + EquipmentExport.EQ_DIFFERENCE_DOC);
+        }
+        writer.setPrefix("dm", DM_NAMESPACE);
+        writeRdfRoot();
+        writer.writeNamespace("dm", DM_NAMESPACE);
+        CgmesExportUtil.writeDifferenceModelStart(network, CgmesSubset.EQUIPMENT, writer, model, context);
+        new CgmesDifferenceXmlWriter(writer, cimNamespace, this::toRdfAbout).write(difference);
+        writeEnd();
+        writeEndDocument();
+    }
+
+    /**
      * Write the given NonlinearShuntCompensatorPoint to the CGMES Equipment profile.
      */
     public void writeNonLinearShuntCompensatorPoint(CgmesRecords.NonlinearShuntCompensatorPointEq point) throws XMLStreamException {
@@ -461,9 +487,7 @@ public final class EquipmentWriter extends AbstractCgmesWriter {
         writeStartId(OPERATIONAL_LIMIT_TYPE, limitType.rdfId(), true);
         writeAttribute(cimNamespace, IDENTIFIED_OBJECT_NAME, getValidName(limitType.name()));
         writeResource(cimNamespace, OPERATIONAL_LIMIT_TYPE_DIRECTION, cimNamespace + OPERATIONAL_LIMIT_DIRECTION_KIND_ABSOLUTE_VALUE);
-        String limitTypeAttributeName = context.getCimVersion() == 16 ? OPERATIONAL_LIMIT_TYPE + ".limitType" : OPERATIONAL_LIMIT_TYPE + ".kind";
-        String limitKindClassName = context.getCimVersion() == 16 ? "LimitTypeKind" : "LimitKind";
-        writeResource(euNamespace, limitTypeAttributeName, euNamespace + limitKindClassName + "." + limitType.kind());
+        writeResource(euNamespace, limitTypeKindPredicate(context), limitTypeKind(limitType.kind(), context));
         if (context.getCimVersion() == 100) {
             writeAttribute(cimNamespace, OPERATIONAL_LIMIT_TYPE_IS_INFINITE_DURATION, Boolean.toString(limitType.isInfiniteDuration()));
         }
@@ -471,6 +495,21 @@ public final class EquipmentWriter extends AbstractCgmesWriter {
             writeAttribute(cimNamespace, OPERATIONAL_LIMIT_TYPE_ACCEPTABLE_DURATION, format(limitType.acceptableDuration()));
         }
         writeEnd();
+    }
+
+    /**
+     * The predicate of the kind of a limit type, in the eu namespace.
+     */
+    static String limitTypeKindPredicate(CgmesExportContext context) {
+        return context.getCimVersion() == 16 ? OPERATIONAL_LIMIT_TYPE + ".limitType" : OPERATIONAL_LIMIT_TYPE + ".kind";
+    }
+
+    /**
+     * The IRI of the given kind of a limit type, for example {@code patl} or {@code tatl}.
+     */
+    static String limitTypeKind(String kind, CgmesExportContext context) {
+        String limitKindClassName = context.getCimVersion() == 16 ? "LimitTypeKind" : "LimitKind";
+        return context.getCim().getEuNamespace() + limitKindClassName + "." + kind;
     }
 
     /**

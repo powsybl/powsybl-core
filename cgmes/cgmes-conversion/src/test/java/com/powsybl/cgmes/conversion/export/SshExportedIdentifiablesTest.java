@@ -144,6 +144,17 @@ public class SshExportedIdentifiablesTest {
     }
 
     @Test
+    void eqChangesAreLeftToTheEqExport() {
+        Line line = network.getLines().iterator().next();
+        VoltageLevel voltageLevel = network.getVoltageLevels().iterator().next();
+
+        line.setR(line.getR() + 1.0);
+        voltageLevel.setHighVoltageLimit(voltageLevel.getNominalV() * 1.1);
+
+        assertTrue(SshExportedIdentifiables.fromEvents(network, recorder.getEvents(), FAIL).isEmpty());
+    }
+
+    @Test
     void extensionChangesWithoutIidmEventsAreSupported() {
         // IIDM does not notify these changes yet (issue 4244): the events are built here
         Generator generator = network.getGenerators().iterator().next();
@@ -695,9 +706,9 @@ public class SshExportedIdentifiablesTest {
                 Bus bus = n.getBusBreakerView().getBus("NGEN");
                 return new Change(bus, () -> bus.setFictitiousQ0(10.0));
             }),
-            unsupported("line resistance", fourSubstations, n -> {
-                Line line = n.getLines().iterator().next();
-                return new Change(line, () -> line.setR(line.getR() + 1.0));
+            unsupported("transformer rated voltage", fourSubstations, n -> {
+                TwoWindingsTransformer twt = n.getTwoWindingsTransformers().iterator().next();
+                return new Change(twt, () -> twt.setRatedU1(twt.getRatedU1() + 1.0));
             }),
             unsupported("generator maxP", fourSubstations, n -> {
                 Generator g = n.getGenerators().iterator().next();

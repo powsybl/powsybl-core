@@ -15,12 +15,17 @@ import com.powsybl.cgmes.extensions.Source;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.CgmesSubset;
+import com.powsybl.cgmes.model.statement.CgmesDifference;
+import com.powsybl.cgmes.model.statement.CgmesObject;
+import com.powsybl.cgmes.model.statement.CgmesObjectChange;
 import com.powsybl.cgmes.model.statement.CgmesObjectSink;
+import com.powsybl.cgmes.model.statement.CgmesProperty;
 import com.powsybl.cgmes.model.statement.DeferredCgmesObjectSink;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.Identifiable;
+import com.powsybl.iidm.network.events.NetworkEvent;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.regulation.VoltageRegulationHolder;
 import com.powsybl.math.graph.TraverseResult;
@@ -32,6 +37,7 @@ import org.slf4j.LoggerFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 import java.util.*;
+import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -52,6 +58,9 @@ import static com.powsybl.cgmes.conversion.naming.CgmesObjectReference.refTyped;
 public final class EquipmentExport {
 
     private static final Logger LOG = LoggerFactory.getLogger(EquipmentExport.class);
+    static final String EQ_DIFFERENCE_DOC = "See the section \"EQ difference export\" "
+        + "of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
+    private static final Set<String> LIMIT_VALUE_CLASSES = Set.of(CgmesNames.CURRENT_LIMIT, CgmesNames.ACTIVE_POWER_LIMIT, CgmesNames.APPARENT_POWER_LIMIT);
 
     private final Network network;
     private final EquipmentWriter writer;
@@ -143,6 +152,230 @@ public final class EquipmentExport {
         } catch (XMLStreamException e) {
             throw new UncheckedXmlStreamException(e);
         }
+    }
+
+    /**
+     * Write the EQ file of the network. The header contains the metadata of the given model.
+     * If the context has the events of an EQ difference, the file is a difference model of the recorded changes,
+     * and the given model is its header: set its id, its superseded model and its dependencies before the call.
+     * Else the file is a full model.
+     */
+    public static void write(Network network, XMLStreamWriter writer, CgmesExportContext context, CgmesMetadataModel model) {
+        EquipmentWriter eqWriter = new EquipmentWriter(writer, context);
+        if (context.isEqDifferenceExport()) {
+            // The difference is calculated before the header is written, so a failure writes nothing
+            CgmesDifference difference = exportDifference(network, context);
+            try {
+                eqWriter.writeDifference(network, model, difference);
+            } catch (XMLStreamException e) {
+                throw new UncheckedXmlStreamException(e);
+            }
+        } else {
+            new EquipmentExport(network, eqWriter, context).write(model);
+        }
+    }
+
+    /**
+     * Get the difference of the EQ data of the recorded changes of the context, without the XML of the file.
+     * {@link #write(Network, XMLStreamWriter, CgmesExportContext, CgmesMetadataModel)} writes this difference.
+     * <ul>
+     *     <li>The changed identifiables are the ones of {@link EqExportedIdentifiables#fromEvents}.</li>
+     *     <li>For each EQ object of these identifiables, the reverse is the object before the changes,
+     *     calculated from the old values of the events, and the forward is the object of the network now.</li>
+     *     <li>An object that is the same before and after the changes ({@link CgmesObject#sameAs}) is not in the difference.</li>
+     *     <li>A new duration of a temporary limit removes the limit value of the old duration and adds the limit value of the new duration.
+     *     It adds the limit type of the new duration if no other limit value has it,
+     *     and removes the limit type of the old duration if no other limit value has it.</li>
+     *     <li>An identifiable is not supported if an old value that it needs is unknown,
+     *     if a limit value changes its name, or if the changes add or remove another object. The behavior of the context
+     *     tells what to do with it: fail, or leave it out of the difference.</li>
+     * </ul>
+     *
+     * @throws PowsyblException if the context has no events of an EQ difference, or with
+     * {@link SshExportedIdentifiables.UnsupportedChangeBehavior#FAIL}, at the first unsupported change
+     */
+    public static CgmesDifference exportDifference(Network network, CgmesExportContext context) {
+        if (!context.isEqDifferenceExport()) {
+            throw new PowsyblException("The context has no events of an EQ difference");
+        }
+        List<NetworkEvent> events = context.getEqDifferenceEvents();
+        SshExportedIdentifiables.UnsupportedChangeBehavior behavior = context.getEqDifferenceUnsupportedChangeBehavior();
+        Set<Identifiable<?>> identifiables = EqExportedIdentifiables.fromEvents(network, events, behavior, context);
+        EqOldValues oldValues = EqOldValues.of(network, events);
+        DifferenceObjects objects = differenceObjects(network, identifiables, context, oldValues);
+        if (objects == null) {
+            // Check each identifiable alone to find the unsupported ones
+            List<Identifiable<?>> supported = identifiables.stream()
+                .filter(identifiable -> isSupportedInDifference(network, identifiable, context, oldValues, behavior))
+                .toList();
+            objects = differenceObjects(network, supported, context, oldValues);
+            if (objects == null) {
+                throw new PowsyblException("The objects of the EQ difference before and after the changes are not a supported change");
+            }
+        }
+        return new CgmesDifference(changes(network, objects, context));
+    }
+
+    /**
+     * The EQ objects of a set of identifiables before and after the changes, by subject.
+     */
+    private record DifferenceObjects(Map<String, CgmesObject> reverse, Map<String, CgmesObject> forward) {
+    }
+
+    // The EQ objects before and after the changes, or null if they are not a supported change
+    private static DifferenceObjects differenceObjects(Network network, Collection<? extends Identifiable<?>> identifiables,
+                                                       CgmesExportContext context, EqOldValues oldValues) {
+        DifferenceObjects objects = null;
+        try {
+            Map<String, CgmesObject> reverse = objectsBySubject(network, identifiables, context, oldValues);
+            Map<String, CgmesObject> forward = objectsBySubject(network, identifiables, context, EqOldValues.NONE);
+            objects = objectsDifferReason(reverse, forward) == null ? new DifferenceObjects(reverse, forward) : null;
+        } catch (SshOldValues.UnknownOldValueException e) {
+            // The identifiables are checked one by one
+        }
+        return objects;
+    }
+
+    // Why the objects before and after the changes are not a supported change, or null if they are
+    private static String objectsDifferReason(Map<String, CgmesObject> reverse, Map<String, CgmesObject> forward) {
+        String reason = null;
+        Set<String> subjects = new LinkedHashSet<>(reverse.keySet());
+        subjects.addAll(forward.keySet());
+        for (String subject : subjects) {
+            CgmesObject before = reverse.get(subject);
+            CgmesObject after = forward.get(subject);
+            CgmesObject cgmesObject = before != null ? before : after;
+            if (reason == null && before != null && after != null && !Objects.equals(name(before), name(after))) {
+                reason = "the changes change the name of the " + cgmesObject.type() + " " + subject;
+            } else if (reason == null && (before == null || after == null)
+                && !LIMIT_VALUE_CLASSES.contains(cgmesObject.type()) && !CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(cgmesObject.type())) {
+                reason = "the changes add or remove the " + cgmesObject.type() + " " + subject;
+            }
+        }
+        Map<String, Long> limitValuesBefore = limitValuesBySet(reverse);
+        Map<String, Long> limitValuesAfter = limitValuesBySet(forward);
+        if (reason == null && !limitValuesBefore.equals(limitValuesAfter)) {
+            reason = "the changes add or remove a limit value: before the changes " + limitValuesBefore + ", after the changes " + limitValuesAfter;
+        }
+        return reason;
+    }
+
+    private static String name(CgmesObject cgmesObject) {
+        return propertyObject(cgmesObject, CgmesNames.IDENTIFIED_OBJECT_NAME);
+    }
+
+    private static String propertyObject(CgmesObject cgmesObject, String predicate) {
+        return cgmesObject.properties().stream()
+            .filter(property -> property.predicate().equals(predicate))
+            .map(CgmesProperty::object)
+            .findFirst()
+            .orElse(null);
+    }
+
+    /**
+     * The number of limit values of each limit set and class.
+     */
+    private static Map<String, Long> limitValuesBySet(Map<String, CgmesObject> objects) {
+        return objects.values().stream()
+            .filter(cgmesObject -> LIMIT_VALUE_CLASSES.contains(cgmesObject.type()))
+            .collect(Collectors.groupingBy(cgmesObject -> cgmesObject.type() + " of " + propertyObject(cgmesObject, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_SET),
+                TreeMap::new, Collectors.counting()));
+    }
+
+    /**
+     * True if the difference can contain the given identifiable. Else, fail or log a warning, as the given behavior tells.
+     */
+    private static boolean isSupportedInDifference(Network network, Identifiable<?> identifiable, CgmesExportContext context, EqOldValues oldValues,
+                                                   SshExportedIdentifiables.UnsupportedChangeBehavior behavior) {
+        List<Identifiable<?>> identifiables = List.of(identifiable);
+        String reason;
+        try {
+            reason = objectsDifferReason(objectsBySubject(network, identifiables, context, oldValues),
+                objectsBySubject(network, identifiables, context, EqOldValues.NONE));
+        } catch (SshOldValues.UnknownOldValueException e) {
+            reason = e.getMessage();
+        }
+        if (reason != null) {
+            String message = "Change can not be exported to an EQ difference: " + reason + ". Identifiable: " + identifiable.getId() + ". " + EQ_DIFFERENCE_DOC;
+            if (behavior == SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL) {
+                throw new PowsyblException(message);
+            }
+            LOG.warn("{}", message);
+        }
+        return reason == null;
+    }
+
+    /**
+     * The EQ objects that an EQ difference can change, of the given identifiables, by subject, in the order of the export.
+     */
+    private static Map<String, CgmesObject> objectsBySubject(Network network, Collection<? extends Identifiable<?>> identifiables,
+                                                             CgmesExportContext context, EqOldValues oldValues) {
+        DeferredCgmesObjectSink sink = new DeferredCgmesObjectSink();
+        try {
+            exportObjects(network, identifiables, sink, context, oldValues);
+        } catch (XMLStreamException e) {
+            throw new UncheckedXmlStreamException(e);
+        }
+        Map<String, CgmesObject> objects = new LinkedHashMap<>();
+        sink.getObjects().forEach(cgmesObject -> objects.put(cgmesObject.subject(), cgmesObject));
+        return objects;
+    }
+
+    // The changed and added objects in the order of the export, then the removed objects
+    private static List<CgmesObjectChange> changes(Network network, DifferenceObjects objects, CgmesExportContext context) {
+        List<CgmesObject> added = objects.forward().values().stream().filter(o -> !objects.reverse().containsKey(o.subject())).toList();
+        List<CgmesObject> removed = objects.reverse().values().stream().filter(o -> !objects.forward().containsKey(o.subject())).toList();
+        Set<String> otherLimitTypes = Set.of();
+        if (Stream.concat(added.stream(), removed.stream()).anyMatch(o -> CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(o.type()))) {
+            Set<String> changedSubjects = new HashSet<>(objects.reverse().keySet());
+            changedSubjects.addAll(objects.forward().keySet());
+            otherLimitTypes = limitTypesOfOtherLimitValues(network, changedSubjects, context);
+        }
+        List<CgmesObjectChange> changes = new ArrayList<>();
+        for (CgmesObject forward : objects.forward().values()) {
+            CgmesObject reverse = objects.reverse().get(forward.subject());
+            if (reverse != null && !reverse.sameAs(forward)) {
+                changes.add(new CgmesObjectChange(reverse, forward));
+            } else if (reverse == null && !otherLimitTypes.contains(toRdfAbout(forward.subject(), context))) {
+                changes.add(CgmesObjectChange.addition(withMasterResourceId(forward, context)));
+            }
+        }
+        for (CgmesObject reverse : removed) {
+            if (!otherLimitTypes.contains(toRdfAbout(reverse.subject(), context))) {
+                changes.add(CgmesObjectChange.removal(withMasterResourceId(reverse, context)));
+            }
+        }
+        return changes;
+    }
+
+    /**
+     * The references to the limit types of the limit values of the network that are not in the given subjects.
+     */
+    private static Set<String> limitTypesOfOtherLimitValues(Network network, Set<String> subjects, CgmesExportContext context) {
+        List<Identifiable<?>> holders = new ArrayList<>();
+        network.getLines().forEach(holders::add);
+        network.getBoundaryLines(BoundaryLineFilter.ALL).forEach(holders::add);
+        network.getTwoWindingsTransformers().forEach(holders::add);
+        network.getThreeWindingsTransformers().forEach(holders::add);
+        Map<String, CgmesObject> objects = objectsBySubject(network, holders, context, EqOldValues.NONE);
+        return objects.values().stream()
+            .filter(cgmesObject -> LIMIT_VALUE_CLASSES.contains(cgmesObject.type()) && !subjects.contains(cgmesObject.subject()))
+            .map(cgmesObject -> propertyObject(cgmesObject, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_TYPE))
+            .collect(Collectors.toSet());
+    }
+
+    /**
+     * The given object with its mRID in CGMES 3, as the EQ export writes an object that it creates.
+     */
+    private static CgmesObject withMasterResourceId(CgmesObject cgmesObject, CgmesExportContext context) {
+        CgmesObject withMasterResourceId = cgmesObject;
+        if (context.getCim().getVersion() >= 100) {
+            List<CgmesProperty> properties = new ArrayList<>();
+            properties.add(new CgmesProperty(CgmesNames.MRID, toMasterResourceId(cgmesObject.subject(), context), false));
+            properties.addAll(cgmesObject.properties());
+            withMasterResourceId = new CgmesObject(cgmesObject.subject(), cgmesObject.type(), properties);
+        }
+        return withMasterResourceId;
     }
 
     private void writeConnectivityNodes() throws XMLStreamException {
@@ -316,11 +549,16 @@ public final class EquipmentExport {
     }
 
     private static CgmesRecords.VoltageLevelEq voltageLevel(VoltageLevel voltageLevel, String substationId, String baseVoltageId, CgmesExportContext context) {
+        return voltageLevel(voltageLevel, substationId, baseVoltageId, context, EqOldValues.NONE);
+    }
+
+    private static CgmesRecords.VoltageLevelEq voltageLevel(VoltageLevel voltageLevel, String substationId, String baseVoltageId, CgmesExportContext context,
+                                                            EqOldValues oldValues) {
         return new CgmesRecords.VoltageLevelEq(
             context.getNamingStrategy().getCgmesId(voltageLevel),
             voltageLevel.getNameOrId(),
-            voltageLevel.getLowVoltageLimit(),
-            voltageLevel.getHighVoltageLimit(),
+            oldValues.getDouble(voltageLevel, "lowVoltageLimit", voltageLevel.getLowVoltageLimit()),
+            oldValues.getDouble(voltageLevel, "highVoltageLimit", voltageLevel.getHighVoltageLimit()),
             substationId,
             baseVoltageId
         );
@@ -904,9 +1142,16 @@ public final class EquipmentExport {
     }
 
     private static CgmesRecords.ACLineSegmentEq acLineSegment(Line line, CgmesExportContext context) {
+        return acLineSegment(line, context, EqOldValues.NONE);
+    }
+
+    private static CgmesRecords.ACLineSegmentEq acLineSegment(Line line, CgmesExportContext context, EqOldValues oldValues) {
         double baseVoltage = Math.max(line.getTerminal1().getVoltageLevel().getNominalV(), line.getTerminal2().getVoltageLevel().getNominalV());
-        return acLineSegment(context.getNamingStrategy().getCgmesId(line), line.getNameOrId(), line.getR(), line.getX(),
-            line.getG1(), line.getG2(), line.getB1(), line.getB2(), context.getBaseVoltageIdFromNominalV(baseVoltage));
+        return acLineSegment(context.getNamingStrategy().getCgmesId(line), line.getNameOrId(),
+            oldValues.getDouble(line, "r", line.getR()), oldValues.getDouble(line, "x", line.getX()),
+            oldValues.getDouble(line, "g1", line.getG1()), oldValues.getDouble(line, "g2", line.getG2()),
+            oldValues.getDouble(line, "b1", line.getB1()), oldValues.getDouble(line, "b2", line.getB2()),
+            context.getBaseVoltageIdFromNominalV(baseVoltage));
     }
 
     /**
@@ -943,12 +1188,17 @@ public final class EquipmentExport {
      * The PowerTransformerEnd objects of the sides 1 and 2 of a two windings transformer.
      */
     private static List<CgmesRecords.PowerTransformerEndEq> powerTransformerEnds(TwoWindingsTransformer twt, CgmesExportContext context) {
+        return powerTransformerEnds(twt, context, EqOldValues.NONE);
+    }
+
+    private static List<CgmesRecords.PowerTransformerEndEq> powerTransformerEnds(TwoWindingsTransformer twt, CgmesExportContext context, EqOldValues oldValues) {
         String end1Id = context.getNamingStrategy().getCgmesIdFromAlias(twt, ALIAS_TRANSFORMER_END1);
 
         // High voltage could be assigned to endNumber = 1 if parameterized.
         EndNumberAssignerForTwoWindingsTransformer endNumberAssigner = new EndNumberAssignerForTwoWindingsTransformer(twt, context.exportTransformersWithHighestVoltageAtEnd1());
         PowerTransformerEndsParameters p = new PowerTransformerEndsParameters(endNumberAssigner.getEndNumberForSide1(),
-            twt.getRatedU1(), twt.getRatedU2(), twt.getR(), twt.getX(), twt.getG(), twt.getB());
+            twt.getRatedU1(), twt.getRatedU2(), oldValues.getDouble(twt, "r", twt.getR()), oldValues.getDouble(twt, "x", twt.getX()),
+            oldValues.getDouble(twt, "g", twt.getG()), oldValues.getDouble(twt, "b", twt.getB()));
 
         String baseVoltage1Id = context.getBaseVoltageIdFromNominalV(twt.getTerminal1().getVoltageLevel().getNominalV());
         CgmesRecords.PowerTransformerEndEq end1 = new CgmesRecords.PowerTransformerEndEq(
@@ -1149,6 +1399,11 @@ public final class EquipmentExport {
     }
 
     private static CgmesRecords.PowerTransformerEndEq powerTransformerEnd(ThreeWindingsTransformer.Leg leg, int endNumber, CgmesExportContext context) {
+        return powerTransformerEnd(leg, endNumber, context, EqOldValues.NONE);
+    }
+
+    private static CgmesRecords.PowerTransformerEndEq powerTransformerEnd(ThreeWindingsTransformer.Leg leg, int endNumber, CgmesExportContext context,
+                                                                          EqOldValues oldValues) {
         // Retrieve identifiers for export
         ThreeWindingsTransformer twt = leg.getTransformer();
         int legNumber = leg.getSide().getNum();
@@ -1157,7 +1412,10 @@ public final class EquipmentExport {
         String terminalId = getTerminalId(leg.getTerminal(), context);
         String endId = context.getNamingStrategy().getCgmesIdFromAlias(twt, CgmesExportUtil.getTransformerEndAliasType(String.valueOf(legNumber)));
         String baseVoltageId = context.getBaseVoltageIdFromNominalV(leg.getTerminal().getVoltageLevel().getNominalV());
-        return powerTransformerEnd(endId, twtName, endNumber, twt.getRatedU0(), leg.getR(), leg.getX(), leg.getG(), leg.getB(),
+        String legAttribute = "leg" + legNumber + ".";
+        return powerTransformerEnd(endId, twtName, endNumber, twt.getRatedU0(),
+            oldValues.getDouble(twt, legAttribute + "r", leg.getR()), oldValues.getDouble(twt, legAttribute + "x", leg.getX()),
+            oldValues.getDouble(twt, legAttribute + "g", leg.getG()), oldValues.getDouble(twt, legAttribute + "b", leg.getB()),
             getValidRatedS(leg), leg.getRatedU(), twtId, baseVoltageId, terminalId);
     }
 
@@ -1444,14 +1702,18 @@ public final class EquipmentExport {
     }
 
     private static CgmesRecords.ACLineSegmentEq acLineSegment(BoundaryLine boundaryLine, CgmesExportContext context) {
+        return acLineSegment(boundaryLine, context, EqOldValues.NONE);
+    }
+
+    private static CgmesRecords.ACLineSegmentEq acLineSegment(BoundaryLine boundaryLine, CgmesExportContext context, EqOldValues oldValues) {
         // Cast the boundaryLine to an AcLineSegment
         return new CgmesRecords.ACLineSegmentEq(
             context.getNamingStrategy().getCgmesId(boundaryLine),
             boundaryLine.getNameOrId(),
-            boundaryLine.getR(),
-            boundaryLine.getX(),
-            boundaryLine.getG(),
-            boundaryLine.getB(),
+            oldValues.getDouble(boundaryLine, "r", boundaryLine.getR()),
+            oldValues.getDouble(boundaryLine, "x", boundaryLine.getX()),
+            oldValues.getDouble(boundaryLine, "g", boundaryLine.getG()),
+            oldValues.getDouble(boundaryLine, "b", boundaryLine.getB()),
             context.getBaseVoltageIdFromNominalV(boundaryLine.getTerminal().getVoltageLevel().getNominalV())
         );
     }
@@ -1751,6 +2013,15 @@ public final class EquipmentExport {
      */
     static List<OperationalLimitWithType> operationalLimits(String className, double permanentLimit, Collection<LoadingLimits.TemporaryLimit> temporaryLimits,
                                                             String operationalLimitSetId, Network network, CgmesExportContext context) {
+        return operationalLimits(className, permanentLimit, temporaryLimits, LoadingLimits.TemporaryLimit::getValue, operationalLimitSetId, network, context);
+    }
+
+    /**
+     * The limit values of a loading limits object, with their types. The given function gives the value of each temporary limit.
+     */
+    private static List<OperationalLimitWithType> operationalLimits(String className, double permanentLimit, Collection<LoadingLimits.TemporaryLimit> temporaryLimits,
+                                                                    ToDoubleFunction<LoadingLimits.TemporaryLimit> temporaryLimitValue,
+                                                                    String operationalLimitSetId, Network network, CgmesExportContext context) {
         List<OperationalLimitWithType> operationalLimits = new ArrayList<>();
 
         // The permanent limit and its type
@@ -1793,7 +2064,7 @@ public final class EquipmentExport {
                 className,
                 operationalLimitId,
                 temporaryLimitName,
-                temporaryLimit.getValue(),
+                temporaryLimitValue.applyAsDouble(temporaryLimit),
                 operationalLimitTypeId,
                 operationalLimitSetId
             );
@@ -1814,43 +2085,57 @@ public final class EquipmentExport {
      */
     static void exportObjects(Network network, Collection<? extends Identifiable<?>> identifiables, CgmesObjectSink sink,
                               CgmesExportContext context) throws XMLStreamException {
+        exportObjects(network, identifiables, sink, context, EqOldValues.NONE);
+    }
+
+    /**
+     * Export the EQ objects that an EQ difference can change, with the values of the network before a set of recorded changes.
+     * With {@link EqOldValues#NONE}, the objects are the objects of {@link #exportObjects(Network, Collection, CgmesObjectSink, CgmesExportContext)}.
+     *
+     * @throws SshOldValues.UnknownOldValueException if an old value is unknown
+     */
+    static void exportObjects(Network network, Collection<? extends Identifiable<?>> identifiables, CgmesObjectSink sink,
+                              CgmesExportContext context, EqOldValues oldValues) throws XMLStreamException {
         DeferredCgmesObjectSink deferredSink = new DeferredCgmesObjectSink();
         for (Identifiable<?> identifiable : identifiables) {
-            exportObjects(network, identifiable, deferredSink, context);
+            exportObjects(network, identifiable, deferredSink, context, oldValues);
         }
         deferredSink.sendAll(sink);
     }
 
-    private static void exportObjects(Network network, Identifiable<?> identifiable, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+    private static void exportObjects(Network network, Identifiable<?> identifiable, CgmesObjectSink sink, CgmesExportContext context,
+                                      EqOldValues oldValues) throws XMLStreamException {
+        oldValues.checkLimits(identifiable);
         switch (identifiable) {
             case Line line -> {
-                sink.accept(acLineSegment(line, context).normalize(context));
-                exportLimits(network, exportedLimitsGroups(line, TwoSides.ONE, context), getTerminalId(line.getTerminal1(), context), sink, context);
-                exportLimits(network, exportedLimitsGroups(line, TwoSides.TWO, context), getTerminalId(line.getTerminal2(), context), sink, context);
+                sink.accept(acLineSegment(line, context, oldValues).normalize(context));
+                exportLimits(network, new LimitsHolder(line, "limits1", exportedLimitsGroups(line, TwoSides.ONE, context), getTerminalId(line.getTerminal1(), context)), sink, context, oldValues);
+                exportLimits(network, new LimitsHolder(line, "limits2", exportedLimitsGroups(line, TwoSides.TWO, context), getTerminalId(line.getTerminal2(), context)), sink, context, oldValues);
             }
             case TieLine tieLine -> {
-                exportObjects(network, tieLine.getBoundaryLine1(), sink, context);
-                exportObjects(network, tieLine.getBoundaryLine2(), sink, context);
+                exportObjects(network, tieLine.getBoundaryLine1(), sink, context, oldValues);
+                exportObjects(network, tieLine.getBoundaryLine2(), sink, context, oldValues);
             }
             case BoundaryLine boundaryLine -> {
-                sink.accept(acLineSegment(boundaryLine, context).normalize(context));
-                exportLimits(network, exportedLimitsGroups(boundaryLine, context), getTerminalId(boundaryLine.getTerminal(), context), sink, context);
+                sink.accept(acLineSegment(boundaryLine, context, oldValues).normalize(context));
+                exportLimits(network, new LimitsHolder(boundaryLine, "limits", exportedLimitsGroups(boundaryLine, context),
+                    getTerminalId(boundaryLine.getTerminal(), context)), sink, context, oldValues);
             }
             case TwoWindingsTransformer twt -> {
-                for (CgmesRecords.PowerTransformerEndEq end : powerTransformerEnds(twt, context)) {
+                for (CgmesRecords.PowerTransformerEndEq end : powerTransformerEnds(twt, context, oldValues)) {
                     sink.accept(end.normalize(context));
                 }
-                exportLimits(network, exportedLimitsGroups(twt, TwoSides.ONE, context), getTerminalId(twt.getTerminal1(), context), sink, context);
-                exportLimits(network, exportedLimitsGroups(twt, TwoSides.TWO, context), getTerminalId(twt.getTerminal2(), context), sink, context);
+                exportLimits(network, new LimitsHolder(twt, "limits1", exportedLimitsGroups(twt, TwoSides.ONE, context), getTerminalId(twt.getTerminal1(), context)), sink, context, oldValues);
+                exportLimits(network, new LimitsHolder(twt, "limits2", exportedLimitsGroups(twt, TwoSides.TWO, context), getTerminalId(twt.getTerminal2(), context)), sink, context, oldValues);
             }
             case ThreeWindingsTransformer twt -> {
                 EndNumberAssignerForThreeWindingsTransformer endNumberAssigner = new EndNumberAssignerForThreeWindingsTransformer(twt, context.exportTransformersWithHighestVoltageAtEnd1());
-                exportLeg(network, twt.getLeg1(), endNumberAssigner.getEndNumberForLeg1(), sink, context);
-                exportLeg(network, twt.getLeg2(), endNumberAssigner.getEndNumberForLeg2(), sink, context);
-                exportLeg(network, twt.getLeg3(), endNumberAssigner.getEndNumberForLeg3(), sink, context);
+                exportLeg(network, twt.getLeg1(), endNumberAssigner.getEndNumberForLeg1(), sink, context, oldValues);
+                exportLeg(network, twt.getLeg2(), endNumberAssigner.getEndNumberForLeg2(), sink, context, oldValues);
+                exportLeg(network, twt.getLeg3(), endNumberAssigner.getEndNumberForLeg3(), sink, context, oldValues);
             }
             // The VoltageLevel object has no substation and no base voltage
-            case VoltageLevel voltageLevel -> sink.accept(voltageLevel(voltageLevel, null, null, context).normalize(context));
+            case VoltageLevel voltageLevel -> sink.accept(voltageLevel(voltageLevel, null, null, context, oldValues).normalize(context));
             default -> {
                 // An EQ difference changes no EQ object of the other identifiables
             }
@@ -1858,26 +2143,34 @@ public final class EquipmentExport {
     }
 
     private static void exportLeg(Network network, ThreeWindingsTransformer.Leg leg, int endNumber, CgmesObjectSink sink,
-                                  CgmesExportContext context) throws XMLStreamException {
-        CgmesRecords.PowerTransformerEndEq end = powerTransformerEnd(leg, endNumber, context);
+                                  CgmesExportContext context, EqOldValues oldValues) throws XMLStreamException {
+        CgmesRecords.PowerTransformerEndEq end = powerTransformerEnd(leg, endNumber, context, oldValues);
         sink.accept(end.normalize(context));
-        exportLimits(network, exportedLimitsGroups(leg, context), end.terminal(), sink, context);
+        exportLimits(network, new LimitsHolder(leg.getTransformer(), "limits" + leg.getSide().getNum(), exportedLimitsGroups(leg, context), end.terminal()),
+            sink, context, oldValues);
     }
 
-    private static void exportLimits(Network network, Collection<OperationalLimitsGroup> limitsGroups, String terminalId, CgmesObjectSink sink,
-                                     CgmesExportContext context) throws XMLStreamException {
-        for (OperationalLimitsGroup limitsGroup : limitsGroups) {
-            String operationalLimitSetId = operationalLimitSetId(limitsGroup, terminalId, context);
-            List<LoadingLimits> loadingLimits = Stream.of(limitsGroup.getActivePowerLimits(), limitsGroup.getApparentPowerLimits(), limitsGroup.getCurrentLimits())
-                .flatMap(Optional::stream)
-                .map(LoadingLimits.class::cast)
-                .filter(limits -> isExportedLoadingLimits(limits, context))
-                .toList();
-            for (LoadingLimits limits : loadingLimits) {
-                for (OperationalLimitWithType operationalLimit : operationalLimits(loadingLimitClassName(limits), limits.getPermanentLimit(),
-                        limits.getTemporaryLimits(), operationalLimitSetId, network, context)) {
-                    sink.accept(operationalLimit.type().normalize(context));
-                    sink.accept(operationalLimit.limit().normalize(context));
+    // The exported limits groups of a side or a leg, with the identifiable and the attribute of their events
+    private record LimitsHolder(Identifiable<?> identifiable, String limitsAttribute, Collection<OperationalLimitsGroup> limitsGroups, String terminalId) {
+    }
+
+    private static void exportLimits(Network network, LimitsHolder holder, CgmesObjectSink sink, CgmesExportContext context,
+                                     EqOldValues oldValues) throws XMLStreamException {
+        for (OperationalLimitsGroup limitsGroup : holder.limitsGroups()) {
+            String operationalLimitSetId = operationalLimitSetId(limitsGroup, holder.terminalId(), context);
+            for (LimitType limitType : List.of(LimitType.ACTIVE_POWER, LimitType.APPARENT_POWER, LimitType.CURRENT)) {
+                String limitsAttribute = holder.limitsAttribute() + "_" + limitType;
+                Optional<LoadingLimits> limits = oldValues.getLimits(holder.identifiable(), limitsAttribute, limitsGroup.getId(),
+                    limitsGroup.getLoadingLimits(limitType).map(LoadingLimits.class::cast));
+                if (limits.isPresent() && isExportedLoadingLimits(limits.get(), context)) {
+                    double permanentLimit = oldValues.getPermanentLimit(holder.identifiable(), limitsAttribute, limitsGroup.getId(), limits.get().getPermanentLimit());
+                    ToDoubleFunction<LoadingLimits.TemporaryLimit> temporaryLimitValue = temporaryLimit -> oldValues.getTemporaryLimitValue(holder.identifiable(),
+                        limitsAttribute, limitsGroup.getId(), temporaryLimit.getAcceptableDuration(), temporaryLimit.getValue());
+                    for (OperationalLimitWithType operationalLimit : operationalLimits(loadingLimitClassName(limits.get()), permanentLimit,
+                            limits.get().getTemporaryLimits(), temporaryLimitValue, operationalLimitSetId, network, context)) {
+                        sink.accept(operationalLimit.type().normalize(context));
+                        sink.accept(operationalLimit.limit().normalize(context));
+                    }
                 }
             }
         }
