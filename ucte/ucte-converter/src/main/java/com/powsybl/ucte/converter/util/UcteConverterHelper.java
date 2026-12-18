@@ -163,15 +163,12 @@ public final class UcteConverterHelper {
             throw new IllegalArgumentException("Can't compute the neutral position of an empty tap changer.");
         }
 
-        // Try to get the "perfectly" neutral position first.
-        OptionalInt realNeutral = tapChanger.getNeutralPosition();
-        if (realNeutral.isPresent()) {
-            return realNeutral.getAsInt();
-        }
-
-        // We compare steps using the distance function f.
+        // We prefer "perfectly" neutral steps, then compare steps using the distance function f.
+        // TapChanger#getNeutralPosition() isn't used: with several perfectly neutral steps (e.g. zero δu), it returns
+        // the first one instead of the middle one.
         Comparator<Map.Entry<Integer, S>> stepsComparator =
-                Comparator.comparingDouble(posStep -> f.applyAsDouble(posStep.getValue()));
+                Comparator.<Map.Entry<Integer, S>>comparingInt(posStep -> isPerfectlyNeutral(posStep.getValue()) ? 0 : 1)
+                        .thenComparingDouble(posStep -> f.applyAsDouble(posStep.getValue()));
         // In case of many equal steps on the "neutral" position, we use the distance to the middle tap position
         int midPos = (tapChanger.getLowTapPosition() + tapChanger.getHighTapPosition()) / 2;
         stepsComparator = stepsComparator.thenComparingInt(posStep -> Math.abs(midPos - posStep.getKey()));
@@ -180,6 +177,10 @@ public final class UcteConverterHelper {
                          .min(stepsComparator)
                          .map(Map.Entry::getKey)
                          .orElseThrow();
+    }
+
+    private static boolean isPerfectlyNeutral(TapChangerStep<?> step) {
+        return step.getRho() == 1 && (!(step instanceof PhaseTapChangerStep phaseStep) || phaseStep.getAlpha() == 0);
     }
 
     /**
