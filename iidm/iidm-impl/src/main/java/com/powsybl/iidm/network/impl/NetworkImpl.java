@@ -794,6 +794,31 @@ public class NetworkImpl extends AbstractNetwork implements VariantManagerHolder
     }
 
     @Override
+    public DcStationAdderImpl newDcStation() {
+        return new DcStationAdderImpl(ref, subnetworkRef);
+    }
+
+    @Override
+    public Iterable<DcStation> getDcStations() {
+        return Collections.unmodifiableCollection(index.getAll(DcStationImpl.class));
+    }
+
+    @Override
+    public Stream<DcStation> getDcStationStream() {
+        return index.getAll(DcStationImpl.class).stream().map(Function.identity());
+    }
+
+    @Override
+    public int getDcStationCount() {
+        return index.getAll(DcStationImpl.class).size();
+    }
+
+    @Override
+    public DcStation getDcStation(String id) {
+        return index.get(id, DcStationImpl.class);
+    }
+
+    @Override
     public DcNodeAdder newDcNode() {
         return new DcNodeAdderImpl(ref, subnetworkRef);
     }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<iidm:network xmlns:iidm="http://www.powsybl.org/schema/iidm/1_18" id="test" caseDate="2026-12-09T13:20:30.000+01:00"
+              forecastDistance="0" sourceFormat="test" minimumValidationLevel="STEADY_STATE_HYPOTHESIS">
+    <iidm:dcStation id="dcStation">
+        <iidm:alias>dcStationAlias</iidm:alias>
+        <iidm:property name="propertyName" value="propertyValue"/>
+        <iidm:dcNode id="dcNode1" nominalV="500.0"/>
+    </iidm:dcStation>
+    <iidm:dcNode id="dcNode2" nominalV="500.0"/>
+</iidm:network>

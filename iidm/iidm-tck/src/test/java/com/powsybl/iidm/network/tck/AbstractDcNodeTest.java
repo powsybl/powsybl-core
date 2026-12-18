@@ -386,4 +386,27 @@ public abstract class AbstractDcNodeTest {
         dcNode1.remove();
         assertNull(network.getDcNode("dcNode1"));
     }
+
+    @Test
+    public void testDcStationGetter() {
+        Network network = Network.create("test", "test");
+        DcStation dcstation = network.newDcStation().setId("station").add();
+
+        // Create a DC node from the DC station
+        DcNode nodeInStation = dcstation.newDcNode()
+            .setId("nodeInStation")
+            .setNominalV(500)
+            .add();
+        assertTrue(nodeInStation.getDcStation().isPresent());
+        assertSame(dcstation, nodeInStation.getDcStation().get());
+        assertSame(dcstation, nodeInStation.getNullableDcStation());
+
+        // Create a DC node from the network
+        DcNode nodeOutStation = network.newDcNode()
+            .setId("nodeOutStation")
+            .setNominalV(500)
+            .add();
+        assertFalse(nodeOutStation.getDcStation().isPresent());
+        assertNull(nodeOutStation.getNullableDcStation());
+    }
 }

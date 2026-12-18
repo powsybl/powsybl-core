@@ -7,6 +7,8 @@
  */
 package com.powsybl.iidm.network;
 
+import java.util.Optional;
+
 /**
  * DC nodes are points where DC terminals of DC conducting equipment are connected together with zero impedance.
  *
@@ -147,6 +149,18 @@ public interface DcNode extends Identifiable<DcNode>, DcTopologyVisitable {
      * Get the DcBus the DcNode is part of.
      */
     DcBus getDcBus();
+
+    /**
+     * Get the DcStation the DcNode is part of. Empty if the DC node does not belong to any DcStation
+     */
+    Optional<DcStation> getDcStation();
+
+    /**
+     * Get the DcStation the DcNode is part of. Null if the DC node does not belong to any DcStation
+     */
+    default DcStation getNullableDcStation() {
+        return getDcStation().orElse(null);
+    }
 
     /**
      * remove the DcNode from the network

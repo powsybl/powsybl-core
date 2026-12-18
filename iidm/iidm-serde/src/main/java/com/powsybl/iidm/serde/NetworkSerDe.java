@@ -109,6 +109,7 @@ public final class NetworkSerDe {
             Map.entry(DcNodeSerDe.ARRAY_ELEMENT_NAME, DcNodeSerDe.ROOT_ELEMENT_NAME),
             Map.entry(DcGroundSerDe.ARRAY_ELEMENT_NAME, DcGroundSerDe.ROOT_ELEMENT_NAME),
             Map.entry(DcLineSerDe.ARRAY_ELEMENT_NAME, DcLineSerDe.ROOT_ELEMENT_NAME),
+            Map.entry(DcStationSerDe.ARRAY_ELEMENT_NAME, DcStationSerDe.ROOT_ELEMENT_NAME),
             Map.entry(DcSwitchSerDe.ARRAY_ELEMENT_NAME, DcSwitchSerDe.ROOT_ELEMENT_NAME),
             Map.entry(DroopCurveSerDe.ARRAY_ELEMENT_NAME, DroopCurveSerDe.ROOT_ELEMENT_NAME),
             Map.entry(GeneratorSerDe.ARRAY_ELEMENT_NAME, GeneratorSerDe.ROOT_ELEMENT_NAME),
@@ -683,16 +684,36 @@ public final class NetworkSerDe {
         // - "DC-only" equipments, and in particular DcNode-s, are written first in the network,
         //   so that AC/DC converters (within VoltageLevel-s) can be then created referring to the DC nodes.
         // - There is no support in writing DC detailed model to earlier versions of IIDM (< v1.15).
+        writeDcStations(n, context);  // Introduced in IIDM v1.20
         writeDcNodes(n, context);
         writeDcSwitches(n, context);
         writeDcGrounds(n, context);
         writeDcLines(n, context);
     }
 
+    /**
+     * Write DC stations inside the network tag
+     *
+     * @param n       the network being serialized.
+     * @param context The NetworkSerializerContext.
+     * @throws PowsyblException if the IIDM version is lower than 1.20
+     */
+    private static void writeDcStations(Network n, NetworkSerializerContext context) {
+        context.getWriter().writeStartNodes();
+        for (DcStation dcStation : IidmSerDeUtil.sorted(n, n.getDcStations(), context.getOptions())) {
+            if (isElementWrittenInsideNetwork(dcStation, n, context)) {
+                IidmSerDeUtil.assertMinimumVersion(NETWORK_ROOT_ELEMENT_NAME, DcStationSerDe.ROOT_ELEMENT_NAME,
+                    IidmSerDeUtil.ErrorMessage.NOT_SUPPORTED, IidmVersion.V_1_19, context); // FIXME V_1_20
+                DcStationSerDe.INSTANCE.write(dcStation, n, context);
+            }
+        }
+        context.getWriter().writeEndNodes();
+    }
+
     private static void writeDcNodes(Network n, NetworkSerializerContext context) {
         context.getWriter().writeStartNodes();
         for (DcNode dcNode : IidmSerDeUtil.sorted(n, n.getDcNodes(), context.getOptions())) {
-            if (isElementWrittenInsideNetwork(dcNode, n, context)) {
+            if (isElementWrittenInsideNetwork(dcNode, n, context) && dcNode.getDcStation().isEmpty()) {
                 IidmSerDeUtil.assertMinimumVersion(NETWORK_ROOT_ELEMENT_NAME, DcNodeSerDe.ROOT_ELEMENT_NAME,
                         IidmSerDeUtil.ErrorMessage.NOT_SUPPORTED, IidmVersion.V_1_15, context);
                 DcNodeSerDe.INSTANCE.write(dcNode, n, context);
@@ -1009,6 +1030,7 @@ public final class NetworkSerDe {
             case TieLineSerDe.ROOT_ELEMENT_NAME -> TieLineSerDe.INSTANCE.read(networks.peek(), context);
             case HvdcLineSerDe.ROOT_ELEMENT_NAME -> HvdcLineSerDe.INSTANCE.read(networks.peek(), context);
             case VoltageAngleLimitSerDe.ROOT_ELEMENT_NAME -> VoltageAngleLimitSerDe.read(networks.peek(), context);
+            case DcStationSerDe.ROOT_ELEMENT_NAME -> checkSupportedAndReadDcStation(context, networks);
             case DcNodeSerDe.ROOT_ELEMENT_NAME -> checkSupportedAndReadDcNode(context, networks);
             case DcGroundSerDe.ROOT_ELEMENT_NAME -> checkSupportedAndReadDcGround(context, networks);
             case DcLineSerDe.ROOT_ELEMENT_NAME -> checkSupportedAndReadDcLine(context, networks);
@@ -1047,6 +1069,19 @@ public final class NetworkSerDe {
         IidmSerDeUtil.assertMinimumVersion(NETWORK_ROOT_ELEMENT_NAME, AreaSerDe.ROOT_ELEMENT_NAME,
                 IidmSerDeUtil.ErrorMessage.NOT_SUPPORTED, IidmVersion.V_1_13, context);
         AreaSerDe.INSTANCE.read(networks.peek(), context);
+    }
+
+    /**
+     * Check if the IIDM version of the input file is at least 1.20. Read the DcStation data if true, and throw otherwise.
+     *
+     * @param context  NetworkDeserializerContext context
+     * @param networks A queue of networks being build.
+     * @throws PowsyblException if the IIDM version is lower than 1.20
+     */
+    private static void checkSupportedAndReadDcStation(NetworkDeserializerContext context, Deque<Network> networks) {
+        IidmSerDeUtil.assertMinimumVersion(NETWORK_ROOT_ELEMENT_NAME, DcStationSerDe.ROOT_ELEMENT_NAME,
+            IidmSerDeUtil.ErrorMessage.NOT_SUPPORTED, IidmVersion.V_1_19, context);  // FIXME V_1_20
+        DcStationSerDe.INSTANCE.read(networks.peek(), context);
     }
 
     private static void checkSupportedAndReadDcNode(NetworkDeserializerContext context, Deque<Network> networks) {

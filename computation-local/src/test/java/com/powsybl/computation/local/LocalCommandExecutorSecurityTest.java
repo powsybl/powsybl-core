@@ -215,8 +215,8 @@ class LocalCommandExecutorSecurityTest {
         // program not found (program name is quoted)
         int exitCode = executor.execute("echo a", 5, List.of(), outFile, errFile, tempDir, Map.of());
         assertEquals(1, exitCode);
-        assertTrue(Files.readString(outFile).isEmpty());
-        assertFalse(Files.readString(errFile).isEmpty());
+        assertTrue(Files.size(outFile) == 0);
+        assertTrue(Files.size(errFile) > 0);
     }
 
     // Injection via environment variable name: a name sits before the '=' assignment

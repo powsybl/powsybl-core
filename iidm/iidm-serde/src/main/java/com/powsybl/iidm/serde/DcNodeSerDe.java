@@ -13,7 +13,7 @@ import com.powsybl.iidm.serde.util.IidmSerDeUtil;
 /**
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-public class DcNodeSerDe extends AbstractSimpleIdentifiableSerDe<DcNode, DcNodeAdder, Network> {
+public class DcNodeSerDe extends AbstractSimpleIdentifiableSerDe<DcNode, DcNodeAdder, Container<? extends Identifiable<?>>> {
 
     static final DcNodeSerDe INSTANCE = new DcNodeSerDe();
     static final String ROOT_ELEMENT_NAME = "dcNode";
@@ -29,7 +29,7 @@ public class DcNodeSerDe extends AbstractSimpleIdentifiableSerDe<DcNode, DcNodeA
     }
 
     @Override
-    protected void writeRootElementAttributes(final DcNode dcNode, final Network parent, final NetworkSerializerContext context) {
+    protected void writeRootElementAttributes(final DcNode dcNode, Container<? extends Identifiable<?>> parent, final NetworkSerializerContext context) {
         context.getWriter().writeDoubleAttribute(NOMINAL_V, dcNode.getNominalV());
         IidmSerDeUtil.writeDoubleAttributeFromMinimumVersion(getRootElementName(), LOW_VOLTAGE_LIMIT, dcNode.getLowVoltageLimit(),
                 IidmSerDeUtil.ErrorMessage.NOT_DEFAULT_NOT_SUPPORTED, IidmVersion.V_1_19, context);
@@ -39,12 +39,18 @@ public class DcNodeSerDe extends AbstractSimpleIdentifiableSerDe<DcNode, DcNodeA
     }
 
     @Override
-    protected DcNodeAdder createAdder(final Network network) {
-        return network.newDcNode();
+    protected DcNodeAdder createAdder(Container<? extends Identifiable<?>> parent) {
+        if (parent instanceof Network network) {
+            return network.newDcNode();
+        }
+        if (parent instanceof DcStation dcStation) {
+            return dcStation.newDcNode();
+        }
+        throw new IllegalArgumentException("Unexpected parent type " + parent.getClass());
     }
 
     @Override
-    protected DcNode readRootElementAttributes(final DcNodeAdder adder, final Network parent, final NetworkDeserializerContext context) {
+    protected DcNode readRootElementAttributes(final DcNodeAdder adder, Container<? extends Identifiable<?>> parent, final NetworkDeserializerContext context) {
         double nominalV = context.getReader().readDoubleAttribute(NOMINAL_V);
         // undefined voltage limits as default value for IIDM version < 1.19 and for DC nodes declaring no limit
         double lowVoltageLimit = Double.NaN;

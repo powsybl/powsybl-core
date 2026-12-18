@@ -251,11 +251,14 @@ public abstract class AbstractSubnetworksExplorationTest {
     }
 
     private static void createDcParts(Network n, String networkId, VoltageLevel voltageLevel1) {
-        DcNode dcNode1 = n.newDcNode()
+        DcStation dcStation = n.newDcStation()
+            .setId(id("dcStation1", networkId))
+            .add();
+        DcNode dcNode1 = dcStation.newDcNode()
             .setId(id("dcNode1", networkId))
             .setNominalV(500.)
             .add();
-        DcNode dcNode2 = n.newDcNode()
+        DcNode dcNode2 = dcStation.newDcNode()
             .setId(id("dcNode2", networkId))
             .setNominalV(500.)
             .add();
@@ -806,6 +809,18 @@ public abstract class AbstractSubnetworksExplorationTest {
                 Network::getVoltageSourceConverterStream,
                 Network::getVoltageSourceConverterCount,
                 Network::getVoltageSourceConverter);
+    }
+
+    @Test
+    public void testExploreDcStations() {
+        var expectedIdsForSubnetwork1 = List.of(id("dcStation1", ID_1));
+        var expectedIdsForSubnetwork2 = List.of(id("dcStation1", ID_2));
+
+        testExploreElements(expectedIdsForSubnetwork1, expectedIdsForSubnetwork2,
+            Network::getDcStations,
+            Network::getDcStationStream,
+            Network::getDcStationCount,
+            Network::getDcStation);
     }
 
     @Test
