@@ -89,4 +89,19 @@ class CgmesObjectTest {
         assertEquals(eu, euKind.properties().get(0).namespace());
         assertNull(cim.properties().get(0).namespace());
     }
+
+    // A statement keeps the namespace of its property
+    @Test
+    void statementsHaveTheNamespaces() {
+        String eu = "http://iec.ch/TC57/CIM100-European#";
+        CgmesObject limitType = CgmesObject.builder("OperationalLimitType", "olt1")
+            .literal("IdentifiedObject.name", "TATL")
+            .resource(eu, "OperationalLimitType.kind", eu + "LimitKind.tatl")
+            .build();
+
+        assertEquals(List.of(
+            new CgmesStatement("olt1", CgmesStatement.TYPE, "OperationalLimitType", true),
+            new CgmesStatement("olt1", "IdentifiedObject.name", "TATL", false),
+            new CgmesStatement("olt1", "OperationalLimitType.kind", eu + "LimitKind.tatl", true, eu)), limitType.statements());
+    }
 }

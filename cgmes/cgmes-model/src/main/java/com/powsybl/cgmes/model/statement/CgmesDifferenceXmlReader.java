@@ -29,6 +29,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 import static com.powsybl.cgmes.model.CgmesNamespace.DM_NAMESPACE;
+import static com.powsybl.cgmes.model.CgmesNamespace.ENTSOE_NAMESPACE;
+import static com.powsybl.cgmes.model.CgmesNamespace.EU_NAMESPACE;
 import static com.powsybl.cgmes.model.CgmesNamespace.MD_NAMESPACE;
 import static com.powsybl.cgmes.model.CgmesNamespace.RDF_NAMESPACE;
 import static com.powsybl.commons.xml.XmlUtil.getXMLInputFactory;
@@ -50,7 +52,9 @@ public final class CgmesDifferenceXmlReader {
     private static final String DATATYPE = "datatype";
     private static final String XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
     private static final Set<String> RDF_MD_DM_NAMESPACES = Set.of(RDF_NAMESPACE, MD_NAMESPACE, DM_NAMESPACE);
-    private static final String ONLY_CIM = "The reader reads only the classes and the properties of the CIM namespace";
+    private static final Set<String> EXTENSION_NAMESPACES = Set.of(EU_NAMESPACE, ENTSOE_NAMESPACE);
+    private static final String ONLY_CIM = "The reader reads only the classes of the CIM namespace";
+    private static final String ONLY_CIM_AND_EXTENSIONS = "The reader reads only the properties of the CIM, eu and entsoe namespaces";
 
     private CgmesDifferenceXmlReader() {
     }
@@ -58,10 +62,12 @@ public final class CgmesDifferenceXmlReader {
     /**
      * Read the difference model of the given stream. The caller closes the stream.
      * The subject of a statement is the {@code rdf:ID} of the object, or its {@code rdf:about} without the first {@code #}.
+     * A property in the eu or entsoe namespace gives a statement with that namespace.
      *
      * @param is the RDF/XML stream of one {@code dm:DifferenceModel}
      * @return the header and the statements of the model
-     * @throws CgmesModelException if the content is not a difference model of CIM classes and properties that the reader supports
+     * @throws CgmesModelException if the content is not a difference model of CIM classes, and of CIM, eu and entsoe properties,
+     *                             that the reader supports
      * @throws UncheckedXmlStreamException if the XML is not well formed
      */
     public static CgmesDifferenceModel read(InputStream is) {
@@ -300,8 +306,9 @@ public final class CgmesDifferenceXmlReader {
             throw new CgmesModelException("The object " + subject + " has the property " + name(reader)
                 + ". A property of a difference model must not be in the rdf, md or dm namespace");
         }
-        if (!CgmesNamespace.isValid(reader.getNamespaceURI())) {
-            throw new CgmesModelException("The object " + subject + " has the property " + name(reader) + ". " + ONLY_CIM);
+        String namespace = EXTENSION_NAMESPACES.contains(reader.getNamespaceURI()) ? reader.getNamespaceURI() : null;
+        if (namespace == null && !CgmesNamespace.isValid(reader.getNamespaceURI())) {
+            throw new CgmesModelException("The object " + subject + " has the property " + name(reader) + ". " + ONLY_CIM_AND_EXTENSIONS);
         }
         if (reader.getAttributeValue(RDF_NAMESPACE, PARSE_TYPE) != null) {
             throw nestedObject(subject, predicate);
@@ -310,9 +317,9 @@ public final class CgmesDifferenceXmlReader {
         String resource = reader.getAttributeValue(RDF_NAMESPACE, CgmesNames.RESOURCE);
         String text = readText(reader, () -> nestedObject(subject, predicate));
         if (resource == null) {
-            statements.add(new CgmesStatement(subject, predicate, text, false));
+            statements.add(new CgmesStatement(subject, predicate, text, false, namespace));
         } else if (text.isBlank()) {
-            statements.add(new CgmesStatement(subject, predicate, resource, true));
+            statements.add(new CgmesStatement(subject, predicate, resource, true, namespace));
         } else {
             throw new CgmesModelException("The property " + predicate + " of the object " + subject + " has an rdf:resource and a value");
         }

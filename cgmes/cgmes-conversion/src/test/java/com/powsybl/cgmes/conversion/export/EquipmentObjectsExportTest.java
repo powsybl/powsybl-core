@@ -184,6 +184,34 @@ class EquipmentObjectsExportTest {
         return network;
     }
 
+    // Each transformer end, limit value and limit type of the export is in the index, and the identifiables of the index give it
+    @ParameterizedTest(name = "{0}, cim {2}, {3}, selected groups and highest voltage at end 1: {4}")
+    @MethodSource("exports")
+    void identifiablesByEqObjectIdGiveTheObjects(String description, Supplier<Network> networkSupplier, int cimVersion, CgmesTopologyKind topologyKind,
+                                                boolean variant) throws Exception {
+        Network network = networkSupplier.get();
+        CgmesExportContext context = new CgmesExportContext(network)
+            .setCimVersion(cimVersion)
+            .setTopologyKind(topologyKind)
+            .setExportAllLimitsGroup(!variant)
+            .setExportTransformersWithHighestVoltageAtEnd1(variant);
+        Map<String, CgmesObject> indexedObjects = new LinkedHashMap<>();
+        for (CgmesObject object : exportObjects(network, supportedIdentifiables(network), context)) {
+            if (!Set.of("ACLineSegment", "VoltageLevel").contains(object.type())) {
+                indexedObjects.put(object.subject(), object);
+            }
+        }
+
+        Map<String, Set<Identifiable<?>>> index = EquipmentExport.identifiablesByEqObjectId(network, context);
+
+        assertFalse(indexedObjects.isEmpty());
+        assertEquals(indexedObjects.keySet(), index.keySet());
+        for (CgmesObject object : indexedObjects.values()) {
+            List<CgmesObject> objects = exportObjects(network, index.get(object.subject()), context);
+            assertTrue(objects.contains(object), object.subject());
+        }
+    }
+
     private static List<Identifiable<?>> supportedIdentifiables(Network network) {
         List<Identifiable<?>> identifiables = new ArrayList<>();
         network.getLines().forEach(identifiables::add);

@@ -58,7 +58,10 @@ import static com.powsybl.cgmes.conversion.naming.CgmesObjectReference.refTyped;
 public final class EquipmentExport {
 
     private static final Logger LOG = LoggerFactory.getLogger(EquipmentExport.class);
-    static final String EQ_DIFFERENCE_DOC = "See the section \"EQ difference export\" "
+    /**
+     * The pointer to the documentation of the content of an EQ difference.
+     */
+    public static final String EQ_DIFFERENCE_DOC = "See the section \"EQ difference export\" "
         + "of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
     private static final Set<String> LIMIT_VALUE_CLASSES = Set.of(CgmesNames.CURRENT_LIMIT, CgmesNames.ACTIVE_POWER_LIMIT, CgmesNames.APPARENT_POWER_LIMIT);
 
@@ -366,8 +369,9 @@ public final class EquipmentExport {
 
     /**
      * The given object with its mRID in CGMES 3, as the EQ export writes an object that it creates.
+     * The EQ difference adds and removes an object in this form.
      */
-    private static CgmesObject withMasterResourceId(CgmesObject cgmesObject, CgmesExportContext context) {
+    public static CgmesObject withMasterResourceId(CgmesObject cgmesObject, CgmesExportContext context) {
         CgmesObject withMasterResourceId = cgmesObject;
         if (context.getCim().getVersion() >= 100) {
             List<CgmesProperty> properties = new ArrayList<>();
@@ -2083,8 +2087,8 @@ public final class EquipmentExport {
      * </ul>
      * The other identifiables give no object. An object that several identifiables give is sent once.
      */
-    static void exportObjects(Network network, Collection<? extends Identifiable<?>> identifiables, CgmesObjectSink sink,
-                              CgmesExportContext context) throws XMLStreamException {
+    public static void exportObjects(Network network, Collection<? extends Identifiable<?>> identifiables, CgmesObjectSink sink,
+                                     CgmesExportContext context) throws XMLStreamException {
         exportObjects(network, identifiables, sink, context, EqOldValues.NONE);
     }
 
@@ -2174,6 +2178,56 @@ public final class EquipmentExport {
                 }
             }
         }
+    }
+
+    /**
+     * The identifiables of {@link #exportObjects} by the id of the transformer ends, the limit values and the limit types that they give.
+     * A limit type has all the identifiables that give a limit value of this type.
+     */
+    public static Map<String, Set<Identifiable<?>>> identifiablesByEqObjectId(Network network, CgmesExportContext context) {
+        Map<String, Set<Identifiable<?>>> identifiables = new HashMap<>();
+        for (Line line : network.getLines()) {
+            addLimits(identifiables, network, line, exportedLimitsGroups(line, TwoSides.ONE, context), getTerminalId(line.getTerminal1(), context), context);
+            addLimits(identifiables, network, line, exportedLimitsGroups(line, TwoSides.TWO, context), getTerminalId(line.getTerminal2(), context), context);
+        }
+        for (BoundaryLine boundaryLine : network.getBoundaryLines(BoundaryLineFilter.ALL)) {
+            addLimits(identifiables, network, boundaryLine, exportedLimitsGroups(boundaryLine, context), getTerminalId(boundaryLine.getTerminal(), context), context);
+        }
+        for (TwoWindingsTransformer twt : network.getTwoWindingsTransformers()) {
+            add(identifiables, context.getNamingStrategy().getCgmesIdFromAlias(twt, ALIAS_TRANSFORMER_END1), twt);
+            add(identifiables, context.getNamingStrategy().getCgmesIdFromAlias(twt, ALIAS_TRANSFORMER_END2), twt);
+            addLimits(identifiables, network, twt, exportedLimitsGroups(twt, TwoSides.ONE, context), getTerminalId(twt.getTerminal1(), context), context);
+            addLimits(identifiables, network, twt, exportedLimitsGroups(twt, TwoSides.TWO, context), getTerminalId(twt.getTerminal2(), context), context);
+        }
+        for (ThreeWindingsTransformer twt : network.getThreeWindingsTransformers()) {
+            for (ThreeWindingsTransformer.Leg leg : List.of(twt.getLeg1(), twt.getLeg2(), twt.getLeg3())) {
+                String legNumber = String.valueOf(leg.getSide().getNum());
+                add(identifiables, context.getNamingStrategy().getCgmesIdFromAlias(twt, CgmesExportUtil.getTransformerEndAliasType(legNumber)), twt);
+                addLimits(identifiables, network, twt, exportedLimitsGroups(leg, context), getTerminalId(leg.getTerminal(), context), context);
+            }
+        }
+        return identifiables;
+    }
+
+    private static void addLimits(Map<String, Set<Identifiable<?>>> identifiables, Network network, Identifiable<?> identifiable,
+                                  Collection<OperationalLimitsGroup> limitsGroups, String terminalId, CgmesExportContext context) {
+        for (OperationalLimitsGroup limitsGroup : limitsGroups) {
+            String operationalLimitSetId = operationalLimitSetId(limitsGroup, terminalId, context);
+            for (LimitType limitType : List.of(LimitType.ACTIVE_POWER, LimitType.APPARENT_POWER, LimitType.CURRENT)) {
+                Optional<LoadingLimits> limits = limitsGroup.getLoadingLimits(limitType).map(LoadingLimits.class::cast);
+                if (limits.isPresent() && isExportedLoadingLimits(limits.get(), context)) {
+                    for (OperationalLimitWithType operationalLimit : operationalLimits(loadingLimitClassName(limits.get()), limits.get().getPermanentLimit(),
+                            limits.get().getTemporaryLimits(), operationalLimitSetId, network, context)) {
+                        add(identifiables, operationalLimit.limit().rdfId(), identifiable);
+                        add(identifiables, operationalLimit.type().rdfId(), identifiable);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void add(Map<String, Set<Identifiable<?>>> identifiables, String id, Identifiable<?> identifiable) {
+        identifiables.computeIfAbsent(id, k -> new LinkedHashSet<>()).add(identifiable);
     }
 
     private void writeHvdcLines() throws XMLStreamException {

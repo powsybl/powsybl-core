@@ -351,10 +351,10 @@ class CgmesDifferenceImportTest {
 
     @Test
     void nonSshProfileIsRefused() {
-        CgmesDifferenceModel difference = new CgmesDifferenceModel(header(DIFFERENCE_ID, Set.of(sshModelId), CgmesNamespace.CIM_16_EQ_PROFILE),
+        CgmesDifferenceModel difference = new CgmesDifferenceModel(header(DIFFERENCE_ID, Set.of(sshModelId), CgmesNamespace.CIM_16_TP_PROFILE),
             null, null, loadDifference().reverse(), loadDifference().forward());
 
-        assertUnsupported(difference, "the difference model has the profile " + CgmesNamespace.CIM_16_EQ_PROFILE + ", but the import supports only the SSH profile "
+        assertUnsupported(difference, "the difference model has the profile " + CgmesNamespace.CIM_16_TP_PROFILE + ", but the import supports only the SSH profile "
             + sshProfile + " of the network");
 
         // With IGNORE, the plan logs the profile and checks the statements

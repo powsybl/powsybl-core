@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.Set;
 
 import static com.powsybl.cgmes.model.CgmesNamespace.DM_NAMESPACE;
+import static com.powsybl.cgmes.model.CgmesNamespace.ENTSOE_NAMESPACE;
+import static com.powsybl.cgmes.model.CgmesNamespace.EU_NAMESPACE;
 import static com.powsybl.cgmes.model.CgmesNamespace.MD_NAMESPACE;
 import static com.powsybl.cgmes.model.CgmesNamespace.RDF_NAMESPACE;
 import static org.junit.jupiter.api.Assertions.*;
@@ -75,6 +77,13 @@ class CgmesDifferenceXmlReaderTest {
             .build();
     }
 
+    private static CgmesObject limitType(String subject) {
+        return CgmesObject.builder("OperationalLimitType", subject)
+            .literal("IdentifiedObject.name", "TATL")
+            .resource(EU_NAMESPACE, "OperationalLimitType.kind", EU_NAMESPACE + "LimitKind.tatl")
+            .build();
+    }
+
     private static CgmesObject terminal(boolean connected) {
         return CgmesObject.builder("Terminal", "_t1")
             .literal("ACDCTerminal.connected", String.valueOf(connected))
@@ -85,17 +94,21 @@ class CgmesDifferenceXmlReaderTest {
     void writtenContainersAreReadBack() throws XMLStreamException {
         CgmesDifference difference = new CgmesDifference(List.of(
             new CgmesObjectChange(synchronousMachine("-90"), synchronousMachine("-100.50")),
-            new CgmesObjectChange(terminal(true), terminal(false))));
+            new CgmesObjectChange(terminal(true), terminal(false)),
+            CgmesObjectChange.addition(limitType("_tatl900")),
+            CgmesObjectChange.removal(limitType("_tatl600"))));
         StringWriter out = new StringWriter();
         XMLStreamWriter writer = XMLOutputFactory.newInstance().createXMLStreamWriter(out);
         writer.setPrefix("rdf", RDF_NAMESPACE);
         writer.setPrefix("cim", CIM);
+        writer.setPrefix("eu", EU_NAMESPACE);
         writer.setPrefix("md", MD_NAMESPACE);
         writer.setPrefix("dm", DM_NAMESPACE);
         writer.writeStartDocument();
         writer.writeStartElement(RDF_NAMESPACE, "RDF");
         writer.writeNamespace("rdf", RDF_NAMESPACE);
         writer.writeNamespace("cim", CIM);
+        writer.writeNamespace("eu", EU_NAMESPACE);
         writer.writeNamespace("md", MD_NAMESPACE);
         writer.writeNamespace("dm", DM_NAMESPACE);
         writer.writeStartElement(DM_NAMESPACE, "DifferenceModel");
@@ -175,12 +188,30 @@ class CgmesDifferenceXmlReaderTest {
     }
 
     @Test
-    void propertyOutsideCimNamespaceIsRefused() {
+    void propertyOutsideCimAndExtensionNamespacesIsRefused() {
         CgmesModelException e = refused(withContainers("", """
-            <rdf:Description rdf:about="#_t1"><eu:IdentifiedObject.shortName>P</eu:IdentifiedObject.shortName></rdf:Description>
+            <rdf:Description rdf:about="#_t1"><x:IdentifiedObject.shortName xmlns:x="http://example.org/x#">P</x:IdentifiedObject.shortName></rdf:Description>
             """));
-        assertEquals("The object _t1 has the property eu:IdentifiedObject.shortName. "
-            + "The reader reads only the classes and the properties of the CIM namespace", e.getMessage());
+        assertEquals("The object _t1 has the property x:IdentifiedObject.shortName. "
+            + "The reader reads only the properties of the CIM, eu and entsoe namespaces", e.getMessage());
+    }
+
+    /** A property in the eu or entsoe namespace keeps its namespace. A CIM property has no namespace. */
+    @Test
+    void euAndEntsoePropertiesHaveTheirNamespace() {
+        CgmesDifferenceModel model = read(withContainers("", """
+            <rdf:Description rdf:about="#_t1">
+                <eu:OperationalLimitType.kind rdf:resource="http://iec.ch/TC57/CIM100-European#LimitKind.tatl"/>
+                <entsoe:OperationalLimitType.limitType xmlns:entsoe="http://entsoe.eu/CIM/SchemaExtension/3/1#"
+                    rdf:resource="http://entsoe.eu/CIM/SchemaExtension/3/1#LimitTypeKind.tatl"/>
+                <cim:IdentifiedObject.name>T</cim:IdentifiedObject.name>
+            </rdf:Description>
+            """));
+        assertEquals(List.of(
+                new CgmesStatement("_t1", "OperationalLimitType.kind", EU_NAMESPACE + "LimitKind.tatl", true, EU_NAMESPACE),
+                new CgmesStatement("_t1", "OperationalLimitType.limitType", ENTSOE_NAMESPACE + "LimitTypeKind.tatl", true, ENTSOE_NAMESPACE),
+                new CgmesStatement("_t1", "IdentifiedObject.name", "T", false)),
+            model.forward());
     }
 
     @Test
@@ -189,7 +220,7 @@ class CgmesDifferenceXmlReaderTest {
             <eu:BoundaryPoint rdf:about="#_bp1"><cim:IdentifiedObject.name>B</cim:IdentifiedObject.name></eu:BoundaryPoint>
             """));
         assertEquals("A container of a difference model contains the class eu:BoundaryPoint. "
-            + "The reader reads only the classes and the properties of the CIM namespace", e.getMessage());
+            + "The reader reads only the classes of the CIM namespace", e.getMessage());
     }
 
     /** The CIM 16 namespace is also a CIM namespace. */

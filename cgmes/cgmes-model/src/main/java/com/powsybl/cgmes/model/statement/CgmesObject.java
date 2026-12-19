@@ -30,13 +30,12 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
 
     /**
      * Get the statements of this object: first the class, then one statement for each property.
-     * A statement has no namespace: only {@link CgmesObjectXmlWriter} writes the namespace of a property.
      */
     public List<CgmesStatement> statements() {
         List<CgmesStatement> statements = new ArrayList<>(properties.size() + 1);
         statements.add(new CgmesStatement(subject, CgmesStatement.TYPE, type, true));
         for (CgmesProperty property : properties) {
-            statements.add(new CgmesStatement(subject, property.predicate(), property.object(), property.resource()));
+            statements.add(new CgmesStatement(subject, property.predicate(), property.object(), property.resource(), property.namespace()));
         }
         return statements;
     }
