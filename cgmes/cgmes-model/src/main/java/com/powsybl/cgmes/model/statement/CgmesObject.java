@@ -7,8 +7,13 @@
  */
 package com.powsybl.cgmes.model.statement;
 
+import com.powsybl.cgmes.model.CgmesModelException;
+
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -26,6 +31,38 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
         Objects.requireNonNull(subject);
         Objects.requireNonNull(type);
         properties = List.copyOf(properties);
+    }
+
+    /**
+     * Group the given statements by subject: the inverse of {@link #statements}.
+     * The objects are in the order of the first statement of each subject. The properties keep the order of the statements.
+     * The {@link CgmesStatement#TYPE} statement of a subject gives its class.
+     *
+     * @throws CgmesModelException if a subject has no class or more than one class
+     */
+    public static List<CgmesObject> fromStatements(Collection<CgmesStatement> statements) {
+        Map<String, String> types = new LinkedHashMap<>();
+        Map<String, List<CgmesProperty>> properties = new LinkedHashMap<>();
+        for (CgmesStatement statement : statements) {
+            List<CgmesProperty> subjectProperties = properties.computeIfAbsent(statement.subject(), subject -> new ArrayList<>());
+            if (CgmesStatement.TYPE.equals(statement.predicate())) {
+                String type = types.putIfAbsent(statement.subject(), statement.object());
+                if (type != null && !type.equals(statement.object())) {
+                    throw new CgmesModelException("The object " + statement.subject() + " has more than one class: " + type + ", " + statement.object());
+                }
+            } else {
+                subjectProperties.add(new CgmesProperty(statement.predicate(), statement.object(), statement.resource()));
+            }
+        }
+        List<CgmesObject> objects = new ArrayList<>(properties.size());
+        properties.forEach((subject, subjectProperties) -> {
+            String type = types.get(subject);
+            if (type == null) {
+                throw new CgmesModelException("The object " + subject + " has no class: no " + CgmesStatement.TYPE + " statement");
+            }
+            objects.add(new CgmesObject(subject, type, subjectProperties));
+        });
+        return objects;
     }
 
     /**

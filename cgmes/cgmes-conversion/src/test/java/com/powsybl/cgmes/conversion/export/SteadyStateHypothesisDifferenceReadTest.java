@@ -15,9 +15,9 @@ import com.powsybl.cgmes.model.statement.CgmesDifferenceModel;
 import com.powsybl.cgmes.model.statement.CgmesDifferenceXmlReader;
 import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.commons.xml.XmlUtil;
-import com.powsybl.iidm.network.Network;
-import com.powsybl.iidm.network.NetworkEventRecorder;
+import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
+import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -29,11 +29,13 @@ import java.io.ByteArrayOutputStream;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The reader of a difference model gives back the header and the statements of the SSH difference export.
@@ -123,5 +125,61 @@ class SteadyStateHypothesisDifferenceReadTest {
 
         assertEquals(asWritten(difference.reverseStatements(), context), read.reverse());
         assertEquals(asWritten(difference.forwardStatements(), context), read.forward());
+    }
+
+    /**
+     * One complete difference file: all the SSH elements of a network change at the same time, and the reader gives back
+     * the statements of the difference that the export writes.
+     */
+    @Test
+    void completeDifferenceIsReadBack() throws XMLStreamException {
+        Network network = FourSubstationsNodeBreakerFactory.create();
+        NetworkEventRecorder recorder = new NetworkEventRecorder();
+        network.addListener(recorder);
+        changeAll(network);
+        network.removeListener(recorder);
+        CgmesExportContext context = new CgmesExportContext(network).setSshDifferenceEvents(recorder.getEvents(), FAIL);
+        CgmesDifference difference = SteadyStateHypothesisExport.exportDifference(network, context);
+
+        CgmesDifferenceModel read = CgmesDifferenceXmlReader.read(new ByteArrayInputStream(write(network, context, model(network, context))));
+
+        assertEquals(asWritten(difference.reverseStatements(), context), read.reverse());
+        assertEquals(asWritten(difference.forwardStatements(), context), read.forward());
+        Set<String> classes = new TreeSet<>();
+        read.forward().forEach(s -> classes.add(s.predicate().substring(0, s.predicate().indexOf('.'))));
+        assertEquals(Set.of("ACDCConverter", "CsConverter", "EnergyConsumer", "RegulatingCondEq", "RegulatingControl", "RotatingMachine",
+            "ShuntCompensator", "StaticVarCompensator", "Switch", "SynchronousMachine", "TapChanger", "VsConverter"), classes);
+        assertTrue(read.forward().stream().anyMatch(CgmesStatement::resource));
+    }
+
+    private static void changeAll(Network network) {
+        Switch sw = network.getSwitches().iterator().next();
+        sw.setOpen(!sw.isOpen());
+        network.getLoads().forEach(load -> {
+            load.setP0(load.getP0() + 1.0);
+            load.setQ0(load.getQ0() + 1.0);
+        });
+        network.getGenerators().forEach(g -> {
+            g.setTargetP(g.getTargetP() + 1.0);
+            g.setLocalTargetQ(g.getLocalTargetQ() + 1.0);
+        });
+        Generator generator = network.getGenerators().iterator().next();
+        generator.setLocalTargetV(generator.getLocalTargetV() + 1.0);
+        network.getShuntCompensators().forEach(s -> s.setSectionCount(s.getSectionCount() == 0 ? 1 : 0));
+        StaticVarCompensator svc = network.getStaticVarCompensators().iterator().next();
+        svc.setLocalTargetQ(10.0);
+        svc.setLocalTargetV(svc.getLocalTargetV() + 1.0);
+        svc.getVoltageRegulation().setRegulating(!svc.getVoltageRegulation().isRegulating());
+        network.getVscConverterStations().forEach(v -> v.setLocalTargetQ(v.getLocalTargetQ() + 1.0));
+        VscConverterStation vsc = network.getVscConverterStations().iterator().next();
+        vsc.setLocalTargetV(vsc.getLocalTargetV() + 1.0);
+        network.getLccConverterStations().forEach(l -> l.setPowerFactor(0.5f));
+        network.getHvdcLines().forEach(h -> {
+            h.setActivePowerSetpoint(h.getActivePowerSetpoint() + 1.0);
+            h.setConvertersMode(h.getConvertersMode() == HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER
+                ? HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER : HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER);
+        });
+        network.getTwoWindingsTransformerStream().filter(TwoWindingsTransformer::hasPhaseTapChanger)
+            .forEach(t -> t.getPhaseTapChanger().setTapPosition(t.getPhaseTapChanger().getLowTapPosition()));
     }
 }
