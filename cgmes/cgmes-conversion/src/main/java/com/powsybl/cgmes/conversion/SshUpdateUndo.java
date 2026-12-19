@@ -172,6 +172,9 @@ final class SshUpdateUndo {
         if (VOLTAGE.matcher(attribute).matches() || CONNECTION_STEP.matcher(attribute).matches()) {
             // The undo sets back the kept voltages. The events "connected" give the change of a connection
             undo = identifiable instanceof Bus || identifiable instanceof Connectable<?> ? NOTHING : null;
+        } else if (identifiable instanceof Bus && "connectedComponentNumber".equals(attribute)) {
+            // IIDM computes the component number again from the topology that the undo gives back
+            undo = NOTHING;
         } else if (flow.matches()) {
             Terminal terminal = terminal(identifiable, flow.group(2));
             undo = "p".equals(flow.group(1)) ? () -> terminal.setP(asDouble(old)) : () -> terminal.setQ(asDouble(old));
