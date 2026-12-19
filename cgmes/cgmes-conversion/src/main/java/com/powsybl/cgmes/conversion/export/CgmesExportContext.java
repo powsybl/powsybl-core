@@ -17,6 +17,8 @@ import com.powsybl.cgmes.conversion.naming.NamingStrategy;
 import com.powsybl.cgmes.conversion.naming.NamingStrategyFactory;
 import com.powsybl.cgmes.extensions.*;
 import com.powsybl.cgmes.model.*;
+import com.powsybl.cgmes.model.statement.CgmesStatement;
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.Identifiable;
@@ -88,7 +90,10 @@ public class CgmesExportContext {
     private boolean updateDependencies = UPDATE_DEPENDENCIES_DEFAULT_VALUE;
     private boolean exportEquipment = false;
     private Collection<Identifiable<?>> sshExportedIdentifiables;
+    private List<CgmesStatement> sshStatements;
     private List<NetworkEvent> sshDifferenceEvents;
+    private List<CgmesStatement> sshDifferenceReverseStatements;
+    private List<CgmesStatement> sshDifferenceForwardStatements;
     private SshExportedIdentifiables.UnsupportedChangeBehavior sshDifferenceUnsupportedChangeBehavior;
     private List<NetworkEvent> eqDifferenceEvents;
     private SshExportedIdentifiables.UnsupportedChangeBehavior eqDifferenceUnsupportedChangeBehavior;
@@ -361,12 +366,43 @@ public class CgmesExportContext {
     }
 
     /**
-     * If true, the SSH export only writes the SSH data of the exported identifiables.
+     * If true, the SSH export only writes the SSH data of the exported identifiables, or the objects of the SSH statements.
      * If false (the default), it writes the SSH data of all the network.
-     * It is true when the exported identifiables are set.
+     * It is true when the exported identifiables or the SSH statements are set.
      */
     public boolean isPartialSshExport() {
-        return sshExportedIdentifiables != null;
+        return sshExportedIdentifiables != null || sshStatements != null;
+    }
+
+    /**
+     * The statements whose objects the partial SSH export writes, made by any tool.
+     * The list is empty if they are not set.
+     */
+    public List<CgmesStatement> getSshStatements() {
+        return hasSshStatements() ? sshStatements : List.of();
+    }
+
+    boolean hasSshStatements() {
+        return sshStatements != null;
+    }
+
+    /**
+     * Set the statements whose objects the SSH export writes, and make the SSH export partial.
+     * The export groups them with {@link com.powsybl.cgmes.model.statement.CgmesObject#fromStatements}.
+     * The context keeps a copy of the collection, in the same order.
+     *
+     * @throws PowsyblException if another input of the changes is set
+     */
+    public CgmesExportContext setSshStatements(Collection<CgmesStatement> sshStatements) {
+        checkOnlyOneSshInput(sshExportedIdentifiables != null || isSshDifferenceExport());
+        this.sshStatements = List.copyOf(Objects.requireNonNull(sshStatements));
+        return this;
+    }
+
+    private static void checkOnlyOneSshInput(boolean otherInputIsSet) {
+        if (otherInputIsSet) {
+            throw new PowsyblException("The context has more than one input of the SSH changes: set only one of them");
+        }
     }
 
     /**
@@ -380,18 +416,57 @@ public class CgmesExportContext {
     /**
      * Set the identifiables whose SSH data is exported, and make the SSH export partial.
      * The context keeps a copy of the collection, in the same order.
+     *
+     * @throws PowsyblException if another input of the changes is set
      */
     public CgmesExportContext setSshExportedIdentifiables(Collection<? extends Identifiable<?>> sshExportedIdentifiables) {
+        checkOnlyOneSshInput(sshStatements != null || isSshDifferenceExport());
         this.sshExportedIdentifiables = List.copyOf(Objects.requireNonNull(sshExportedIdentifiables));
         return this;
     }
 
     /**
      * If true, the SSH export writes a difference model: the SSH data before and after the recorded changes.
-     * It is true when the events of the difference are set.
+     * It is true when the events or the statements of the difference are set.
      */
     public boolean isSshDifferenceExport() {
-        return sshDifferenceEvents != null;
+        return sshDifferenceEvents != null || hasSshDifferenceStatements();
+    }
+
+    boolean hasSshDifferenceStatements() {
+        return sshDifferenceForwardStatements != null;
+    }
+
+    /**
+     * The reverse statements of an SSH difference export. The list is empty if they are not set.
+     */
+    public List<CgmesStatement> getSshDifferenceReverseStatements() {
+        return hasSshDifferenceStatements() ? sshDifferenceReverseStatements : List.of();
+    }
+
+    /**
+     * The forward statements of an SSH difference export. The list is empty if they are not set.
+     */
+    public List<CgmesStatement> getSshDifferenceForwardStatements() {
+        return hasSshDifferenceStatements() ? sshDifferenceForwardStatements : List.of();
+    }
+
+    /**
+     * Set the reverse and forward statements of an SSH difference export, made by any tool, and make the SSH export a difference model.
+     * The statements need no class. The export takes the class and the other values of each object from the network:
+     * the class of each subject is the class of its object in the partial SSH export of the network, with a default context.
+     * The context keeps a copy of the statements, in the same order.
+     *
+     * @param behavior what to do with a subject that the difference cannot write
+     * @throws PowsyblException if another input of the changes is set
+     */
+    public CgmesExportContext setSshDifferenceStatements(Collection<CgmesStatement> reverse, Collection<CgmesStatement> forward,
+                                                         SshExportedIdentifiables.UnsupportedChangeBehavior behavior) {
+        checkOnlyOneSshInput(sshExportedIdentifiables != null || sshStatements != null || sshDifferenceEvents != null);
+        this.sshDifferenceReverseStatements = List.copyOf(Objects.requireNonNull(reverse));
+        this.sshDifferenceForwardStatements = List.copyOf(Objects.requireNonNull(forward));
+        this.sshDifferenceUnsupportedChangeBehavior = Objects.requireNonNull(behavior);
+        return this;
     }
 
     /**
@@ -416,8 +491,10 @@ public class CgmesExportContext {
      *
      * @param events the recorded events, for example of a {@link com.powsybl.iidm.network.NetworkEventRecorder}
      * @param behavior what to do with a change that no difference can write
+     * @throws PowsyblException if another input of the changes is set
      */
     public CgmesExportContext setSshDifferenceEvents(Collection<NetworkEvent> events, SshExportedIdentifiables.UnsupportedChangeBehavior behavior) {
+        checkOnlyOneSshInput(sshExportedIdentifiables != null || sshStatements != null || hasSshDifferenceStatements());
         this.sshDifferenceEvents = List.copyOf(Objects.requireNonNull(events));
         this.sshDifferenceUnsupportedChangeBehavior = Objects.requireNonNull(behavior);
         return this;

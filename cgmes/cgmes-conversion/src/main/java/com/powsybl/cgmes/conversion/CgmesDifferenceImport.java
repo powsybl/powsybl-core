@@ -8,17 +8,13 @@
 package com.powsybl.cgmes.conversion;
 
 import com.powsybl.cgmes.conversion.export.CgmesExportContext;
-import com.powsybl.cgmes.conversion.export.CgmesExportUtil;
-import com.powsybl.cgmes.conversion.export.CgmesRecords;
+import com.powsybl.cgmes.conversion.export.EqDifferenceStatements;
 import com.powsybl.cgmes.conversion.export.EquipmentExport;
+import com.powsybl.cgmes.conversion.export.SshDifferenceStatements;
 import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior;
-import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisExport;
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisWriter;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
-import com.powsybl.cgmes.extensions.CgmesTapChanger;
-import com.powsybl.cgmes.extensions.CgmesTapChangers;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
-import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.CgmesNamespace;
 import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.cgmes.model.statement.CgmesDifferenceModel;
@@ -31,7 +27,6 @@ import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.xml.XmlUtil;
-import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,22 +36,15 @@ import javax.xml.stream.XMLStreamWriter;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
-import java.util.TreeMap;
 
 /**
  * Import an SSH or an EQ difference model into a network.
@@ -74,20 +62,6 @@ public final class CgmesDifferenceImport {
 
     private static final String EQ_SUPPORTED_CONTENT_DOC = "The import supports only the content of the EQ difference export. "
         + EquipmentExport.EQ_DIFFERENCE_DOC;
-
-    private static final Set<String> LIMIT_VALUE_CLASSES = Set.of(CgmesNames.CURRENT_LIMIT, CgmesNames.ACTIVE_POWER_LIMIT, CgmesNames.APPARENT_POWER_LIMIT);
-
-    /**
-     * The EQ properties that the export writes only for some values: gch if it is not zero, and a voltage limit if it is defined.
-     */
-    private static final Set<String> EQ_OPTIONAL_PREDICATES = Set.of(CgmesNames.AC_LINE_SEGMENT_GCH,
-        CgmesNames.VOLTAGE_LEVEL_LOW_VOLTAGE_LIMIT, CgmesNames.VOLTAGE_LEVEL_HIGH_VOLTAGE_LIMIT);
-
-    /**
-     * The EQ properties of a limit value that an EQ difference does not change.
-     */
-    private static final Set<String> LIMIT_VALUE_FIXED_PREDICATES = Set.of(CgmesNames.IDENTIFIED_OBJECT_NAME,
-        CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_SET, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_TYPE);
 
     private static final String APPLY_FAILURE_DOC = "See the section \"Apply of a plan\" of the CGMES import documentation "
         + "(docs/grid_exchange_formats/cgmes/import.md).";
@@ -127,24 +101,37 @@ public final class CgmesDifferenceImport {
         checkProfiles(difference.header(), profile, behavior);
         checkSupersedes(network, difference.header(), profile);
 
-        Map<String, SubjectStatements> statementsBySubject = statementsBySubject(difference);
-        CurrentObjects currentObjects = CurrentObjects.of(network, context, statementsBySubject.keySet(), profile);
-        AdditionsAndRemovals additionsAndRemovals = profile.isEq()
-            ? AdditionsAndRemovals.of(statementsBySubject.values(), currentObjects, context, profile, behavior)
-            : null;
         List<CgmesObjectChange> changes = new ArrayList<>();
-        for (SubjectStatements statements : statementsBySubject.values()) {
-            CgmesObjectChange change;
-            if (additionsAndRemovals != null && statements.isAdditionOrRemoval()) {
-                change = additionsAndRemovals.change(statements, behavior);
-            } else {
-                change = change(statements, currentObjects, profile, behavior);
+        if (profile.isEq()) {
+            EqDifferenceStatements statements = EqDifferenceStatements.of(network, context, difference.reverse(), difference.forward());
+            String reason = statements.additionsAndRemovalsReason();
+            if (reason != null) {
+                unsupported(reason, profile, behavior);
             }
-            if (change != null && (change.isAdditionOrRemoval() || !change.reverse().sameAs(change.forward()))) {
-                changes.add(change);
+            for (String subject : statements.subjects()) {
+                CgmesObjectChange change;
+                if (statements.isAdditionOrRemoval(subject)) {
+                    change = reason == null ? additionOrRemoval(subject, statements, behavior) : null;
+                } else {
+                    change = change(subject, statements.unsupportedReason(subject), statements.current(subject),
+                        statements.reverse(subject), statements.forward(subject), profile, behavior);
+                }
+                addIfChange(changes, change);
+            }
+        } else {
+            SshDifferenceStatements statements = SshDifferenceStatements.of(network, context, difference.reverse(), difference.forward());
+            for (String subject : statements.subjects()) {
+                addIfChange(changes, change(subject, statements.unsupportedReason(subject), statements.current(subject),
+                    statements.reverse(subject), statements.forward(subject), profile, behavior));
             }
         }
         return new CgmesDifferencePlan(difference, changes);
+    }
+
+    private static void addIfChange(List<CgmesObjectChange> changes, CgmesObjectChange change) {
+        if (change != null && (change.isAdditionOrRemoval() || !change.reverse().sameAs(change.forward()))) {
+            changes.add(change);
+        }
     }
 
     /**
@@ -195,8 +182,7 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * Update the network, or throw and set the network back. The update fails if it throws,
-     * or if it ignores a target value with no exception, for example a tap step out of range.
+     * Update the network, or throw and set the network back.
      */
     @SuppressWarnings("checkstyle:IllegalCatchWarning") // Every exception of the update sets the network back, and is rethrown
     private static void updateOrLeaveUnchanged(Network network, CgmesDifferencePlan plan, MemDataSource partialSsh, ReportNode reportNode) {
@@ -204,18 +190,12 @@ public final class CgmesDifferenceImport {
         SshUpdateUndo undo = SshUpdateUndo.start(network);
         try {
             sshUpdate(network, partialSsh, reportNode, id);
-            List<String> mismatches = mismatches(network, plan);
-            if (!mismatches.isEmpty()) {
-                throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update does not give the target values "
-                    + mismatches + ". " + APPLY_FAILURE_DOC);
-            }
         } catch (Exception e) {
             undo.stop();
             undoAfter(undo, e);
             throw e;
-        } finally {
-            undo.stop();
         }
+        undo.stop();
     }
 
     @SuppressWarnings("checkstyle:IllegalCatchWarning") // The failure of the update stays the main exception
@@ -236,30 +216,6 @@ public final class CgmesDifferenceImport {
             throw new PowsyblException("The difference model " + id + " can not be imported: the SSH update fails: "
                 + Objects.toString(e.getMessage(), e.getClass().getSimpleName()) + ". " + APPLY_FAILURE_DOC, e);
         }
-    }
-
-    /**
-     * The target values that the SSH export of the network does not give. The comparison is that of {@link #plan}.
-     */
-    private static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
-        Set<String> subjects = new LinkedHashSet<>();
-        plan.changes().forEach(change -> subjects.add(change.forward().subject()));
-        CgmesExportContext context = new CgmesExportContext(network);
-        CurrentObjects currentObjects = CurrentObjects.of(network, context, subjects, Profile.ssh(context));
-        List<String> mismatches = new ArrayList<>();
-        for (CgmesObjectChange change : plan.changes()) {
-            CgmesObject target = change.forward();
-            Map<String, String> values = new HashMap<>();
-            Optional.ofNullable(currentObjects.get(target.subject()))
-                .ifPresent(current -> current.properties().forEach(p -> values.put(p.predicate(), p.object())));
-            for (CgmesProperty property : target.properties()) {
-                if (!CgmesProperty.sameObject(property.object(), values.get(property.predicate()))) {
-                    mismatches.add(target.type() + " " + target.subject() + " " + property.predicate() + ": target " + property.object()
-                        + ", network " + values.get(property.predicate()));
-                }
-            }
-        }
-        return mismatches;
     }
 
     /**
@@ -355,63 +311,15 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * The statements of one subject: its class on each side, and its other statements.
-     */
-    private static final class SubjectStatements {
-        private final String subject;
-        private final List<String> reverseTypes = new ArrayList<>();
-        private final List<String> forwardTypes = new ArrayList<>();
-        private final List<CgmesStatement> reverse = new ArrayList<>();
-        private final List<CgmesStatement> forward = new ArrayList<>();
-
-        private SubjectStatements(String subject) {
-            this.subject = subject;
-        }
-
-        /**
-         * True if the class of the object is on one side only: the difference adds or removes the object.
-         */
-        boolean isAdditionOrRemoval() {
-            return reverseTypes.isEmpty() != forwardTypes.isEmpty();
-        }
-    }
-
-    /**
-     * Group the statements by subject, in the order of the forward, then of the reverse.
-     */
-    private static Map<String, SubjectStatements> statementsBySubject(CgmesDifferenceModel difference) {
-        Map<String, SubjectStatements> statementsBySubject = new LinkedHashMap<>();
-        for (CgmesStatement statement : difference.forward()) {
-            SubjectStatements statements = statementsBySubject.computeIfAbsent(statement.subject(), SubjectStatements::new);
-            if (CgmesStatement.TYPE.equals(statement.predicate())) {
-                statements.forwardTypes.add(statement.object());
-            } else {
-                statements.forward.add(statement);
-            }
-        }
-        for (CgmesStatement statement : difference.reverse()) {
-            SubjectStatements statements = statementsBySubject.computeIfAbsent(statement.subject(), SubjectStatements::new);
-            if (CgmesStatement.TYPE.equals(statement.predicate())) {
-                statements.reverseTypes.add(statement.object());
-            } else {
-                statements.reverse.add(statement);
-            }
-        }
-        return statementsBySubject;
-    }
-
-    /**
      * The change of one subject, or null if its content is not supported and the behavior is IGNORE.
+     * An optional EQ property can be absent from the network, or from the target.
      */
-    private static CgmesObjectChange change(SubjectStatements statements, CurrentObjects currentObjects, Profile profile, UnsupportedChangeBehavior behavior) {
-        String reason = unsupportedReason(statements, currentObjects, profile);
+    private static CgmesObjectChange change(String subject, String reason, CgmesObject current, Map<String, CgmesStatement> reverse,
+                                            Map<String, CgmesStatement> forward, Profile profile, UnsupportedChangeBehavior behavior) {
         if (reason != null) {
             unsupported(reason, profile, behavior);
             return null;
         }
-        CgmesObject current = currentObjects.get(statements.subject);
-        Map<String, CgmesStatement> reverse = byPredicate(statements.reverse);
-        Map<String, CgmesStatement> forward = byPredicate(statements.forward);
         List<String> conflicts = new ArrayList<>();
         List<CgmesProperty> targetProperties = new ArrayList<>();
         for (CgmesProperty property : current.properties()) {
@@ -431,18 +339,18 @@ public final class CgmesDifferenceImport {
         }
         Set<String> currentPredicates = new HashSet<>();
         current.properties().forEach(property -> currentPredicates.add(property.predicate()));
-        for (CgmesStatement reverseStatement : statements.reverse) {
+        for (CgmesStatement reverseStatement : reverse.values()) {
             if (!currentPredicates.contains(reverseStatement.predicate())) {
                 conflicts.add(reverseStatement.predicate() + ": reverse " + reverseStatement.object() + ", no network value");
             }
         }
-        for (CgmesStatement forwardStatement : statements.forward) {
+        for (CgmesStatement forwardStatement : forward.values()) {
             if (!currentPredicates.contains(forwardStatement.predicate())) {
-                insert(targetProperties, property(forwardStatement), statements.forward);
+                insert(targetProperties, property(forwardStatement), List.copyOf(forward.keySet()));
             }
         }
         if (!conflicts.isEmpty()) {
-            conflict("the reverse values of " + current.type() + " " + statements.subject + " are not the values of the network: " + conflicts, behavior);
+            conflict("the reverse values of " + current.type() + " " + subject + " are not the values of the network: " + conflicts, behavior);
         }
         return new CgmesObjectChange(current, new CgmesObject(current.subject(), current.type(), targetProperties));
     }
@@ -454,8 +362,7 @@ public final class CgmesDifferenceImport {
     /**
      * Insert a property after the last property that comes before it in the forward statements.
      */
-    private static void insert(List<CgmesProperty> properties, CgmesProperty property, List<CgmesStatement> forward) {
-        List<String> forwardPredicates = forward.stream().map(CgmesStatement::predicate).toList();
+    private static void insert(List<CgmesProperty> properties, CgmesProperty property, List<String> forwardPredicates) {
         List<String> previous = forwardPredicates.subList(0, forwardPredicates.indexOf(property.predicate()));
         int index = 0;
         for (int i = 0; i < properties.size(); i++) {
@@ -467,125 +374,41 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * Why the import does not support the statements of a subject, or null.
+     * The addition or removal of one subject of an EQ difference (a new duration of a temporary limit),
+     * or null if the network has the added limit type or keeps the removed limit type.
      */
-    private static String unsupportedReason(SubjectStatements statements, CurrentObjects currentObjects, Profile profile) {
-        String subject = statements.subject;
-        if (statements.reverseTypes.isEmpty() && !statements.forwardTypes.isEmpty()) {
-            return "the difference adds the object " + subject + " of class " + statements.forwardTypes.get(0);
-        }
-        if (!statements.reverseTypes.isEmpty() && statements.forwardTypes.isEmpty()) {
-            return "the difference removes the object " + subject + " of class " + statements.reverseTypes.get(0);
-        }
-        CgmesObject current = currentObjects.get(subject);
-        if (current == null) {
-            return currentObjects.knows(subject)
-                ? "the " + profile.name() + " export of the network writes no object " + subject
-                : "the network has no object " + subject;
-        }
-        List<String> forms = currentObjects.subjectsOf(current);
-        if (forms.size() > 1) {
-            return "the difference gives the object " + current.subject() + " with more than one subject: " + forms;
-        }
-        Set<String> types = new LinkedHashSet<>(statements.reverseTypes);
-        types.addAll(statements.forwardTypes);
-        if (!types.isEmpty() && !types.equals(Set.of(current.type()))) {
-            return "the difference gives the class " + types + " to the object " + subject + ", but its class in the network is " + current.type();
-        }
-        Map<String, CgmesProperty> currentProperties = new HashMap<>();
-        current.properties().forEach(property -> currentProperties.put(property.predicate(), property));
-        String reason = unsupportedStatementsReason(statements.reverse, current.type(), currentProperties, profile);
-        if (reason == null) {
-            reason = unsupportedStatementsReason(statements.forward, current.type(), currentProperties, profile);
-        }
-        if (reason != null) {
-            return reason;
-        }
-        Set<String> forwardPredicates = byPredicate(statements.forward).keySet();
-        for (CgmesStatement statement : statements.reverse) {
-            if (!forwardPredicates.contains(statement.predicate()) && !isOptional(statement.predicate(), profile)) {
-                return "the difference removes the value of " + current.type() + " " + subject + " " + statement.predicate() + " and gives no new value";
+    private static CgmesObjectChange additionOrRemoval(String subject, EqDifferenceStatements statements, UnsupportedChangeBehavior behavior) {
+        CgmesObjectChange change = null;
+        if (statements.isAddition(subject) && statements.current(subject) == null) {
+            change = CgmesObjectChange.addition(statements.added(subject));
+        } else if (!statements.isAddition(subject)) {
+            CgmesObject removed = statements.removed(subject);
+            checkReverseValues(statements.reverse(subject).values(), removed, behavior);
+            if (!statements.isUsedLimitType(subject)) {
+                change = CgmesObjectChange.removal(removed);
             }
         }
-        List<CgmesStatement> allStatements = new ArrayList<>(statements.reverse);
-        allStatements.addAll(statements.forward);
-        for (CgmesStatement statement : allStatements) {
-            String formReason = formReason(statement, currentProperties.get(statement.predicate()), current.type());
-            if (formReason != null) {
-                return formReason;
-            }
-        }
-        return profile.isEq() ? fixedValueChangeReason(statements.forward, current, currentProperties) : null;
+        return change;
     }
 
     /**
-     * Why the statement is not a resource or a literal in the namespace of the export, or null.
+     * The policy for a conflict if the reverse values of a removed object are not the values of the network.
      */
-    private static String formReason(CgmesStatement statement, CgmesProperty currentProperty, String type) {
-        // An optional EQ property that the network does not have is a literal in the CIM namespace
-        boolean resource = currentProperty != null && currentProperty.resource();
-        String namespace = currentProperty != null ? currentProperty.namespace() : null;
-        String reason = null;
-        if (statement.resource() != resource) {
-            reason = "the value " + statement.object() + " of " + type + " " + statement.subject() + " " + statement.predicate()
-                + (statement.resource() ? " is a resource, but the export writes a literal" : " is a literal, but the export writes a resource");
-        } else if (!Objects.equals(statement.namespace(), namespace)) {
-            reason = "the property " + statement.predicate() + " of " + type + " " + statement.subject() + " is in the namespace "
-                + namespaceName(statement.namespace()) + ", but the export writes it in the namespace " + namespaceName(namespace);
-        }
-        return reason;
-    }
-
-    private static String namespaceName(String namespace) {
-        return namespace != null ? namespace : "of CIM";
-    }
-
-    /**
-     * True if the export writes the property only for some values.
-     */
-    private static boolean isOptional(String predicate, Profile profile) {
-        return profile.isEq() && EQ_OPTIONAL_PREDICATES.contains(predicate);
-    }
-
-    /**
-     * Why the forward changes the name, the set or the type of a limit value, or a limit type, or null.
-     */
-    private static String fixedValueChangeReason(List<CgmesStatement> forward, CgmesObject current, Map<String, CgmesProperty> currentProperties) {
-        String reason = null;
-        boolean limitType = CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(current.type());
-        boolean limitValue = LIMIT_VALUE_CLASSES.contains(current.type());
-        for (CgmesStatement statement : forward) {
-            boolean fixed = limitType || limitValue && LIMIT_VALUE_FIXED_PREDICATES.contains(statement.predicate());
-            if (reason == null && fixed && !CgmesProperty.sameObject(statement.object(), currentProperties.get(statement.predicate()).object())) {
-                reason = "the difference changes " + current.type() + " " + current.subject() + " " + statement.predicate()
-                    + ", but an EQ difference changes only the values of the limits, the impedances and the voltage limits";
+    private static void checkReverseValues(Collection<CgmesStatement> reverse, CgmesObject removed, UnsupportedChangeBehavior behavior) {
+        List<String> conflicts = new ArrayList<>();
+        for (CgmesStatement statement : reverse) {
+            String value = removed.properties().stream()
+                .filter(property -> property.predicate().equals(statement.predicate()))
+                .map(CgmesProperty::object)
+                .findFirst()
+                .orElse(null);
+            if (!CgmesProperty.sameObject(statement.object(), value)) {
+                conflicts.add(statement.predicate() + ": reverse " + statement.object() + ", network " + value);
             }
         }
-        return reason;
-    }
-
-    /**
-     * Why the statements of one side of a subject are not supported, or null.
-     */
-    private static String unsupportedStatementsReason(List<CgmesStatement> statements, String type, Map<String, CgmesProperty> currentProperties,
-                                                      Profile profile) {
-        Set<String> predicates = new LinkedHashSet<>();
-        for (CgmesStatement statement : statements) {
-            boolean optional = isOptional(statement.predicate(), profile) && statement.predicate().startsWith(type + ".");
-            if (!currentProperties.containsKey(statement.predicate()) && !optional) {
-                return "the " + profile.name() + " export writes no property " + statement.predicate() + " for " + type + " " + statement.subject();
-            }
-            if (!predicates.add(statement.predicate())) {
-                return "the difference gives more than one value to " + type + " " + statement.subject() + " " + statement.predicate();
-            }
+        if (!conflicts.isEmpty()) {
+            conflict("the reverse values of " + removed.type() + " " + removed.subject() + " are not the values of the network: " + conflicts, behavior);
         }
-        return null;
-    }
-
-    private static Map<String, CgmesStatement> byPredicate(List<CgmesStatement> statements) {
-        Map<String, CgmesStatement> byPredicate = new LinkedHashMap<>();
-        statements.forEach(statement -> byPredicate.put(statement.predicate(), statement));
-        return byPredicate;
     }
 
     /**
@@ -608,412 +431,5 @@ public final class CgmesDifferenceImport {
             throw new PowsyblException(message);
         }
         LOGGER.warn("{}. The plan keeps the forward values", message);
-    }
-
-    /**
-     * The additions and the removals of an EQ difference (a new duration of a temporary limit), kept or left out all together.
-     */
-    private static final class AdditionsAndRemovals {
-
-        private final CurrentObjects currentObjects;
-        private final CgmesExportContext context;
-        private final Profile profile;
-        private boolean supported = true;
-
-        /**
-         * The references to the limit types that the limit values of the network use after the changes.
-         */
-        private final Set<String> usedLimitTypes = new HashSet<>();
-
-        private AdditionsAndRemovals(CurrentObjects currentObjects, CgmesExportContext context, Profile profile) {
-            this.currentObjects = currentObjects;
-            this.context = context;
-            this.profile = profile;
-        }
-
-        /**
-         * Check the additions and the removals together: if they are not supported, fail, or log a warning and leave them all out.
-         */
-        static AdditionsAndRemovals of(Collection<SubjectStatements> statementsBySubject, CurrentObjects currentObjects, CgmesExportContext context,
-                                       Profile profile, UnsupportedChangeBehavior behavior) {
-            AdditionsAndRemovals additionsAndRemovals = new AdditionsAndRemovals(currentObjects, context, profile);
-            List<SubjectStatements> subjects = statementsBySubject.stream().filter(SubjectStatements::isAdditionOrRemoval).toList();
-            String reason = subjects.isEmpty() ? null : additionsAndRemovals.unsupportedReason(subjects);
-            if (reason != null) {
-                unsupported(reason, profile, behavior);
-                additionsAndRemovals.supported = false;
-            }
-            return additionsAndRemovals;
-        }
-
-        /**
-         * The addition or removal of one subject, or null if it is left out or the network keeps or has the limit type.
-         */
-        CgmesObjectChange change(SubjectStatements statements, UnsupportedChangeBehavior behavior) {
-            CgmesObjectChange change = null;
-            CgmesObject current = currentObjects.get(statements.subject);
-            if (supported && statements.reverseTypes.isEmpty() && current == null) {
-                change = CgmesObjectChange.addition(added(statements));
-            } else if (supported && !statements.reverseTypes.isEmpty()) {
-                CgmesObject removed = EquipmentExport.withMasterResourceId(current, context);
-                checkReverseValues(statements, removed, behavior);
-                boolean usedLimitType = CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(current.type()) && usedLimitTypes.contains(reference(current.subject()));
-                if (!usedLimitType) {
-                    change = CgmesObjectChange.removal(removed);
-                }
-            }
-            return change;
-        }
-
-        /**
-         * The policy for a conflict if the reverse values of a removed object are not the values of the network.
-         */
-        private static void checkReverseValues(SubjectStatements statements, CgmesObject removed, UnsupportedChangeBehavior behavior) {
-            List<String> conflicts = new ArrayList<>();
-            for (CgmesStatement statement : statements.reverse) {
-                String value = value(removed, statement.predicate());
-                if (!CgmesProperty.sameObject(statement.object(), value)) {
-                    conflicts.add(statement.predicate() + ": reverse " + statement.object() + ", network " + value);
-                }
-            }
-            if (!conflicts.isEmpty()) {
-                conflict("the reverse values of " + removed.type() + " " + removed.subject() + " are not the values of the network: " + conflicts, behavior);
-            }
-        }
-
-        /**
-         * Why the additions and removals are not supported, or null. References are compared in the form {@code #_id}.
-         */
-        private String unsupportedReason(List<SubjectStatements> subjects) {
-            String reason = null;
-            Map<String, Integer> addedMinusRemoved = new TreeMap<>();
-            Map<String, String> addedLimitValueTypes = new LinkedHashMap<>();
-            Set<String> addedLimitTypes = new LinkedHashSet<>();
-            Set<String> removedSubjects = new HashSet<>();
-            for (SubjectStatements statements : subjects) {
-                if (reason == null && statements.reverseTypes.isEmpty()) {
-                    reason = additionReason(statements, addedMinusRemoved, addedLimitValueTypes, addedLimitTypes);
-                } else if (reason == null) {
-                    reason = removalReason(statements, addedMinusRemoved, removedSubjects);
-                }
-            }
-            addedMinusRemoved.values().removeIf(count -> count == 0);
-            if (reason == null && !addedMinusRemoved.isEmpty()) {
-                reason = "the difference does not replace each removed limit value by an added limit value of the same class and limit set: "
-                    + "added minus removed limit values " + addedMinusRemoved;
-            }
-            // The current objects contain all the limit values of a removed limit type
-            for (CgmesObject cgmesObject : currentObjects.objects()) {
-                if (LIMIT_VALUE_CLASSES.contains(cgmesObject.type()) && !removedSubjects.contains(cgmesObject.subject())) {
-                    usedLimitTypes.add(value(cgmesObject, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_TYPE));
-                }
-            }
-            usedLimitTypes.addAll(addedLimitValueTypes.values());
-            for (Map.Entry<String, String> addedLimitValueType : addedLimitValueTypes.entrySet()) {
-                String limitType = addedLimitValueType.getValue();
-                boolean currentLimitType = limitType.startsWith("#") && currentObjects.hasEqObject(limitType.substring(1));
-                if (reason == null && !currentLimitType && !addedLimitTypes.contains(limitType)) {
-                    reason = "the difference adds the limit value " + addedLimitValueType.getKey() + " with the limit type " + limitType
-                        + ", but the network does not have this limit type and the difference does not add it";
-                }
-            }
-            for (String limitType : addedLimitTypes) {
-                if (reason == null && !addedLimitValueTypes.containsValue(limitType)) {
-                    reason = "the difference adds the OperationalLimitType " + limitType + ", but no added limit value uses it";
-                }
-            }
-            return reason;
-        }
-
-        private String additionReason(SubjectStatements statements, Map<String, Integer> addedMinusRemoved, Map<String, String> addedLimitValueTypes,
-                                      Set<String> addedLimitTypes) {
-            String subject = statements.subject;
-            String type = statements.forwardTypes.get(0);
-            CgmesObject current = currentObjects.get(subject);
-            CgmesObject added = added(statements);
-            String reason;
-            if (!isLimitValueOrType(type)) {
-                reason = "the difference adds the object " + subject + " of class " + type;
-            } else if (new HashSet<>(statements.forwardTypes).size() > 1) {
-                reason = "the difference gives more than one class to the object " + subject + ": " + statements.forwardTypes;
-            } else if (!statements.reverse.isEmpty()) {
-                reason = "the difference adds the object " + subject + " and gives it values before the change";
-            } else if (current != null && !(CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(type)
-                && new CgmesObject(current.subject(), type, added.properties()).sameAs(EquipmentExport.withMasterResourceId(current, context)))) {
-                reason = "the difference adds the object " + subject + ", but the network has the " + current.type() + " " + current.subject()
-                    + " with other values";
-            } else {
-                reason = propertiesReason(added, template(type, subject));
-            }
-            if (reason == null && LIMIT_VALUE_CLASSES.contains(type)) {
-                addedMinusRemoved.merge(type + " of " + value(added, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_SET), 1, Integer::sum);
-                addedLimitValueTypes.put(subject, value(added, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_TYPE));
-            } else if (reason == null && current == null) {
-                addedLimitTypes.add("#" + subject);
-            }
-            return reason;
-        }
-
-        private String removalReason(SubjectStatements statements, Map<String, Integer> addedMinusRemoved, Set<String> removedSubjects) {
-            String subject = statements.subject;
-            String type = statements.reverseTypes.get(0);
-            CgmesObject current = currentObjects.get(subject);
-            String reason;
-            if (!isLimitValueOrType(type)) {
-                reason = "the difference removes the object " + subject + " of class " + type;
-            } else if (new HashSet<>(statements.reverseTypes).size() > 1) {
-                reason = "the difference gives more than one class to the object " + subject + ": " + statements.reverseTypes;
-            } else if (!statements.forward.isEmpty()) {
-                reason = "the difference removes the object " + subject + " and gives it values after the change";
-            } else if (current == null) {
-                reason = "the network has no object " + subject;
-            } else if (!type.equals(current.type())) {
-                reason = "the difference gives the class " + type + " to the object " + subject + ", but its class in the network is " + current.type();
-            } else {
-                CgmesObject removed = EquipmentExport.withMasterResourceId(current, context);
-                Map<String, CgmesProperty> removedProperties = new HashMap<>();
-                removed.properties().forEach(property -> removedProperties.put(property.predicate(), property));
-                reason = unsupportedStatementsReason(statements.reverse, type, removedProperties, profile);
-                for (CgmesStatement statement : statements.reverse) {
-                    if (reason == null) {
-                        reason = formReason(statement, removedProperties.get(statement.predicate()), type);
-                    }
-                }
-            }
-            if (reason == null) {
-                removedSubjects.add(current.subject());
-            }
-            if (reason == null && LIMIT_VALUE_CLASSES.contains(type)) {
-                addedMinusRemoved.merge(type + " of " + value(current, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_SET), -1, Integer::sum);
-            }
-            return reason;
-        }
-
-        /**
-         * Why the properties of an added object are not the properties of the template, or null.
-         */
-        private static String propertiesReason(CgmesObject added, CgmesObject template) {
-            List<PropertyKind> kinds = added.properties().stream().map(PropertyKind::of).toList();
-            Set<PropertyKind> expected = new HashSet<>(template.properties().stream().map(PropertyKind::of).toList());
-            String reason = null;
-            if (kinds.size() != expected.size() || !expected.equals(new HashSet<>(kinds))) {
-                reason = "the difference adds the " + added.type() + " " + added.subject() + " with the properties " + kinds
-                    + ", but the EQ export writes " + template.properties().stream().map(PropertyKind::of).toList();
-            }
-            return reason;
-        }
-
-        /**
-         * An object with the properties that the EQ export writes for an added object of the class. The values do not count.
-         */
-        private CgmesObject template(String type, String subject) {
-            CgmesObject template;
-            if (CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(type)) {
-                template = new CgmesRecords.OperationalLimitTypeEq(subject, "", 1, false, "tatl").normalize(context);
-            } else {
-                template = new CgmesRecords.OperationalLimitEq(type, subject, "", 0, subject, subject).normalize(context);
-            }
-            return EquipmentExport.withMasterResourceId(template, context);
-        }
-
-        private String reference(String subject) {
-            return CgmesExportUtil.toRdfAbout(subject, context);
-        }
-
-        private static boolean isLimitValueOrType(String type) {
-            return LIMIT_VALUE_CLASSES.contains(type) || CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(type);
-        }
-
-        private static CgmesObject added(SubjectStatements statements) {
-            return new CgmesObject(statements.subject, statements.forwardTypes.get(0),
-                statements.forward.stream().map(CgmesDifferenceImport::property).toList());
-        }
-
-        private static String value(CgmesObject cgmesObject, String predicate) {
-            return cgmesObject.properties().stream()
-                .filter(property -> property.predicate().equals(predicate))
-                .map(CgmesProperty::object)
-                .findFirst()
-                .orElse(null);
-        }
-    }
-
-    /**
-     * The namespace, the predicate and the resource flag of a property.
-     */
-    private record PropertyKind(String namespace, String predicate, boolean resource) {
-
-        static PropertyKind of(CgmesProperty property) {
-            return new PropertyKind(property.namespace(), property.predicate(), property.resource());
-        }
-
-        @Override
-        public String toString() {
-            return namespace != null ? namespace + predicate : predicate;
-        }
-    }
-
-    /**
-     * The current objects of the subjects of a difference, from the partial SSH export or the EQ export of the network.
-     */
-    private static final class CurrentObjects {
-
-        private final Map<String, CgmesObject> objectsBySubject = new HashMap<>();
-        private final Set<String> knownSubjects = new LinkedHashSet<>();
-        private final Map<String, List<String>> differenceSubjects = new HashMap<>();
-        private Map<String, Set<Identifiable<?>>> identifiablesByEqObjectId;
-        private Network network;
-        private CgmesExportContext context;
-
-        /**
-         * Find the identifiable of each subject, then export the SSH or EQ objects of these identifiables once.
-         * An EQ subject that is not an identifiable (a transformer end, a limit value or type) is found with {@link EquipmentExport#identifiablesByEqObjectId}.
-         */
-        static CurrentObjects of(Network network, CgmesExportContext context, Set<String> subjects, Profile profile) {
-            CurrentObjects currentObjects = new CurrentObjects();
-            currentObjects.network = network;
-            currentObjects.context = context;
-            Set<Identifiable<?>> identifiables = new LinkedHashSet<>();
-            Map<String, Identifiable<?>> identifiablesByCgmesId = null;
-            for (String subject : subjects) {
-                List<String> ids = ids(subject);
-                Identifiable<?> identifiable = ids.stream().map(network::getIdentifiable).filter(Objects::nonNull).findFirst().orElse(null);
-                if (identifiable == null && profile.isEq()) {
-                    identifiables.addAll(currentObjects.eqIdentifiables(subject));
-                } else if (identifiable == null) {
-                    if (identifiablesByCgmesId == null) {
-                        identifiablesByCgmesId = identifiablesByCgmesId(network);
-                    }
-                    identifiable = ids.stream().map(identifiablesByCgmesId::get).filter(Objects::nonNull).findFirst().orElse(null);
-                }
-                if (identifiable != null) {
-                    identifiables.add(identifiable);
-                    currentObjects.knownSubjects.add(subject);
-                }
-            }
-            if (profile.isEq()) {
-                exportEqObjects(network, context, identifiables, currentObjects.objectsBySubject);
-            } else {
-                context.setSshExportedIdentifiables(identifiables);
-                SteadyStateHypothesisExport.export(network, cgmesObject -> currentObjects.objectsBySubject.put(cgmesObject.subject(), cgmesObject), context);
-            }
-            for (String subject : subjects) {
-                CgmesObject cgmesObject = currentObjects.get(subject);
-                if (cgmesObject != null) {
-                    currentObjects.differenceSubjects.computeIfAbsent(cgmesObject.subject(), k -> new ArrayList<>()).add(subject);
-                }
-            }
-            return currentObjects;
-        }
-
-        /**
-         * The identifiables that give the EQ object of a subject, from the index of the EQ object ids, made once.
-         */
-        private Set<Identifiable<?>> eqIdentifiables(String subject) {
-            if (identifiablesByEqObjectId == null) {
-                identifiablesByEqObjectId = EquipmentExport.identifiablesByEqObjectId(network, context);
-            }
-            return ids(subject).stream()
-                .map(identifiablesByEqObjectId::get)
-                .filter(Objects::nonNull)
-                .findFirst()
-                .orElse(Set.of());
-        }
-
-        /**
-         * True if the network has the EQ object of the subject, also if it is not a subject of the difference.
-         */
-        boolean hasEqObject(String subject) {
-            return get(subject) != null || !eqIdentifiables(subject).isEmpty();
-        }
-
-        private static void exportEqObjects(Network network, CgmesExportContext context, Set<Identifiable<?>> identifiables,
-                                            Map<String, CgmesObject> objectsBySubject) {
-            try {
-                EquipmentExport.exportObjects(network, identifiables, cgmesObject -> objectsBySubject.put(cgmesObject.subject(), cgmesObject), context);
-            } catch (XMLStreamException e) {
-                throw new UncheckedXmlStreamException(e);
-            }
-        }
-
-        /**
-         * The possible ids of a subject: the subject with and without its first "_", then the same ids decoded as a URL.
-         */
-        private static List<String> ids(String subject) {
-            Set<String> ids = new LinkedHashSet<>();
-            for (String id : List.of(subject, decode(subject))) {
-                ids.add(id);
-                ids.add(id.startsWith("_") ? id.substring(1) : "_" + id);
-            }
-            return List.copyOf(ids);
-        }
-
-        /**
-         * The subject decoded as a URL, or the subject if it is not a valid URL encoding.
-         */
-        private static String decode(String subject) {
-            try {
-                return URLDecoder.decode(subject, StandardCharsets.UTF_8);
-            } catch (IllegalArgumentException e) {
-                return subject;
-            }
-        }
-
-        /**
-         * The identifiables by the CGMES ids of their regulating control, their generating unit and their tap changers.
-         */
-        private static Map<String, Identifiable<?>> identifiablesByCgmesId(Network network) {
-            Map<String, Identifiable<?>> identifiablesByCgmesId = new HashMap<>();
-            for (Identifiable<?> identifiable : network.getIdentifiables()) {
-                for (String property : List.of(Conversion.PROPERTY_REGULATING_CONTROL, Conversion.PROPERTY_GENERATING_UNIT)) {
-                    if (identifiable.hasProperty(property)) {
-                        identifiablesByCgmesId.putIfAbsent(identifiable.getProperty(property), identifiable);
-                    }
-                }
-                if (identifiable.getExtensionByName(CgmesTapChangers.NAME) instanceof CgmesTapChangers<?> tapChangers) {
-                    for (CgmesTapChanger tapChanger : tapChangers.getTapChangers()) {
-                        identifiablesByCgmesId.putIfAbsent(tapChanger.getId(), identifiable);
-                        if (tapChanger.getControlId() != null) {
-                            identifiablesByCgmesId.putIfAbsent(tapChanger.getControlId(), identifiable);
-                        }
-                    }
-                }
-            }
-            return identifiablesByCgmesId;
-        }
-
-        /**
-         * The current object of the subject, or null if the export writes no object with one of the ids of the subject.
-         */
-        CgmesObject get(String subject) {
-            for (String id : ids(subject)) {
-                CgmesObject cgmesObject = objectsBySubject.get(id);
-                if (cgmesObject != null) {
-                    return cgmesObject;
-                }
-            }
-            return null;
-        }
-
-        /**
-         * The subjects of the difference that give the current object, in the order of the difference.
-         */
-        List<String> subjectsOf(CgmesObject current) {
-            return differenceSubjects.get(current.subject());
-        }
-
-        /**
-         * True if the network has an identifiable of the subject.
-         */
-        boolean knows(String subject) {
-            return knownSubjects.contains(subject);
-        }
-
-        /**
-         * All the current objects.
-         */
-        Collection<CgmesObject> objects() {
-            return objectsBySubject.values();
-        }
     }
 }

@@ -371,7 +371,7 @@ public final class EquipmentExport {
      * The given object with its mRID in CGMES 3, as the EQ export writes an object that it creates.
      * The EQ difference adds and removes an object in this form.
      */
-    public static CgmesObject withMasterResourceId(CgmesObject cgmesObject, CgmesExportContext context) {
+    static CgmesObject withMasterResourceId(CgmesObject cgmesObject, CgmesExportContext context) {
         CgmesObject withMasterResourceId = cgmesObject;
         if (context.getCim().getVersion() >= 100) {
             List<CgmesProperty> properties = new ArrayList<>();
@@ -2184,7 +2184,7 @@ public final class EquipmentExport {
      * The identifiables of {@link #exportObjects} by the id of the transformer ends, the limit values and the limit types that they give.
      * A limit type has all the identifiables that give a limit value of this type.
      */
-    public static Map<String, Set<Identifiable<?>>> identifiablesByEqObjectId(Network network, CgmesExportContext context) {
+    static Map<String, Set<Identifiable<?>>> identifiablesByEqObjectId(Network network, CgmesExportContext context) {
         Map<String, Set<Identifiable<?>>> identifiables = new HashMap<>();
         for (Line line : network.getLines()) {
             addLimits(identifiables, network, line, exportedLimitsGroups(line, TwoSides.ONE, context), getTerminalId(line.getTerminal1(), context), context);

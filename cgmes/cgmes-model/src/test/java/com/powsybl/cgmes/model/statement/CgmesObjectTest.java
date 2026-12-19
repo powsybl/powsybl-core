@@ -104,4 +104,21 @@ class CgmesObjectTest {
             new CgmesStatement("olt1", "IdentifiedObject.name", "TATL", false),
             new CgmesStatement("olt1", "OperationalLimitType.kind", eu + "LimitKind.tatl", true, eu)), limitType.statements());
     }
+
+    // Another tool can write the same number in another lexical form
+    @Test
+    void sameObjectComparesTheValueOfTwoNumbers() {
+        assertTrue(CgmesProperty.sameObject("600", "600.0"));
+        assertTrue(CgmesProperty.sameObject("0.001", "1e-3"));
+        assertTrue(CgmesProperty.sameObject("+5", "5.0E0"));
+        assertTrue(CgmesProperty.sameObject(".5", "0.5"));
+        assertTrue(CgmesProperty.sameObject("true", "true"));
+        assertFalse(CgmesProperty.sameObject("1e-12", "0"));
+        assertFalse(CgmesProperty.sameObject("600", "600.1"));
+        assertFalse(CgmesProperty.sameObject("true", "1"));
+        assertFalse(CgmesProperty.sameObject("1f", "1"));
+        assertFalse(CgmesProperty.sameObject("0x1p0", "1"));
+        assertFalse(CgmesProperty.sameObject("NaN", "0"));
+        assertTrue(CgmesProperty.sameObject("NaN", "NaN"));
+    }
 }
