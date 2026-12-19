@@ -51,7 +51,7 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
                     throw new CgmesModelException("The object " + statement.subject() + " has more than one class: " + type + ", " + statement.object());
                 }
             } else {
-                subjectProperties.add(new CgmesProperty(statement.predicate(), statement.object(), statement.resource()));
+                subjectProperties.add(new CgmesProperty(statement.predicate(), statement.object(), statement.resource(), statement.namespace()));
             }
         }
         List<CgmesObject> objects = new ArrayList<>(properties.size());

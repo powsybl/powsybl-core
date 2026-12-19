@@ -212,8 +212,11 @@ public final class SshDifferenceStatements {
     private static String unsupportedStatementsReason(List<CgmesStatement> statements, String type, Map<String, CgmesProperty> currentProperties) {
         Set<String> predicates = new LinkedHashSet<>();
         for (CgmesStatement statement : statements) {
-            if (!currentProperties.containsKey(statement.predicate())) {
-                return "the SSH export writes no property " + statement.predicate() + " for " + type + " " + statement.subject();
+            // The SSH export writes its properties in the CIM namespace: a property in another namespace is another property
+            CgmesProperty currentProperty = currentProperties.get(statement.predicate());
+            if (currentProperty == null || !Objects.equals(statement.namespace(), currentProperty.namespace())) {
+                return "the SSH export writes no property " + Objects.toString(statement.namespace(), "") + statement.predicate()
+                    + " for " + type + " " + statement.subject();
             }
             if (!predicates.add(statement.predicate())) {
                 return "the difference gives more than one value to " + type + " " + statement.subject() + " " + statement.predicate();
