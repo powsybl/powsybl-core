@@ -86,7 +86,7 @@ CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP);
 
 The plan contains one `CgmesObjectChange` for each changed CGMES object: the current object of the network and the target object.
 The current object is the object of the [partial SSH export](export.md#partial-ssh-export) of the network now.
-The target object is the current object with the forward values.
+The target object is the current object with the forward values of the properties that the update reads.
 
 ### Supported content
 
@@ -111,6 +111,21 @@ The import does not support the other content, for example:
 
 The reader refuses a file with a class or a property outside the CIM namespace, for example in the `eu:` namespace.
 
+### Properties that the update does not read
+
+The SSH export also writes properties that the SSH update of the CGMES import does not use, because the network has no attribute for them.
+The plan ignores the difference values of these properties, as the update does:
+- The target object keeps the value of the export.
+- A reverse value that is not the value of the export is not a conflict.
+
+The plan finds the converter properties from the queries of the SSH update. A rule of the plan adds the two properties of the regulating control. The properties are:
+- `CsConverter.targetAlpha`, `CsConverter.targetGamma` and `CsConverter.targetIdc`.
+- `VsConverter.droop`, `VsConverter.droopCompensation` and `VsConverter.qShare`.
+- `RegulatingControl.discrete`: the update uses it only to find the regulating control.
+- `RegulatingControl.targetDeadband` of a regulating control that is not discrete, for example the control of a generator or of a static var compensator. Only the shunt compensators and the tap changers use a target deadband.
+
+Thus the values of these properties in a difference from another tool are lost, with no error.
+
 ### Checks of the header
 
 A difference applies only on the SSH model that it supersedes. The plan and the apply check the header:
@@ -124,7 +139,7 @@ Thus the same difference does not apply two times.
 
 ### Conflicts and unsupported content
 
-The plan compares each reverse value with the current value of the network.
+The plan compares each reverse value with the current value of the network, for each property that the update reads (see [Properties that the update does not read](#properties-that-the-update-does-not-read)).
 If they are not equal, the change is a conflict. Two decimal numbers with the same value are equal, for example `600` and `600.0`, or `-0` and `0`.
 The comparison has no tolerance: `1e-12` is not equal to `0`. A forward value without a reverse value is also a conflict.
 A conflict shows that the network is not in the state of the sender before the changes.
@@ -145,7 +160,13 @@ Thus the elements without a target object keep their SSH values.
 The update sets the state variables of all the elements again, also of the elements without a change.
 
 The apply records the events of the update. The apply fails if the SSH update throws an exception.
-The SSH update ignores some values with no exception, for example a tap step out of range. The apply does not check these values.
+The SSH update ignores some values with no exception:
+- In the simplified DC model, the update gives the values of the converters and of their DC terminals from the HVDC line. A value of one converter that does not agree with the line is lost.
+- In a node-breaker network, the switches give the connection status. The update ignores the `ACDCTerminal.connected` of the terminal of a switch or of a busbar section.
+- IIDM has one regulating flag for `RegulatingControl.enabled` and `TapChanger.controlEnabled`. When the network does not regulate and the difference sets only one of the two flags to true, the update cannot know the other flag, and the regulation stays off.
+- The update rounds `TapChanger.step` and `ShuntCompensator.sections` to the nearest integer. CGMES allows continuous values, but IIDM keeps only integer positions.
+
+The apply does not check these values.
 
 If the apply fails, it sets back the old value of each event with the IIDM setters.
 It also sets back the case date, the forecast distance, the CGMES metadata and the voltages of the buses.
