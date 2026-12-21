@@ -54,16 +54,20 @@ public final class CgmesDifferenceImport {
 
     /**
      * Check an SSH difference model against a network, and make the change of each subject. The network does not change.
+     * <p>
      * The import supports only the content of the SSH difference export: the SSH profile,
      * and the objects and properties of the partial SSH export of the network.
-     * The changes keep the current value of a property that the SSH update does not read, as the update ignores it.
+     * The export also writes properties that the SSH update does not read, because the network has no attribute for them.
+     * The changes ignore the difference values of these properties, as the update does: the value of the export stays,
+     * and a reverse value that is not the value of the export is not a conflict.
      *
      * @param network the network that receives the difference
      * @param difference the difference model
      * @param behavior what to do with a conflict or with content that the import does not support:
-     *                 {@link UnsupportedChangeBehavior#FAIL} throws at the first one.
+     *                 {@link UnsupportedChangeBehavior#FAIL} throws at the first one;
      *                 {@link UnsupportedChangeBehavior#IGNORE} logs a warning, keeps the forward values of a conflict,
      *                 and leaves out the subject of unsupported content
+     * @return the plan, with the change of each subject that the difference changes
      * @throws PowsyblException if the header has no id, if the difference does not supersede the SSH model of the network
      *                          or has its id, or with {@link UnsupportedChangeBehavior#FAIL}, at the first conflict or unsupported content
      */
@@ -129,6 +133,7 @@ public final class CgmesDifferenceImport {
 
     /**
      * The change of one subject, or null if its content is not supported and the behavior is IGNORE.
+     * A property that the SSH update does not read keeps the value of the export.
      */
     private static CgmesObjectChange change(String subject, SshDifferenceStatements statements, Set<String> updatePredicates,
                                             UnsupportedChangeBehavior behavior) {
@@ -160,7 +165,7 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * The predicates of the queries of the SSH update for the CIM version.
+     * The predicates that the queries of the SSH update read for the CIM version, as {@code Class.property}.
      */
     private static Set<String> updatePredicates(int cimVersion) {
         QueryCatalog queryCatalog = new QueryCatalog(String.format("CIM%d%s.sparql", cimVersion, Conversion.QUERY_CATALOG_NAME_UPDATE));
@@ -170,8 +175,8 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * True if the SSH update reads the property: a predicate of its queries.
-     * The update reads the discrete attribute only to find the regulating control, and the target deadband only for a discrete control.
+     * True if the SSH update reads the property. The update uses {@code RegulatingControl.discrete} only to find the control,
+     * and the target deadband only of a discrete control.
      */
     private static boolean isReadByUpdate(CgmesObject current, CgmesProperty property, Set<String> updatePredicates) {
         boolean read = updatePredicates.contains(property.predicate()) && !CgmesNames.REGULATING_CONTROL_DISCRETE.equals(property.predicate());
