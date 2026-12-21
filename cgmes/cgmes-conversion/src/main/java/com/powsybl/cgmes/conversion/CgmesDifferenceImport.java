@@ -13,6 +13,7 @@ import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedC
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisWriter;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
+import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.CgmesNamespace;
 import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.cgmes.model.statement.CgmesDifferenceModel;
@@ -26,6 +27,7 @@ import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.triplestore.api.QueryCatalog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,10 +38,13 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Import an SSH difference model into a network.
@@ -60,6 +65,8 @@ public final class CgmesDifferenceImport {
      */
     private static final String PARTIAL_SSH_FILE_NAME = "difference_SSH.xml";
 
+    private static final Pattern CIM_PREDICATE = Pattern.compile("cim:(\\w+\\.\\w+)");
+
     private CgmesDifferenceImport() {
     }
 
@@ -67,6 +74,7 @@ public final class CgmesDifferenceImport {
      * Check an SSH difference model against a network, and make the change of each subject. The network does not change.
      * The import supports only the content of the SSH difference export: the SSH profile,
      * and the objects and properties of the partial SSH export of the network.
+     * The changes keep the current value of a property that the SSH update does not read, as the update ignores it.
      *
      * @param network the network that receives the difference
      * @param difference the difference model
@@ -88,9 +96,10 @@ public final class CgmesDifferenceImport {
         checkSupersedes(network, difference.header());
 
         SshDifferenceStatements statements = SshDifferenceStatements.of(network, context, difference.reverse(), difference.forward());
+        Set<String> updatePredicates = updatePredicates(context.getCimVersion());
         List<CgmesObjectChange> changes = new ArrayList<>();
         for (String subject : statements.subjects()) {
-            CgmesObjectChange change = change(subject, statements, behavior);
+            CgmesObjectChange change = change(subject, statements, updatePredicates, behavior);
             if (change != null && !change.reverse().sameAs(change.forward())) {
                 changes.add(change);
             }
@@ -239,7 +248,8 @@ public final class CgmesDifferenceImport {
     /**
      * The change of one subject, or null if its content is not supported and the behavior is IGNORE.
      */
-    private static CgmesObjectChange change(String subject, SshDifferenceStatements statements, UnsupportedChangeBehavior behavior) {
+    private static CgmesObjectChange change(String subject, SshDifferenceStatements statements, Set<String> updatePredicates,
+                                            UnsupportedChangeBehavior behavior) {
         String reason = statements.unsupportedReason(subject);
         if (reason != null) {
             unsupported(reason, behavior);
@@ -251,8 +261,9 @@ public final class CgmesDifferenceImport {
         List<String> conflicts = new ArrayList<>();
         List<CgmesProperty> targetProperties = new ArrayList<>();
         for (CgmesProperty property : current.properties()) {
-            CgmesStatement reverseStatement = reverse.get(property.predicate());
-            CgmesStatement forwardStatement = forward.get(property.predicate());
+            boolean read = isReadByUpdate(current, property, updatePredicates);
+            CgmesStatement reverseStatement = read ? reverse.get(property.predicate()) : null;
+            CgmesStatement forwardStatement = read ? forward.get(property.predicate()) : null;
             if (reverseStatement != null && !CgmesProperty.sameObject(reverseStatement.object(), property.object())) {
                 conflicts.add(property.predicate() + ": reverse " + reverseStatement.object() + ", network " + property.object());
             } else if (reverseStatement == null && forwardStatement != null) {
@@ -264,6 +275,29 @@ public final class CgmesDifferenceImport {
             conflict("the reverse values of " + current.type() + " " + subject + " are not the values of the network: " + conflicts, behavior);
         }
         return new CgmesObjectChange(current, new CgmesObject(current.subject(), current.type(), targetProperties));
+    }
+
+    /**
+     * The predicates of the queries of the SSH update for the CIM version.
+     */
+    private static Set<String> updatePredicates(int cimVersion) {
+        QueryCatalog queryCatalog = new QueryCatalog(String.format("CIM%d%s.sparql", cimVersion, Conversion.QUERY_CATALOG_NAME_UPDATE));
+        Set<String> predicates = new HashSet<>();
+        queryCatalog.values().forEach(query -> CIM_PREDICATE.matcher(query).results().forEach(result -> predicates.add(result.group(1))));
+        return predicates;
+    }
+
+    /**
+     * True if the SSH update reads the property: a predicate of its queries.
+     * The update reads the discrete attribute only to find the regulating control, and the target deadband only for a discrete control.
+     */
+    private static boolean isReadByUpdate(CgmesObject current, CgmesProperty property, Set<String> updatePredicates) {
+        boolean read = updatePredicates.contains(property.predicate()) && !CgmesNames.REGULATING_CONTROL_DISCRETE.equals(property.predicate());
+        if (read && CgmesNames.REGULATING_CONTROL_TARGET_DEADBAND.equals(property.predicate())) {
+            read = current.properties().stream()
+                .anyMatch(p -> CgmesNames.REGULATING_CONTROL_DISCRETE.equals(p.predicate()) && Boolean.parseBoolean(p.object()));
+        }
+        return read;
     }
 
     /**
