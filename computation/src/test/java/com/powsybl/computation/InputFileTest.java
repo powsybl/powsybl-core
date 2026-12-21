@@ -48,6 +48,7 @@ class InputFileTest {
         assertEquals(FilePreProcessor.ARCHIVE_UNZIP, file.getPreProcessor());
     }
 
+    @Test
     void test5() {
         assertThrows(RuntimeException.class, () -> new InputFile("test", FilePreProcessor.ARCHIVE_UNZIP));
     }
