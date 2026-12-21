@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024, RTE (http://www.rte-france.com)
+ * Copyright (c) 2024-2026, RTE (http://www.rte-france.com)
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
@@ -16,6 +16,8 @@ import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Collections;
 import java.util.List;
@@ -195,6 +197,71 @@ public abstract class AbstractConvertTopologyTest {
         assertFalse(gh2.getTerminal().isConnected());
         // only retained switches have been kept
         assertEquals(List.of("S1VL2_COUPLER"), vl.getBusBreakerView().getSwitchStream().map(Identifiable::getId).toList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3})
+    public void testBusbarSectionVoltageRegulationsAreRelocated(int busbarSectionCount) {
+        VoltageLevel regulatedVoltageLevel = network.newVoltageLevel()
+                .setId("regulatedVl")
+                .setTopologyKind(TopologyKind.NODE_BREAKER)
+                .setNominalV(400)
+                .add();
+        Load load = regulatedVoltageLevel.newLoad()
+                .setId("regulatedLoad")
+                .setNode(0)
+                .setP0(1)
+                .setQ0(0)
+                .add();
+        List<Generator> generators = List.of(network.getGenerator("GH1"), network.getGenerator("GH2"), network.getGenerator("GH3"));
+        for (int i = 0; i < busbarSectionCount; i++) {
+            regulatedVoltageLevel.getNodeBreakerView().newBusbarSection()
+                    .setId("regulatedBbs" + i)
+                    .setNode(i + 1)
+                    .add();
+            regulatedVoltageLevel.getNodeBreakerView().newDisconnector()
+                    .setId("regulatedDisconnector" + i)
+                    .setNode1(0)
+                    .setNode2(i + 1)
+                    .setOpen(false)
+                    .add();
+        }
+        // Include both multiple regulation points on one bus and multiple referrers on one terminal.
+        for (int i = 0; i < generators.size(); i++) {
+            generators.get(i).getVoltageRegulation().setTerminal(network.getBusbarSection("regulatedBbs" + i % busbarSectionCount).getTerminal(), 400 + i);
+        }
+
+        regulatedVoltageLevel.convertToTopology(TopologyKind.BUS_BREAKER);
+
+        for (int i = 0; i < generators.size(); i++) {
+            assertSame(load.getTerminal(), generators.get(i).getVoltageRegulation().getTerminal());
+            assertEquals(400 + i, generators.get(i).getVoltageRegulation().getTargetValue());
+            assertTrue(generators.get(i).getVoltageRegulation().isRegulating());
+        }
+        for (int i = 0; i < busbarSectionCount; i++) {
+            assertNull(network.getBusbarSection("regulatedBbs" + i));
+        }
+    }
+
+    @Test
+    public void testBusbarSectionVoltageRegulationWithoutReplacementTerminal() {
+        VoltageLevel regulatedVoltageLevel = network.newVoltageLevel()
+                .setId("regulatedVl")
+                .setTopologyKind(TopologyKind.NODE_BREAKER)
+                .setNominalV(400)
+                .add();
+        BusbarSection busbarSection = regulatedVoltageLevel.getNodeBreakerView().newBusbarSection()
+                .setId("regulatedBbs")
+                .setNode(0)
+                .add();
+        Generator generator = network.getGenerator("GH1");
+        generator.getVoltageRegulation().setTerminal(busbarSection.getTerminal(), 400);
+
+        regulatedVoltageLevel.convertToTopology(TopologyKind.BUS_BREAKER);
+
+        assertNull(network.getBusbarSection("regulatedBbs"));
+        assertNull(generator.getVoltageRegulation().getTerminal());
+        assertFalse(generator.getVoltageRegulation().isRegulating());
     }
 
     @Test

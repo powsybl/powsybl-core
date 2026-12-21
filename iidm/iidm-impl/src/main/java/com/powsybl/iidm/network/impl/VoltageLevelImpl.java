@@ -659,6 +659,27 @@ class VoltageLevelImpl extends AbstractIdentifiable<VoltageLevel> implements Vol
         topologyModel.allocateVariantArrayElement(indexes, sourceIndex);
     }
 
+    private void relocateBusbarSectionVoltageRegulations(Bus bus) {
+        Terminal replacementTerminal = bus.getConnectedTerminalStream()
+                .filter(terminal -> terminal.getConnectable().getType() != IdentifiableType.BUSBAR_SECTION)
+                .findFirst()
+                .orElse(null);
+        if (replacementTerminal == null) {
+            return;
+        }
+
+        // Busbar sections are removed during conversion: preserve their regulation points on the same bus.
+        for (Terminal terminal : bus.getConnectedTerminals()) {
+            if (terminal.getConnectable().getType() == IdentifiableType.BUSBAR_SECTION) {
+                for (Object referrer : terminal.getReferrers()) {
+                    if (referrer instanceof VoltageRegulationImpl voltageRegulation) {
+                        voltageRegulation.setTerminal(replacementTerminal, voltageRegulation.getTargetValue());
+                    }
+                }
+            }
+        }
+    }
+
     private void convertToBusBreakerModel() {
         BusBreakerTopologyModel newTopologyModel = new BusBreakerTopologyModel(this);
 
@@ -677,22 +698,7 @@ class VoltageLevelImpl extends AbstractIdentifiable<VoltageLevel> implements Vol
         }
 
         for (Bus bus : topologyModel.getBusBreakerView().getBuses()) {
-            Terminal busbarSectionTerminal = null;
-            Terminal otherTerminal = null;
-            for (Terminal terminal : bus.getConnectedTerminals()) {
-                if (terminal.getConnectable().getType() == IdentifiableType.BUSBAR_SECTION) {
-                    busbarSectionTerminal = terminal;
-                } else {
-                    otherTerminal = terminal;
-                }
-            }
-            if (busbarSectionTerminal != null && otherTerminal != null) {
-                for (Object referrer : busbarSectionTerminal.getReferrers()) {
-                    if (referrer instanceof VoltageRegulationImpl voltageRegulation) {
-                        voltageRegulation.setTerminal(otherTerminal, voltageRegulation.getTargetValue());
-                    }
-                }
-            }
+            relocateBusbarSectionVoltageRegulations(bus);
 
             // no notification, this is just a mutation of a calculation bus to a configured bus
             ConfiguredBusImpl configuredBus = new ConfiguredBusImpl(bus.getId(), bus.getOptionalName().orElse(null), bus.isFictitious(), this);
