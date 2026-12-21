@@ -17,9 +17,9 @@ import java.util.Set;
 /**
  * Interface to describe which parts of a network its measurements determine.
  *
- * <p>The vocabulary follows the IIDM observability extensions, so that a provider can publish the
- * same information onto the network without translating it first. The result describes the
- * topology of the variant it was computed on.
+ * <p>The vocabulary follows the IIDM observability extensions.
+ * {@link StateEstimationProvider#writeObservabilityToNetwork} writes the result to them. The
+ * result describes the topology of the variant it was computed on.
  *
  * @author Šime Pavlić {@literal <sime.pavlic at kickstage.com>}
  */
@@ -125,6 +125,7 @@ public interface ObservabilityResult extends Extendable<ObservabilityResult> {
         /**
          * The branch side, or an empty {@code Optional} for an injection. Always empty for
          * {@link Quantity#VOLTAGE}, which belongs to a bus rather than to one side of a branch.
+         * Also empty for an unpaired boundary line, which IIDM models as an injection.
          */
         Optional<ThreeSides> getSide();
 
