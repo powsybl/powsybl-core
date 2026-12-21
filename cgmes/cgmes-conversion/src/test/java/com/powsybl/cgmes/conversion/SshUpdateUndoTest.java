@@ -301,6 +301,32 @@ class SshUpdateUndoTest {
         assertNull(generator.getExtension(ReferencePriorities.class));
     }
 
+    /**
+     * The fictitious switch of a disconnected terminal that takes the place of an internal connection.
+     */
+    @Test
+    void undoRemovesAFictitiousSwitchAndSetsBackTheInternalConnection() {
+        Network network = Network.create("fictitiousSwitch", "test");
+        VoltageLevel voltageLevel = network.newSubstation().setId("S").add().newVoltageLevel()
+            .setId("VL").setNominalV(400).setTopologyKind(TopologyKind.NODE_BREAKER).add();
+        voltageLevel.getNodeBreakerView().newBusbarSection().setId("BBS").setNode(0).add();
+        Load load = voltageLevel.newLoad().setId("LOAD").setNode(1).setP0(10).setQ0(1).add();
+        load.addAlias("LOAD_T", "CGMES.Terminal1");
+        voltageLevel.getNodeBreakerView().newInternalConnection().setNode1(1).setNode2(0).add();
+        String before = CgmesTestModels.xiidm(network);
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        Switch fictitiousSwitch = voltageLevel.getNodeBreakerView().newSwitch().setId("LOAD_T_SW_fict").setFictitious(true)
+            .setKind(SwitchKind.BREAKER).setNode1(1).setNode2(0).setOpen(true).add();
+        fictitiousSwitch.setProperty(Conversion.PROPERTY_IS_CREATED_FOR_DISCONNECTED_TERMINAL, "true");
+        fictitiousSwitch.setProperty(Conversion.PROPERTY_TERMINAL, "LOAD_T");
+        voltageLevel.getNodeBreakerView().removeInternalConnections(1, 0);
+        undo.stop();
+
+        undo.undo();
+
+        assertEquals(before, CgmesTestModels.xiidm(network));
+    }
+
     @Test
     void undoSetsBackADisconnection() {
         Network network = EurostagTutorialExample1Factory.create();
