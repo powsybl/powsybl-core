@@ -203,6 +203,8 @@ public final class CgmesNames {
     public static final String P_TOLERANCE = "pTolerance";
 
     public static final String REFERENCE_PRIORITY = "referencePriority";
+    public static final String ACCEPTABLE_DURATION = "acceptableDuration";
+    public static final String OPERATIONAL_LIMIT_TYPE = "OperationalLimitType";
 
     private CgmesNames() {
     }
