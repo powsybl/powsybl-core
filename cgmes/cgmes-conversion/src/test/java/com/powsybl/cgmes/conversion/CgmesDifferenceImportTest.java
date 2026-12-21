@@ -14,7 +14,6 @@ import ch.qos.logback.core.read.ListAppender;
 import com.powsybl.cgmes.conversion.export.CgmesExportContext;
 import com.powsybl.cgmes.conversion.export.CgmesExportUtil;
 import com.powsybl.cgmes.conversion.export.CgmesTestModels;
-import com.powsybl.cgmes.conversion.export.SshDifferenceStatements;
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisExport;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
 import com.powsybl.cgmes.extensions.CgmesMetadataModelsAdder;
@@ -38,8 +37,6 @@ import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.NetworkEventRecorder;
 import com.powsybl.iidm.network.NetworkListener;
-import com.powsybl.iidm.network.TopologyKind;
-import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.events.UpdateNetworkEvent;
 import com.powsybl.iidm.network.extensions.ActivePowerControlAdder;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
@@ -51,10 +48,7 @@ import org.slf4j.LoggerFactory;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -75,6 +69,8 @@ class CgmesDifferenceImportTest {
     private static final String Q = "EnergyConsumer.q";
     private static final String STEP = "TapChanger.step";
     private static final String TARGET_VALUE = "RegulatingControl.targetValue";
+    private static final String DISCRETE = "RegulatingControl.discrete";
+    private static final String DEADBAND = "RegulatingControl.targetDeadband";
     private static final String UNSUPPORTED = "The difference model can not be imported: ";
 
     private Network network;
@@ -507,6 +503,32 @@ class CgmesDifferenceImportTest {
     }
 
     @Test
+    void propertyThatTheUpdateDoesNotReadIsLeftOut() {
+        CgmesObject control = currentObject(network, network.getGenerator("GEN"), "RegulatingControl");
+        String subject = control.subject();
+        // The reverse values are not the values of the network, but the update does not read these properties: no conflict
+        CgmesDifferenceModel notRead = difference(
+            List.of(literal(subject, DISCRETE, "true"), literal(subject, DEADBAND, "0.5")),
+            List.of(literal(subject, DISCRETE, "true"), literal(subject, DEADBAND, "1")));
+
+        assertTrue(CgmesDifferenceImport.plan(network, notRead, FAIL).changes().isEmpty());
+    }
+
+    @Test
+    void deadbandOfADiscreteControlIsKept() {
+        CgmesObject control = currentObject(network, network.getTwoWindingsTransformer("NHV2_NLOAD"), "TapChangerControl");
+        String subject = control.subject();
+        CgmesDifferenceModel deadband = difference(
+            List.of(literal(subject, DEADBAND, value(control, DEADBAND))),
+            List.of(literal(subject, DEADBAND, "0.5")));
+
+        List<CgmesObjectChange> changes = CgmesDifferenceImport.plan(network, deadband, FAIL).changes();
+
+        assertEquals(1, changes.size());
+        assertEquals("0.5", value(changes.get(0).forward(), DEADBAND));
+    }
+
+    @Test
     void subjectWithoutChangeGivesNoChange() {
         String subject = "_" + load.getId();
         CgmesDifferenceModel onlyClass = difference(List.of(type(subject, "EnergyConsumer")), List.of(type(subject, "EnergyConsumer")));
@@ -712,43 +734,6 @@ class CgmesDifferenceImportTest {
         assertEquals(2, network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger().getTapPosition());
     }
 
-    /**
-     * The target values of the plan that the SSH export of the network does not give after the apply.
-     * The comparison is that of {@link CgmesDifferenceImport#plan}.
-     */
-    private static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
-        List<CgmesStatement> forward = plan.changes().stream().flatMap(change -> change.forwardStatements().stream()).toList();
-        SshDifferenceStatements currentObjects = SshDifferenceStatements.of(network, List.of(), forward);
-        List<String> mismatches = new ArrayList<>();
-        for (CgmesObjectChange change : plan.changes()) {
-            CgmesObject target = change.forward();
-            Map<String, String> values = new HashMap<>();
-            Optional.ofNullable(currentObjects.current(target.subject()))
-                .ifPresent(current -> current.properties().forEach(p -> values.put(p.predicate(), p.object())));
-            for (CgmesProperty property : target.properties()) {
-                if (!CgmesProperty.sameObject(property.object(), values.get(property.predicate()))) {
-                    mismatches.add(target.type() + " " + target.subject() + " " + property.predicate() + ": target " + property.object()
-                        + ", network " + values.get(property.predicate()));
-                }
-            }
-        }
-        return mismatches;
-    }
-
-    /**
-     * The SSH update ignores a tap step out of range with no exception. The check of the target values after the apply finds it.
-     */
-    @Test
-    void tapStepOutOfRangeIsIgnoredWithNoException() {
-        String tapChanger = currentObject(network, network.getTwoWindingsTransformer("NHV2_NLOAD"), "RatioTapChanger").subject();
-        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("99"), FAIL);
-
-        CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP);
-
-        assertEquals(610.0, load.getP0());
-        assertEquals(List.of("RatioTapChanger " + tapChanger + " TapChanger.step: target 99, network 1"), mismatches(network, plan));
-    }
-
     @Test
     void failureInTheUpdateLeavesTheNetworkUnchanged() {
         String before = CgmesTestModels.xiidm(network);
@@ -856,58 +841,6 @@ class CgmesDifferenceImportTest {
         CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP);
 
         assertEquals(2, network.getTwoWindingsTransformer("NHV2_NLOAD").getRatioTapChanger().getTapPosition());
-        assertEquals(List.of(), mismatches(network, plan));
-    }
-
-    /**
-     * A network of substations in a chain, each with a generator that regulates its voltage and a load, after a CGMES round trip.
-     */
-    private static Network chainNetwork(int substations) {
-        Network chain = Network.create("chain", "test");
-        for (int i = 0; i < substations; i++) {
-            VoltageLevel vl = chain.newSubstation().setId("S" + i).add()
-                .newVoltageLevel().setId("VL" + i).setNominalV(400).setTopologyKind(TopologyKind.BUS_BREAKER).add();
-            String bus = "B" + i;
-            vl.getBusBreakerView().newBus().setId(bus).add();
-            vl.newGenerator().setId("G" + i).setBus(bus).setConnectableBus(bus)
-                .setMinP(0).setMaxP(500).setTargetP(100).setTargetV(400).setVoltageRegulatorOn(true).add();
-            vl.newLoad().setId("L" + i).setBus(bus).setConnectableBus(bus).setP0(90).setQ0(10).add();
-            if (i > 0) {
-                chain.newLine().setId("LN" + i)
-                    .setVoltageLevel1("VL" + (i - 1)).setBus1("B" + (i - 1)).setConnectableBus1("B" + (i - 1))
-                    .setVoltageLevel2("VL" + i).setBus2(bus).setConnectableBus2(bus)
-                    .setR(1).setX(10).setG1(0).setB1(0).setG2(0).setB2(0)
-                    .add();
-            }
-        }
-        return CgmesTestModels.cgmesRoundTrip(chain);
-    }
-
-    /**
-     * The active power of all the loads, then a target voltage of -5 for the last generator, that the SSH update ignores with no exception.
-     */
-    @Test
-    void ignoredTargetOfTheLastObjectIsFoundAfterTheApply() {
-        Network chain = chainNetwork(20);
-        String chainSshModelId = chain.getExtension(CgmesMetadataModels.class).getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElseThrow().getId();
-        List<CgmesStatement> reverse = new ArrayList<>();
-        List<CgmesStatement> forward = new ArrayList<>();
-        for (Load chainLoad : chain.getLoads()) {
-            CgmesObject consumer = currentObject(chain, chainLoad, "EnergyConsumer");
-            reverse.add(literal(consumer.subject(), P, value(consumer, P)));
-            forward.add(literal(consumer.subject(), P, "95"));
-        }
-        CgmesObject control = currentObject(chain, chain.getGenerator("G19"), "RegulatingControl");
-        reverse.add(literal(control.subject(), TARGET_VALUE, value(control, TARGET_VALUE)));
-        forward.add(literal(control.subject(), TARGET_VALUE, "-5"));
-        CgmesDifferenceModel difference = new CgmesDifferenceModel(header(DIFFERENCE_ID, Set.of(chainSshModelId), sshProfile(chain)), null, null, reverse, forward);
-        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(chain, difference, FAIL);
-        assertEquals(21, plan.changes().size());
-
-        CgmesDifferenceImport.apply(chain, plan, ReportNode.NO_OP);
-
-        assertEquals(95.0, chain.getLoad("L19").getP0());
-        assertEquals(List.of("RegulatingControl " + control.subject() + " RegulatingControl.targetValue: target -5, network " + value(control, TARGET_VALUE)),
-            mismatches(chain, plan));
+        assertEquals(List.of(), CgmesTestModels.mismatches(network, plan));
     }
 }
