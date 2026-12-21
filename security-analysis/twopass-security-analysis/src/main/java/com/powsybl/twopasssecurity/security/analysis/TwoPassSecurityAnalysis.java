@@ -55,7 +55,7 @@ public class TwoPassSecurityAnalysis {
         this(network, workingVariantId, contingenciesProvider, runParameters,
                 findProvider(parameters.getFirstProviderName()),
                 findProvider(parameters.getSecondProviderName()),
-                new TwoPassContingencySelector(),
+                new TwoPassContingencySelector(network),
                 parameters.getForcedSecondPassContingencies());
     }
 
@@ -63,7 +63,7 @@ public class TwoPassSecurityAnalysis {
                                    SecurityAnalysisRunParameters runParameters,
                                    SecurityAnalysisProvider firstProvider, SecurityAnalysisProvider secondProvider) {
         this(network, workingVariantId, contingenciesProvider, runParameters, firstProvider, secondProvider,
-                new TwoPassContingencySelector(), Collections.emptyList());
+                new TwoPassContingencySelector(network), Collections.emptyList());
     }
 
     public TwoPassSecurityAnalysis(Network network, String workingVariantId, ContingenciesProvider contingenciesProvider,
