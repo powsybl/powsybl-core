@@ -248,7 +248,6 @@ class SteadyStateHypothesisDifferenceApplyTest {
     private static final List<String> LIMIT_VALUES = List.of("-99999", "-1", "0", "1.5", "99999");
 
     private static final String NODE_BREAKER = "in a node-breaker voltage level, the update ignores the terminals of the switches and of the busbar sections";
-    private static final String NO_ATTRIBUTE = "the IIDM model has no attribute for this property";
     private static final String ONE_REGULATION_FLAG = "the IIDM model has one regulating flag for RegulatingControl.enabled and the controlEnabled of the equipment";
     private static final String OPERATING_MODE = "the SSH export gives the operating mode from the sign of p: the IIDM model has no attribute for it";
     private static final String SIMPLIFIED_DC_MODEL = "the simplified DC model gives the values of the converters from the HVDC line";
@@ -265,12 +264,6 @@ class SteadyStateHypothesisDifferenceApplyTest {
         Map.entry("HVDC_CONVERTER_STATION VsConverter ACDCConverter.targetUdc", SIMPLIFIED_DC_MODEL),
         Map.entry("HVDC_CONVERTER_STATION VsConverter ACDCConverter.p", SIMPLIFIED_DC_MODEL),
         Map.entry("HVDC_CONVERTER_STATION CsConverter ACDCConverter.q", SIMPLIFIED_DC_MODEL),
-        Map.entry("HVDC_CONVERTER_STATION CsConverter CsConverter.targetAlpha", NO_ATTRIBUTE),
-        Map.entry("HVDC_CONVERTER_STATION CsConverter CsConverter.targetGamma", NO_ATTRIBUTE),
-        Map.entry("HVDC_CONVERTER_STATION CsConverter CsConverter.targetIdc", NO_ATTRIBUTE),
-        Map.entry("HVDC_CONVERTER_STATION VsConverter VsConverter.droop", NO_ATTRIBUTE),
-        Map.entry("HVDC_CONVERTER_STATION VsConverter VsConverter.droopCompensation", NO_ATTRIBUTE),
-        Map.entry("HVDC_CONVERTER_STATION VsConverter VsConverter.qShare", NO_ATTRIBUTE),
         Map.entry("HVDC_CONVERTER_STATION VsConverter VsConverter.targetQpcc", SIMPLIFIED_DC_MODEL),
         Map.entry("HVDC_CONVERTER_STATION VsConverter VsConverter.targetUpcc", SIMPLIFIED_DC_MODEL),
         Map.entry("HVDC_LINE CsConverter ACDCConverter.targetPpcc", SIMPLIFIED_DC_MODEL),
@@ -280,12 +273,6 @@ class SteadyStateHypothesisDifferenceApplyTest {
         Map.entry("HVDC_LINE VsConverter ACDCConverter.targetUdc", SIMPLIFIED_DC_MODEL),
         Map.entry("HVDC_LINE VsConverter ACDCConverter.p", SIMPLIFIED_DC_MODEL),
         Map.entry("HVDC_LINE CsConverter ACDCConverter.q", SIMPLIFIED_DC_MODEL),
-        Map.entry("HVDC_LINE CsConverter CsConverter.targetAlpha", NO_ATTRIBUTE),
-        Map.entry("HVDC_LINE CsConverter CsConverter.targetGamma", NO_ATTRIBUTE),
-        Map.entry("HVDC_LINE CsConverter CsConverter.targetIdc", NO_ATTRIBUTE),
-        Map.entry("HVDC_LINE VsConverter VsConverter.droop", NO_ATTRIBUTE),
-        Map.entry("HVDC_LINE VsConverter VsConverter.droopCompensation", NO_ATTRIBUTE),
-        Map.entry("HVDC_LINE VsConverter VsConverter.qShare", NO_ATTRIBUTE),
         Map.entry("HVDC_LINE VsConverter VsConverter.targetQpcc", SIMPLIFIED_DC_MODEL),
         Map.entry("HVDC_LINE VsConverter VsConverter.targetUpcc", SIMPLIFIED_DC_MODEL),
         Map.entry("HVDC_LINE DCTerminal ACDCTerminal.connected", SIMPLIFIED_DC_MODEL),
@@ -295,13 +282,6 @@ class SteadyStateHypothesisDifferenceApplyTest {
         Map.entry("TWO_WINDINGS_TRANSFORMER PhaseTapChangerTabular TapChanger.controlEnabled", ONE_REGULATION_FLAG),
         Map.entry("THREE_WINDINGS_TRANSFORMER RatioTapChanger TapChanger.controlEnabled", ONE_REGULATION_FLAG),
         Map.entry("THREE_WINDINGS_TRANSFORMER PhaseTapChangerTabular TapChanger.controlEnabled", ONE_REGULATION_FLAG),
-        Map.entry("TWO_WINDINGS_TRANSFORMER TapChangerControl RegulatingControl.discrete", NO_ATTRIBUTE),
-        Map.entry("THREE_WINDINGS_TRANSFORMER TapChangerControl RegulatingControl.discrete", NO_ATTRIBUTE),
-        Map.entry("STATIC_VAR_COMPENSATOR RegulatingControl RegulatingControl.discrete", NO_ATTRIBUTE),
-        Map.entry("GENERATOR RegulatingControl RegulatingControl.discrete", NO_ATTRIBUTE),
-        Map.entry("SHUNT_COMPENSATOR RegulatingControl RegulatingControl.discrete", NO_ATTRIBUTE),
-        Map.entry("STATIC_VAR_COMPENSATOR RegulatingControl RegulatingControl.targetDeadband", NO_ATTRIBUTE),
-        Map.entry("GENERATOR RegulatingControl RegulatingControl.targetDeadband", NO_ATTRIBUTE),
         Map.entry("GENERATOR SynchronousMachine RotatingMachine.p 1.5", OPERATING_MODE),
         Map.entry("GENERATOR SynchronousMachine RotatingMachine.p 99999", OPERATING_MODE),
         Map.entry("TWO_WINDINGS_TRANSFORMER RatioTapChanger TapChanger.step 1.5", ROUNDED_STEP),
