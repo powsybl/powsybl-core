@@ -8,12 +8,14 @@
 package com.powsybl.cgmes.conversion;
 
 import com.powsybl.cgmes.conversion.export.CgmesExportContext;
+import com.powsybl.cgmes.conversion.export.EqDifferenceApply;
 import com.powsybl.cgmes.conversion.export.EqDifferenceStatements;
 import com.powsybl.cgmes.conversion.export.EquipmentExport;
 import com.powsybl.cgmes.conversion.export.SshDifferenceStatements;
 import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior;
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisWriter;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
+import com.powsybl.cgmes.extensions.CgmesMetadataModelsAdder;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesNamespace;
 import com.powsybl.cgmes.model.CgmesSubset;
@@ -28,6 +30,7 @@ import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.OperationalLimitsGroup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,7 +52,7 @@ import java.util.Set;
 /**
  * Import an SSH or an EQ difference model into a network.
  * {@link #plan} checks the difference and makes the changes to apply. It writes nothing to the network.
- * {@link #apply} writes the changes of a plan to the network. It supports only an SSH difference model.
+ * {@link #apply} writes the changes of a plan to the network.
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
@@ -135,14 +138,17 @@ public final class CgmesDifferenceImport {
     }
 
     /**
-     * Apply the changes of a plan to the network with the SSH update of the CGMES import, as a partial SSH file.
+     * Apply the changes of a plan to the network.
+     * An SSH difference goes through the SSH update of the CGMES import, as a partial SSH file.
      * After the apply, the SSH model and the dates of the network are those of the difference, and the state variables are not set.
+     * An EQ difference goes through the IIDM setters of the changed values, see {@link EqDifferenceApply}.
+     * After the apply, the EQ model of the network is that of the difference. The dates of the network do not change.
      *
      * @param network the network that receives the difference: the network of the plan
      * @param plan the plan of the difference, from {@link #plan}
      * @param reportNode the report node of the update
-     * @throws PowsyblException if the header of the difference has no id, if the difference is an EQ difference model,
-     *                          if the difference does not supersede the SSH model of the network, or if the update fails.
+     * @throws PowsyblException if the header of the difference has no id, if the difference does not supersede the SSH or EQ model of the network,
+     *                          if the apply can not set a changed EQ value, or if the update fails.
      *                          Then the network does not change, except if the undo of the update fails:
      *                          then the exception of the undo is a suppressed exception
      */
@@ -154,12 +160,16 @@ public final class CgmesDifferenceImport {
         checkId(difference.header());
         CgmesExportContext context = new CgmesExportContext(network);
         Profile profile = Profile.of(difference.header(), context);
-        if (profile.isEq()) {
-            throw new PowsyblException("The difference model " + difference.header().getId()
-                + " can not be imported: the apply supports only an SSH difference model, not an EQ difference model");
-        }
         checkSupersedes(network, difference.header(), profile);
+        if (profile.isEq()) {
+            applyEq(network, plan, context);
+        } else {
+            applySsh(network, plan, context, reportNode);
+        }
+    }
 
+    private static void applySsh(Network network, CgmesDifferencePlan plan, CgmesExportContext context, ReportNode reportNode) {
+        CgmesDifferenceModel difference = plan.difference();
         CgmesMetadataModel sshModel = sshModelAfterTheApply(network, difference, context);
         MemDataSource partialSsh = new MemDataSource();
         try (OutputStream os = partialSsh.newOutputStream(PARTIAL_SSH_FILE_NAME, false)) {
@@ -178,18 +188,73 @@ public final class CgmesDifferenceImport {
             throw new UncheckedXmlStreamException(e);
         }
 
-        updateOrLeaveUnchanged(network, plan, partialSsh, reportNode);
+        String id = difference.header().getId();
+        updateOrLeaveUnchanged(network, Set.of(), () -> sshUpdate(network, partialSsh, reportNode, id));
     }
 
     /**
-     * Update the network, or throw and set the network back.
+     * Check the changes, then set them with the IIDM setters, and give the EQ model of the difference to the network.
      */
-    @SuppressWarnings("checkstyle:IllegalCatchWarning") // Every exception of the update sets the network back, and is rethrown
-    private static void updateOrLeaveUnchanged(Network network, CgmesDifferencePlan plan, MemDataSource partialSsh, ReportNode reportNode) {
-        String id = plan.difference().header().getId();
-        SshUpdateUndo undo = SshUpdateUndo.start(network);
+    private static void applyEq(Network network, CgmesDifferencePlan plan, CgmesExportContext context) {
+        CgmesMetadataModel header = plan.difference().header();
+        EqDifferenceApply eqApply;
         try {
-            sshUpdate(network, partialSsh, reportNode, id);
+            eqApply = EqDifferenceApply.of(network, context, plan.changes());
+        } catch (PowsyblException e) {
+            throw new PowsyblException("The difference model " + header.getId() + " can not be imported: " + e.getMessage() + ". " + APPLY_FAILURE_DOC, e);
+        }
+        CgmesMetadataModel eqModel = CgmesExport.initializeModelForExport(network, CgmesSubset.EQUIPMENT, context, true, false)
+            .setId(header.getId())
+            .setVersion(header.getVersion())
+            .setDescription(header.getDescription())
+            .clearSupersedes()
+            .addSupersedes(header.getSupersedes());
+        updateOrLeaveUnchanged(network, eqApply.limitsGroups(), () -> {
+            try {
+                eqApply.apply();
+            } catch (PowsyblException e) {
+                throw new PowsyblException("The difference model " + header.getId() + " can not be imported: the EQ apply fails: "
+                    + Objects.toString(e.getMessage(), e.getClass().getSimpleName()) + ". " + APPLY_FAILURE_DOC, e);
+            }
+            replaceModel(network, eqModel);
+        });
+    }
+
+    /**
+     * Give the network a new CGMES metadata with the model instead of the model of the same subset.
+     * The other models depend on the new model instead of the replaced model.
+     */
+    private static void replaceModel(Network network, CgmesMetadataModel model) {
+        CgmesMetadataModels previous = network.getExtension(CgmesMetadataModels.class);
+        String replacedId = previous.getModelForSubset(model.getSubset()).map(CgmesMetadataModel::getId).orElse(null);
+        CgmesMetadataModelsAdder modelsAdder = network.newExtension(CgmesMetadataModelsAdder.class);
+        List<CgmesMetadataModel> models = new ArrayList<>(previous.getModels().stream().filter(m -> m.getSubset() != model.getSubset()).toList());
+        models.add(model);
+        for (CgmesMetadataModel m : models) {
+            CgmesMetadataModelsAdder.ModelAdder modelAdder = modelsAdder.newModel()
+                .setId(m.getId())
+                .setSubset(m.getSubset())
+                .setDescription(m.getDescription())
+                .setVersion(m.getVersion())
+                .setModelingAuthoritySet(m.getModelingAuthoritySet());
+            m.getProfiles().forEach(modelAdder::addProfile);
+            m.getDependentOn().forEach(id -> modelAdder.addDependentOn(id.equals(replacedId) ? model.getId() : id));
+            m.getSupersedes().forEach(modelAdder::addSupersedes);
+            modelAdder.add();
+        }
+        network.removeExtension(CgmesMetadataModels.class);
+        modelsAdder.add();
+    }
+
+    /**
+     * Change the network, or throw and set the network back.
+     */
+    @SuppressWarnings("checkstyle:IllegalCatchWarning") // Every exception of the change sets the network back, and is rethrown
+    private static void updateOrLeaveUnchanged(Network network, Set<OperationalLimitsGroup> limitsGroups, Runnable change) {
+        SshUpdateUndo undo = SshUpdateUndo.start(network);
+        undo.keepProperties(limitsGroups);
+        try {
+            change.run();
         } catch (Exception e) {
             undo.stop();
             undoAfter(undo, e);

@@ -23,19 +23,24 @@ import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.regulation.VoltageRegulation;
 import com.powsybl.iidm.network.regulation.VoltageRegulationHolder;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.RecordComponent;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The undo of an SSH update of a network: it records the events of the update, and sets back the old value of each event
- * with the IIDM setters. It also sets back the header data and the bus voltages, that the events do not give back.
+ * The undo of an SSH update or of an EQ apply of a network: it records the events, and sets back the old value of each event
+ * with the IIDM setters. It also sets back the header data, the bus voltages and the kept properties of limits groups,
+ * that the events do not give back.
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
@@ -48,6 +53,7 @@ final class SshUpdateUndo {
     private static final Pattern VOLTAGE = Pattern.compile("v|angle");
     private static final Pattern TAP_CHANGER = Pattern.compile("(ratio|phase)TapChanger(\\d?)\\.(.+)");
     private static final Pattern PROPERTY = Pattern.compile("properties\\[(.*)]");
+    private static final Pattern LIMITS = Pattern.compile("(limits(\\d?)_(CURRENT|ACTIVE_POWER|APPARENT_POWER))(\\.permanentLimit|\\.temporaryLimit\\.value)?");
     private static final Runnable NOTHING = () -> { };
 
     private final Network network;
@@ -56,6 +62,7 @@ final class SshUpdateUndo {
     private final CgmesMetadataModels metadata;
     private final Map<String, double[]> busVoltages = new HashMap<>();
     private final NetworkEventRecorder recorder = new NetworkEventRecorder();
+    private final Map<OperationalLimitsGroup, Map<String, String>> limitsGroupProperties = new IdentityHashMap<>();
 
     private SshUpdateUndo(Network network) {
         this.network = network;
@@ -75,6 +82,17 @@ final class SshUpdateUndo {
      */
     static SshUpdateUndo start(Network network) {
         return new SshUpdateUndo(network);
+    }
+
+    /**
+     * Keep the properties of the limits groups, that send no event when they change.
+     */
+    void keepProperties(Collection<OperationalLimitsGroup> limitsGroups) {
+        for (OperationalLimitsGroup limitsGroup : limitsGroups) {
+            Map<String, String> properties = new HashMap<>();
+            limitsGroup.getPropertyNames().forEach(name -> properties.put(name, limitsGroup.getProperty(name)));
+            limitsGroupProperties.putIfAbsent(limitsGroup, properties);
+        }
     }
 
     void stop() {
@@ -99,7 +117,7 @@ final class SshUpdateUndo {
         for (NetworkEvent event : events) {
             Runnable undo = undoOf(event, oldRegulations);
             if (undo == null) {
-                throw new PowsyblException("The SSH update can not be undone: the event " + event + " has no undo");
+                throw new PowsyblException("The update can not be undone: the event " + event + " has no undo");
             }
             undos.add(undo);
         }
@@ -112,6 +130,10 @@ final class SshUpdateUndo {
                 bus.setV(voltage[0]).setAngle(voltage[1]);
             }
         }
+        limitsGroupProperties.forEach((limitsGroup, properties) -> {
+            limitsGroup.getPropertyNames().forEach(limitsGroup::removeProperty);
+            properties.forEach(limitsGroup::setProperty);
+        });
         network.setCaseDate(caseDate);
         network.setForecastDistance(forecastDistance);
         network.removeExtension(CgmesMetadataModels.class);
@@ -168,6 +190,7 @@ final class SshUpdateUndo {
         Matcher connected = CONNECTED.matcher(attribute);
         Matcher dcConnected = DC_CONNECTED.matcher(attribute);
         Matcher tapChanger = TAP_CHANGER.matcher(attribute);
+        Matcher limits = LIMITS.matcher(attribute);
         Runnable undo;
         if (VOLTAGE.matcher(attribute).matches() || CONNECTION_STEP.matcher(attribute).matches()) {
             // The undo sets back the kept voltages. The events "connected" give the change of a connection
@@ -189,6 +212,8 @@ final class SshUpdateUndo {
             undo = undoOfTapChanger(tapChanger(identifiable, tapChanger.group(1), tapChanger.group(2)), tapChanger.group(3), old, oldRegulations);
         } else if (identifiable instanceof VoltageRegulationHolder<?> holder && attribute.startsWith(VoltageRegulation.VOLTAGE_REGULATION_PREFIX)) {
             undo = undoOfVoltageRegulation(holder, attribute, old, oldRegulations);
+        } else if (limits.matches()) {
+            undo = undoOfLimits(identifiable, limits.group(2), LimitType.valueOf(limits.group(3)), limits.group(4), old);
         } else {
             undo = undoOfAttribute(identifiable, attribute, old);
         }
@@ -321,8 +346,102 @@ final class SshUpdateUndo {
             case Network n when "caseDate".equals(attribute) || "forecastDistance".equals(attribute) -> NOTHING;
             case Switch s when "open".equals(attribute) -> () -> s.setOpen((Boolean) old);
             case DcSwitch s when "open".equals(attribute) -> () -> s.setOpen((Boolean) old);
+            // The attributes of an EQ apply
+            case Line l when "r".equals(attribute) -> () -> l.setR(asDouble(old));
+            case Line l when "x".equals(attribute) -> () -> l.setX(asDouble(old));
+            case BoundaryLine b when "r".equals(attribute) -> () -> b.setR(asDouble(old));
+            case BoundaryLine b when "x".equals(attribute) -> () -> b.setX(asDouble(old));
+            case TwoWindingsTransformer t when "r".equals(attribute) -> () -> t.setR(asDouble(old));
+            case TwoWindingsTransformer t when "x".equals(attribute) -> () -> t.setX(asDouble(old));
+            case ThreeWindingsTransformer t when attribute.matches("leg[123]\\.r") -> () -> leg(t, attribute.substring(3, 4)).setR(asDouble(old));
+            case ThreeWindingsTransformer t when attribute.matches("leg[123]\\.x") -> () -> leg(t, attribute.substring(3, 4)).setX(asDouble(old));
+            case VoltageLevel v when "lowVoltageLimit".equals(attribute) -> () -> v.setLowVoltageLimit(asDouble(old));
+            case VoltageLevel v when "highVoltageLimit".equals(attribute) -> () -> v.setHighVoltageLimit(asDouble(old));
             default -> null;
         };
+    }
+
+    private static ThreeWindingsTransformer.Leg leg(ThreeWindingsTransformer twt, String number) {
+        return twt.getLeg(ThreeSides.valueOf(Integer.parseInt(number)));
+    }
+
+    /**
+     * The undo of a limits event, or null if its old value is unknown.
+     * The old value is a record with the group id, the value, and the acceptable duration of a temporary limit.
+     */
+    private static Runnable undoOfLimits(Identifiable<?> identifiable, String number, LimitType limitType, String valueAttribute, Object oldValue) {
+        Runnable undo;
+        try {
+            OperationalLimitsGroup group = limitsGroup(identifiable, number, (String) component(oldValue, "groupId"));
+            Object old = component(oldValue, "value");
+            if (valueAttribute == null) {
+                undo = () -> setBackLimits(group, limitType, (LoadingLimits) old);
+            } else if (valueAttribute.endsWith("permanentLimit")) {
+                undo = () -> group.getLoadingLimits(limitType).orElseThrow().setPermanentLimit(asDouble(old));
+            } else {
+                int duration = (Integer) component(oldValue, "acceptableDuration");
+                undo = () -> group.getLoadingLimits(limitType).orElseThrow().setTemporaryLimitValue(duration, asDouble(old));
+            }
+        } catch (ClassCastException | IllegalArgumentException e) {
+            undo = null;
+        }
+        return undo;
+    }
+
+    /**
+     * The limits group of a limits attribute: no number for a boundary line, the side of a branch or the number of a leg.
+     */
+    private static OperationalLimitsGroup limitsGroup(Identifiable<?> identifiable, String number, String groupId) {
+        Optional<OperationalLimitsGroup> group = switch (identifiable) {
+            case BoundaryLine b -> b.getOperationalLimitsGroup(groupId);
+            case Branch<?> b when "1".equals(number) -> b.getOperationalLimitsGroup1(groupId);
+            case Branch<?> b -> b.getOperationalLimitsGroup2(groupId);
+            case ThreeWindingsTransformer t -> leg(t, number).getOperationalLimitsGroup(groupId);
+            default -> Optional.empty();
+        };
+        return group.orElseThrow(() -> new IllegalArgumentException("No limits group " + groupId + " of " + identifiable.getId()));
+    }
+
+    private static void setBackLimits(OperationalLimitsGroup group, LimitType limitType, LoadingLimits old) {
+        if (old == null) {
+            switch (limitType) {
+                case CURRENT -> group.removeCurrentLimits();
+                case ACTIVE_POWER -> group.removeActivePowerLimits();
+                default -> group.removeApparentPowerLimits();
+            }
+        } else {
+            switch (old) {
+                case CurrentLimits limits -> group.newCurrentLimits(limits).add();
+                case ActivePowerLimits limits -> group.newActivePowerLimits(limits).add();
+                default -> group.newApparentPowerLimits((ApparentPowerLimits) old).add();
+            }
+        }
+    }
+
+    // The given component of an old value that is a record of iidm-impl
+    private static Object component(Object oldValue, String name) {
+        Object value = null;
+        boolean found = false;
+        if (oldValue instanceof Record oldRecord) {
+            for (RecordComponent recordComponent : oldRecord.getClass().getRecordComponents()) {
+                if (recordComponent.getName().equals(name)) {
+                    value = invoke(recordComponent, oldRecord);
+                    found = true;
+                }
+            }
+        }
+        if (!found) {
+            throw new IllegalArgumentException("No component " + name + " in " + oldValue);
+        }
+        return value;
+    }
+
+    private static Object invoke(RecordComponent recordComponent, Record oldRecord) {
+        try {
+            return recordComponent.getAccessor().invoke(oldRecord);
+        } catch (IllegalAccessException | InvocationTargetException e) {
+            throw new IllegalArgumentException(e);
+        }
     }
 
     private static double asDouble(Object value) {

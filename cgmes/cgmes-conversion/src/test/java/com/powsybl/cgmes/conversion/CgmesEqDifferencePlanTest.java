@@ -24,7 +24,6 @@ import com.powsybl.cgmes.model.statement.CgmesObjectChange;
 import com.powsybl.cgmes.model.statement.CgmesProperty;
 import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.commons.PowsyblException;
-import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.CurrentLimits;
 import com.powsybl.iidm.network.Line;
@@ -309,25 +308,11 @@ class CgmesEqDifferencePlanTest {
             + "(docs/grid_exchange_formats/cgmes/export.md).", e.getMessage());
     }
 
-    @Test
-    void applyOfAnEqDifferenceIsRefused() {
-        Network receiver = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
-        Network sender = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
-        CgmesDifferenceModel difference = write(sender, record(sender, n -> n.getLine(LINE_1).setR(4.0)));
-        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(receiver, difference, FAIL);
-
-        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(receiver, plan, ReportNode.NO_OP));
-
-        assertEquals("The difference model " + difference.header().getId()
-            + " can not be imported: the apply supports only an SSH difference model, not an EQ difference model", e.getMessage());
-        assertEquals(3.0, receiver.getLine(LINE_1).getR());
-    }
-
     /**
      * A network of the factory, with the CIM version, the topology kind and the EQ model in its metadata, and current limits on the side 2
      * of the transformer NGEN_NHV1 if the network has it.
      */
-    private static Network network(Supplier<Network> factory, int cimVersion, CgmesTopologyKind topologyKind) {
+    static Network network(Supplier<Network> factory, int cimVersion, CgmesTopologyKind topologyKind) {
         Network network = factory.get();
         TwoWindingsTransformer twt = network.getTwoWindingsTransformer("NGEN_NHV1");
         if (twt != null && twt.getCurrentLimits2().isEmpty()) {
@@ -350,7 +335,7 @@ class CgmesEqDifferencePlanTest {
         return CgmesNamespace.getCim(new CgmesExportContext(network).getCimVersion()).getProfileUri("EQ");
     }
 
-    private static List<NetworkEvent> record(Network network, Consumer<Network> changes) {
+    static List<NetworkEvent> record(Network network, Consumer<Network> changes) {
         NetworkEventRecorder recorder = new NetworkEventRecorder();
         network.addListener(recorder);
         changes.accept(network);
@@ -361,7 +346,7 @@ class CgmesEqDifferencePlanTest {
     /**
      * Write the EQ difference of the events, and read it.
      */
-    private static CgmesDifferenceModel write(Network network, List<NetworkEvent> events) {
+    static CgmesDifferenceModel write(Network network, List<NetworkEvent> events) {
         CgmesExportContext context = new CgmesExportContext(network).setEqDifferenceEvents(events, FAIL);
         CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.EQUIPMENT, context, true, true);
         model.addSupersedes(EQ_MODEL_ID);
@@ -415,18 +400,18 @@ class CgmesEqDifferencePlanTest {
         return withoutUnderscore;
     }
 
-    private static CurrentLimits currentLimits1(Line line) {
+    static CurrentLimits currentLimits1(Line line) {
         return line.getCurrentLimits1().orElseThrow();
     }
 
-    private static CurrentLimits currentLimits2(Line line) {
+    static CurrentLimits currentLimits2(Line line) {
         return line.getCurrentLimits2().orElseThrow();
     }
 
     /**
      * A new limits object for the side 2 of the line NHV1_NHV2_1, with a new duration instead of 600 s.
      */
-    private static void newDuration(Network network, int duration) {
+    static void newDuration(Network network, int duration) {
         network.getLine(LINE_1).getSelectedOperationalLimitsGroup2().orElseThrow().newCurrentLimits()
             .setPermanentLimit(1100)
             .beginTemporaryLimit().setName("10'").setAcceptableDuration(duration).setValue(1200.0).endTemporaryLimit()

@@ -33,12 +33,12 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.test.PowsyblTestReportResourceBundle;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Identifiable;
-import com.powsybl.iidm.network.Line;
 import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.NetworkEventRecorder;
 import com.powsybl.iidm.network.NetworkListener;
 import com.powsybl.iidm.network.TopologyKind;
+import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.events.UpdateNetworkEvent;
 import com.powsybl.iidm.network.extensions.ActivePowerControlAdder;
@@ -813,18 +813,18 @@ class CgmesDifferenceImportTest {
     }
 
     /**
-     * A listener changes a line resistance during the update: this change has no undo.
+     * A listener changes a rated voltage of a transformer during the update: this change has no undo.
      */
     @Test
     void failedUndoIsASuppressedException() {
         CgmesDifferencePlan plan = CgmesDifferenceImport.plan(network, loadAndTapStepDifference("2"), FAIL);
         ReportNode failingReportNode = CgmesTestModels.failingReportNode(new PowsyblException("Failure in the update"));
-        Line line = network.getLines().iterator().next();
+        TwoWindingsTransformer twt = network.getTwoWindingsTransformers().iterator().next();
         network.addListener(new NetworkListener() {
             @Override
             public void onUpdate(Identifiable<?> identifiable, String attribute, String variantId, Object oldValue, Object newValue) {
                 if (identifiable == load && "p0".equals(attribute)) {
-                    line.setR(line.getR() + 1.0);
+                    twt.setRatedU1(twt.getRatedU1() + 1.0);
                 }
             }
         });
@@ -833,7 +833,7 @@ class CgmesDifferenceImportTest {
 
         assertTrue(e.getMessage().contains("the SSH update fails"), e.getMessage());
         assertEquals(1, e.getSuppressed().length);
-        assertTrue(e.getSuppressed()[0].getMessage().startsWith("The SSH update can not be undone: the event UpdateNetworkEvent[id=" + line.getId() + ", attribute=r"),
+        assertTrue(e.getSuppressed()[0].getMessage().startsWith("The update can not be undone: the event UpdateNetworkEvent[id=" + twt.getId() + ", attribute=ratedU1"),
             e.getSuppressed()[0].getMessage());
     }
 

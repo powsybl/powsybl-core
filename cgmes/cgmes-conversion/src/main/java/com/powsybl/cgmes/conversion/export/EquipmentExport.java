@@ -1931,12 +1931,12 @@ public final class EquipmentExport {
         }
     }
 
-    private static Collection<OperationalLimitsGroup> exportedLimitsGroups(Branch<?> branch, TwoSides side, CgmesExportContext context) {
+    static Collection<OperationalLimitsGroup> exportedLimitsGroups(Branch<?> branch, TwoSides side, CgmesExportContext context) {
         Collection<OperationalLimitsGroup> allLimitsGroups = side == TwoSides.ONE ? branch.getOperationalLimitsGroups1() : branch.getOperationalLimitsGroups2();
         return context.isExportAllLimitsGroup() ? allLimitsGroups : branch.getAllSelectedOperationalLimitsGroups(side);
     }
 
-    private static Collection<OperationalLimitsGroup> exportedLimitsGroups(FlowsLimitsHolder holder, CgmesExportContext context) {
+    static Collection<OperationalLimitsGroup> exportedLimitsGroups(FlowsLimitsHolder holder, CgmesExportContext context) {
         return context.isExportAllLimitsGroup() ? holder.getOperationalLimitsGroups() : holder.getAllSelectedOperationalLimitsGroups();
     }
 
@@ -1992,11 +1992,11 @@ public final class EquipmentExport {
         }
     }
 
-    private static boolean isExportedLoadingLimits(LoadingLimits limits, CgmesExportContext context) {
+    static boolean isExportedLoadingLimits(LoadingLimits limits, CgmesExportContext context) {
         return limits instanceof CurrentLimits || !context.isCim16BusBranchExport();
     }
 
-    private static String operationalLimitSetId(OperationalLimitsGroup limitsGroup, String terminalId, CgmesExportContext context) {
+    static String operationalLimitSetId(OperationalLimitsGroup limitsGroup, String terminalId, CgmesExportContext context) {
         String operationalLimitSetId;
         if (limitsGroup.hasProperty(PROPERTY_OPERATIONAL_LIMIT_SET_RDFID)) {
             operationalLimitSetId = limitsGroup.getProperty(PROPERTY_OPERATIONAL_LIMIT_SET_RDFID);

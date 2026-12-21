@@ -245,13 +245,13 @@ class SshUpdateUndoTest {
         Network network = EurostagTutorialExample1Factory.create();
         Load load = network.getLoad("LOAD");
         SshUpdateUndo undo = SshUpdateUndo.start(network);
-        network.getLine("NHV1_NHV2_1").setR(5.0);
+        network.getTwoWindingsTransformer("NGEN_NHV1").setRatedU1(25.0);
         load.setP0(610.0);
         undo.stop();
 
         PowsyblException e = assertThrows(PowsyblException.class, undo::undo);
 
-        assertTrue(e.getMessage().startsWith("The SSH update can not be undone: the event UpdateNetworkEvent[id=NHV1_NHV2_1, attribute=r"), e.getMessage());
+        assertTrue(e.getMessage().startsWith("The update can not be undone: the event UpdateNetworkEvent[id=NGEN_NHV1, attribute=ratedU1"), e.getMessage());
         assertEquals(610.0, load.getP0());
     }
 
