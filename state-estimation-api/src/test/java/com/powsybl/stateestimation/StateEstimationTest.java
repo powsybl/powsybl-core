@@ -14,6 +14,7 @@ import com.powsybl.commons.test.PowsyblTestReportResourceBundle;
 import com.powsybl.iidm.network.Branch;
 import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.extensions.ObservabilityArea;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -325,6 +326,43 @@ class StateEstimationTest {
                 .getBusView().getBus(StateEstimationProviderMock.BUS_ID);
         assertEquals(StateEstimationProviderMock.ESTIMATED_V, bus.getV(), 1e-12);
         assertEquals(StateEstimationProviderMock.ESTIMATED_ANGLE, bus.getAngle(), 1e-12);
+    }
+
+    @Test
+    void writesObservabilityToTheIidmExtensions() {
+        ObservabilityResult observability = StateEstimation.analyseObservability(network);
+        StateEstimationResult estimate = StateEstimation.estimate(network);
+
+        StateEstimation.writeObservabilityToNetwork(network, observability, estimate);
+
+        ObservabilityArea.AreaCharacteristics area = network.getVoltageLevel(StateEstimationProviderMock.VOLTAGE_LEVEL_ID)
+                .getExtension(ObservabilityArea.class)
+                .getBusView().getObservabilityArea(StateEstimationProviderMock.BUS_ID);
+        assertEquals(0, area.getAreaNumber());
+        assertEquals(ObservabilityArea.ObservabilityStatus.OBSERVABLE, area.getStatus());
+    }
+
+    @Test
+    void passesTheNamedVariantToTheObservabilityWrite() {
+        network.getVariantManager().cloneVariant(network.getVariantManager().getWorkingVariantId(), "snapshot");
+        ObservabilityResult observability = StateEstimation.analyseObservability(network);
+        StateEstimationResult estimate = StateEstimation.estimate(network);
+
+        StateEstimation.writeObservabilityToNetwork(network, "snapshot", observability, estimate);
+
+        assertEquals("snapshot", StateEstimationProviderMock.getLastWorkingVariantId());
+    }
+
+    @Test
+    void refusesToWriteObservabilityWhenAnArgumentIsNull() {
+        StateEstimation.Runner runner = StateEstimation.find();
+        ObservabilityResult observability = StateEstimation.analyseObservability(network);
+        StateEstimationResult estimate = StateEstimation.estimate(network);
+
+        assertThrows(NullPointerException.class, () -> runner.writeObservabilityToNetwork(null, observability, estimate));
+        assertThrows(NullPointerException.class, () -> runner.writeObservabilityToNetwork(network, null, estimate));
+        assertThrows(NullPointerException.class, () -> runner.writeObservabilityToNetwork(network, observability, null));
+        assertThrows(NullPointerException.class, () -> runner.writeObservabilityToNetwork(network, null, observability, estimate));
     }
 
     @Test

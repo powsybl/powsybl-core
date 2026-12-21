@@ -99,7 +99,19 @@ estimated angle has no entry to go in.
 Angle is half of what a state estimation computes, and the `isObservable()` boolean on the same
 extensions is documented as covering it, so the boolean answers for four quantities while the
 entries describe three. Adding a fourth value here would put this API out of step with the
-extensions a provider publishes to, so the two should change together if they change.
+extensions that `writeObservabilityToNetwork` writes to, so the two should change together if
+they change.
+
+## A redundancy flag is written only with a standard deviation
+
+An `ObservabilityQuality` of the IIDM observability extensions requires a standard deviation.
+`writeObservabilityToNetwork` therefore writes the redundancy flag of a quantity only when it also
+writes a standard deviation for that quantity. The standard deviation is read from the accuracies
+of the estimate.
+
+The `ObservabilityResult` contains every redundancy flag, so a caller that needs all of them reads
+the result. An implementation can also report an accuracy for each quantity that has a redundancy
+flag.
 
 ## Observability recovery
 
@@ -110,18 +122,3 @@ missing data.
 Which substitution is appropriate differs between operators, so it stays in the caller's code,
 next to the bad data loop above. A per voltage level IIDM extension has been proposed for
 recording which method applies where.
-
-## Observability is not written to the network
-
-`writeResultsToNetwork` puts the estimated voltages onto the buses and the flows onto the
-terminals. Nothing puts an `ObservabilityResult` onto the IIDM observability extensions.
-
-The two models line up for it. `QuantityRedundancy` and `QuantityAccuracy` carry between them
-what `ObservabilityQuality` holds, `IslandStatus` has the same three values as
-`ObservabilityArea.ObservabilityStatus`, and `ObservabilityAreaAdder` takes a bus view bus id,
-which is what `ObservableIsland` holds. So a `writeObservabilityToNetwork` would be a mapping
-rather than a computation. It would take the estimate along with the observability result, since
-the extensions set a redundancy flag only together with a standard deviation.
-
-Adding it is a default method, plus a `run` that calls `analyseObservability`, `estimate` and the
-two writes, and a dependency on `iidm-extensions`. Nothing already in the API would change.

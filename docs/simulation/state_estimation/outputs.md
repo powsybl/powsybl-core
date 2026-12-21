@@ -143,12 +143,12 @@ is compared against the absolute value, so a measurement above
 `QuantityAccuracy` says how tightly the measurements determined one quantity of one element. The
 redundancy half of the same question is on [ObservabilityResult](#observabilityresult):
 
-| Attribute         | Type                 | Unit           | Required | Default value  | Description                                   |
-|-------------------|----------------------|----------------|----------|----------------|-----------------------------------------------|
-| elementId         | String               | -              | yes      | -              | The bus, injection or branch                  |
-| quantity          | Quantity             | -              | yes      | -              | `ACTIVE_POWER`, `REACTIVE_POWER` or `VOLTAGE` |
-| side              | Optional<ThreeSides> | -              | no       | Empty optional | The branch side, always empty for a voltage   |
-| standardDeviation | double               | MW, MVar or kV | yes      | -              | The standard deviation of the estimate        |
+| Attribute         | Type                 | Unit           | Required | Default value  | Description                                                           |
+|-------------------|----------------------|----------------|----------|----------------|-----------------------------------------------------------------------|
+| elementId         | String               | -              | yes      | -              | The bus, injection or branch                                          |
+| quantity          | Quantity             | -              | yes      | -              | `ACTIVE_POWER`, `REACTIVE_POWER` or `VOLTAGE`                         |
+| side              | Optional<ThreeSides> | -              | no       | Empty optional | The branch side, empty for an injection, a boundary line or a voltage |
+| standardDeviation | double               | MW, MVar or kV | yes      | -              | The standard deviation of the estimate                                |
 
 An implementation that computes no accuracies returns an empty list.
 
@@ -156,8 +156,8 @@ An implementation that computes no accuracies returns an empty list.
 
 Computed from measurement placement and topology, so it is available whether or not an estimation
 converged. The vocabulary follows the IIDM
-[observability](../../grid_model/extensions.md#observability-area) extensions, so a provider can
-publish the same information onto the network without translating it first.
+[observability](../../grid_model/extensions.md#observability-area) extensions.
+`writeObservabilityToNetwork`, described at the end of this section, writes the result to them.
 
 | Attribute              | Type                       | Unit | Required | Default value | Description                                  |
 |------------------------|----------------------------|------|----------|---------------|----------------------------------------------|
@@ -196,15 +196,45 @@ for a branch:
 deviation it also holds describes an estimate, so it is on
 [StateEstimationResult](#stateestimationresult) as `QuantityAccuracy`:
 
-| Attribute | Type                 | Unit | Required | Default value  | Description                                    |
-|-----------|----------------------|------|----------|----------------|------------------------------------------------|
-| quantity  | Quantity             | -    | yes      | -              | `ACTIVE_POWER`, `REACTIVE_POWER` or `VOLTAGE`  |
-| side      | Optional<ThreeSides> | -    | no       | Empty optional | The branch side, always empty for a voltage    |
-| redundant | Optional<Boolean>    | -    | no       | Empty optional | Whether anything else determines this quantity |
+| Attribute | Type                 | Unit | Required | Default value  | Description                                                           |
+|-----------|----------------------|------|----------|----------------|-----------------------------------------------------------------------|
+| quantity  | Quantity             | -    | yes      | -              | `ACTIVE_POWER`, `REACTIVE_POWER` or `VOLTAGE`                         |
+| side      | Optional<ThreeSides> | -    | no       | Empty optional | The branch side, empty for an injection, a boundary line or a voltage |
+| redundant | Optional<Boolean>    | -    | no       | Empty optional | Whether anything else determines this quantity                        |
 
 An empty `redundant` means the analysis did not establish it. `false` means the quantity is
 critical: losing the measurement behind it would leave a region unobservable, and an error in it
 cannot be detected.
+
+`writeObservabilityToNetwork` writes the result to the IIDM observability extensions. It also
+takes an estimate, because the extensions store a standard deviation for each quantity:
+
+```java
+ObservabilityResult observability = StateEstimation.analyseObservability(network);
+StateEstimationResult estimate = StateEstimation.estimate(network);
+StateEstimation.writeObservabilityToNetwork(network, observability, estimate);
+```
+
+The call first removes every observability extension of the network. It then adds:
+
+- an `ObservabilityArea` to each voltage level that has a bus in an island;
+- an `InjectionObservability` to each injection of the result;
+- a `BranchObservability` to each branch of the result.
+
+The standard deviation of a quantity is read from its `QuantityAccuracy`. When an injection has no
+voltage accuracy, the voltage accuracy of its bus is used. The redundancy flag of a quantity
+without a standard deviation is not written, see
+[limitations](limitations.md#a-redundancy-flag-is-written-only-with-a-standard-deviation). An
+estimate without accuracies is accepted, for example the result of a failed estimation. The call
+then writes the islands and the observable flags only.
+
+A voltage level can have a bus that is in no island, for example a bus outside the components
+that were analyzed. Its `ObservabilityArea` then contains the other buses only, and
+`isConsistentWithTopology()` returns `false` for it.
+
+The extensions are shared by every variant of the network. They describe the topology of the
+variant that was used in the last call. The write is always an explicit call: the parameter
+[writeResultsToNetwork](parameters.md#param-se-write-results-to-network) does not request it.
 
 ## BadDataResult
 

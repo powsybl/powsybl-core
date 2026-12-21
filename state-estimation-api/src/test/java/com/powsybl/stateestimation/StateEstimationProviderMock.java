@@ -104,6 +104,13 @@ public class StateEstimationProviderMock implements StateEstimationProvider {
         return CompletableFuture.completedFuture(badData(estimate, runParameters));
     }
 
+    @Override
+    public void writeObservabilityToNetwork(Network network, String workingVariantId,
+                                            ObservabilityResult observability, StateEstimationResult estimate) {
+        lastWorkingVariantId = workingVariantId;
+        StateEstimationProvider.super.writeObservabilityToNetwork(network, workingVariantId, observability, estimate);
+    }
+
     /** Clears the recorded arguments between tests, since the provider instance is reused. */
     public static void forget() {
         lastNetwork = null;

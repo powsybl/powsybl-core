@@ -211,8 +211,9 @@ public interface StateEstimationProvider extends Versionable, PlatformConfigName
      * three-winding transformers and injections.</p>
      *
      * <p>This default writes what {@link StateEstimationResult} models. An implementation with more
-     * to publish, such as the IIDM observability extensions or solved tap positions, overrides it
-     * and calls this one first.</p>
+     * to publish, such as solved tap positions, overrides it and calls this one first. An
+     * observability result is written by
+     * {@link #writeObservabilityToNetwork(Network, String, ObservabilityResult, StateEstimationResult)}.</p>
      *
      * <p>The result is only meaningful against the topology it was computed on. Nothing here checks
      * that the topology still matches, so a caller holding an older result is responsible for
@@ -221,9 +222,9 @@ public interface StateEstimationProvider extends Versionable, PlatformConfigName
      * <p>This selects {@code workingVariantId} on the calling thread and puts back whatever was
      * selected before, so two calls on one thread are not safe to interleave. A caller running
      * estimations concurrently gives each its own thread and turns on
-     * {@link VariantManager#allowVariantMultiThreadAccess(boolean)}. In that mode a thread may have
-     * nothing selected yet, in which case there is nothing to put back and none is left
-     * selected.</p>
+     * {@link VariantManager#allowVariantMultiThreadAccess(boolean)}. In that mode the previous
+     * variant is not selected again, so {@code workingVariantId} stays selected on the calling
+     * thread.</p>
      *
      * @param network the network to write into
      * @param workingVariantId the identifier of the variant the result was computed against
@@ -234,31 +235,55 @@ public interface StateEstimationProvider extends Versionable, PlatformConfigName
         Objects.requireNonNull(workingVariantId);
         Objects.requireNonNull(result);
 
+        runOnVariant(network, workingVariantId, () -> writeResults(network, result));
+    }
+
+    /**
+     * Writes an observability result to the IIDM observability extensions of the network.
+     *
+     * <p>The method first removes every observability extension of the network, so that the
+     * extensions describe this result only. It then adds:</p>
+     * <ul>
+     *   <li>an {@code ObservabilityArea} to each voltage level that has a bus in an island;</li>
+     *   <li>an {@code InjectionObservability} to each injection of the observability result;</li>
+     *   <li>a {@code BranchObservability} to each branch of the observability result.</li>
+     * </ul>
+     *
+     * <p>For a result with the status {@code FAILED}, nothing is added. A bus of an island is
+     * skipped when the bus view does not contain it. An element of the result is skipped when it
+     * is neither an injection nor a branch of the network, for example a three-winding
+     * transformer.</p>
+     *
+     * <p>The variant {@code workingVariantId} is selected on the calling thread in the same way as
+     * in {@link #writeResultsToNetwork(Network, String, StateEstimationResult)}. The extensions are
+     * shared by every variant of the network, so two calls on the same network must not run at the
+     * same time, even when they name different variants.</p>
+     *
+     * @param network the network to write into
+     * @param workingVariantId the identifier of the variant the results were computed against
+     * @param observability the observability result to write
+     * @param estimate the estimate computed from the same measurements, which provides the standard deviations
+     */
+    default void writeObservabilityToNetwork(Network network, String workingVariantId,
+                                             ObservabilityResult observability, StateEstimationResult estimate) {
+        Objects.requireNonNull(network);
+        Objects.requireNonNull(workingVariantId);
+        Objects.requireNonNull(observability);
+        Objects.requireNonNull(estimate);
+
+        runOnVariant(network, workingVariantId, () -> ObservabilityExtensionsWriter.write(network, observability, estimate));
+    }
+
+    /**
+     * Runs a write with {@code workingVariantId} selected on the calling thread. It then selects
+     * the previous variant again, when {@link #selectedVariantId(VariantManager)} returned one.
+     */
+    private static void runOnVariant(Network network, String workingVariantId, Runnable write) {
         VariantManager variantManager = network.getVariantManager();
         String previousVariantId = selectedVariantId(variantManager);
         variantManager.setWorkingVariant(workingVariantId);
         try {
-            Networks.unsetSolvedValues(network);
-            for (StateEstimationResult.BusResult busResult : result.getBusResults()) {
-                findBus(network, busResult).ifPresent(bus -> bus.setV(busResult.getV())
-                        .setAngle(busResult.getAngle()));
-            }
-            for (StateEstimationResult.BranchResult branchResult : result.getBranchResults()) {
-                writeBranchResult(network, branchResult);
-            }
-            for (StateEstimationResult.ThreeWindingsTransformerResult twtResult : result.getThreeWindingsTransformerResults()) {
-                ThreeWindingsTransformer twt = network.getThreeWindingsTransformer(twtResult.getThreeWindingsTransformerId());
-                if (twt != null) {
-                    twt.getLeg1().getTerminal().setP(twtResult.getP1()).setQ(twtResult.getQ1());
-                    twt.getLeg2().getTerminal().setP(twtResult.getP2()).setQ(twtResult.getQ2());
-                    twt.getLeg3().getTerminal().setP(twtResult.getP3()).setQ(twtResult.getQ3());
-                }
-            }
-            for (StateEstimationResult.InjectionResult injectionResult : result.getInjectionResults()) {
-                if (network.getIdentifiable(injectionResult.getInjectionId()) instanceof Injection<?> injection) {
-                    injection.getTerminal().setP(injectionResult.getP()).setQ(injectionResult.getQ());
-                }
-            }
+            write.run();
         } finally {
             if (previousVariantId != null) {
                 variantManager.setWorkingVariant(previousVariantId);
@@ -273,6 +298,30 @@ public interface StateEstimationProvider extends Versionable, PlatformConfigName
      */
     private static String selectedVariantId(VariantManager variantManager) {
         return variantManager.isVariantMultiThreadAccessAllowed() ? null : variantManager.getWorkingVariantId();
+    }
+
+    private static void writeResults(Network network, StateEstimationResult result) {
+        Networks.unsetSolvedValues(network);
+        for (StateEstimationResult.BusResult busResult : result.getBusResults()) {
+            findBus(network, busResult).ifPresent(bus -> bus.setV(busResult.getV())
+                    .setAngle(busResult.getAngle()));
+        }
+        for (StateEstimationResult.BranchResult branchResult : result.getBranchResults()) {
+            writeBranchResult(network, branchResult);
+        }
+        for (StateEstimationResult.ThreeWindingsTransformerResult twtResult : result.getThreeWindingsTransformerResults()) {
+            ThreeWindingsTransformer twt = network.getThreeWindingsTransformer(twtResult.getThreeWindingsTransformerId());
+            if (twt != null) {
+                twt.getLeg1().getTerminal().setP(twtResult.getP1()).setQ(twtResult.getQ1());
+                twt.getLeg2().getTerminal().setP(twtResult.getP2()).setQ(twtResult.getQ2());
+                twt.getLeg3().getTerminal().setP(twtResult.getP3()).setQ(twtResult.getQ3());
+            }
+        }
+        for (StateEstimationResult.InjectionResult injectionResult : result.getInjectionResults()) {
+            if (network.getIdentifiable(injectionResult.getInjectionId()) instanceof Injection<?> injection) {
+                injection.getTerminal().setP(injectionResult.getP()).setQ(injectionResult.getQ());
+            }
+        }
     }
 
     /** Writes a branch result, which an unpaired boundary line is also reported as. */

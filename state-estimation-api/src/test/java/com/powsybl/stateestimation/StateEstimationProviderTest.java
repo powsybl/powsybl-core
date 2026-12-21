@@ -15,6 +15,7 @@ import com.powsybl.commons.parameters.Parameter;
 import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
+import com.powsybl.iidm.network.extensions.ObservabilityArea;
 import com.powsybl.iidm.network.test.BoundaryLineNetworkFactory;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.iidm.network.test.ThreeWindingsTransformerNetworkFactory;
@@ -34,6 +35,8 @@ import java.util.concurrent.Executors;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -271,6 +274,26 @@ class StateEstimationProviderTest {
 
         network.getVariantManager().setWorkingVariant(variantId);
         assertEquals(24.5, network.getVoltageLevel("VLGEN").getBusView().getBus(busId).getV(), 1e-12);
+    }
+
+    @Test
+    void theObservabilityWriterLooksUpTheBusesInTheNamedVariant() {
+        Network network = EurostagTutorialExample1Factory.create();
+        String variantId = network.getVariantManager().getWorkingVariantId();
+        network.getVariantManager().cloneVariant(variantId, "snapshot");
+        // in the working variant nothing is connected to the bus of VLLOAD, so the bus view does not contain it
+        network.getLoad("LOAD").getTerminal().disconnect();
+        network.getTwoWindingsTransformer("NHV2_NLOAD").getTerminal2().disconnect();
+        assertNull(network.getVoltageLevel("VLLOAD").getBusView().getBus("VLLOAD_0"));
+        ObservabilityResult observability = new ObservabilityResultImpl(ObservabilityResult.Status.COMPLETED, null,
+                List.of(new ObservabilityResultImpl.ObservableIslandImpl(0, ObservabilityResult.IslandStatus.OBSERVABLE, Set.of("VLLOAD_0"))),
+                List.of());
+
+        bareProvider().writeObservabilityToNetwork(network, "snapshot", observability, StateEstimationResultImpl.failed(variantId));
+
+        assertEquals(variantId, network.getVariantManager().getWorkingVariantId());
+        assertNotNull(network.getVoltageLevel("VLLOAD").getExtension(ObservabilityArea.class),
+                "only the bus view of the named variant contains the bus");
     }
 
     private static String busViewBusId(Network network) {

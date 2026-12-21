@@ -312,6 +312,7 @@ public interface StateEstimationResult extends Extendable<StateEstimationResult>
         /**
          * The branch side, or an empty {@code Optional} for a bus or an injection. Always empty for
          * {@link Quantity#VOLTAGE}, which belongs to a bus rather than to one side of a branch.
+         * Also empty for an unpaired boundary line, which IIDM models as an injection.
          */
         Optional<ThreeSides> getSide();
 

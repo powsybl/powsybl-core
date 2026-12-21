@@ -221,6 +221,39 @@ public final class StateEstimation {
         }
 
         /**
+         * Writes an observability result to the IIDM observability extensions of the network. See
+         * {@link StateEstimationProvider#writeObservabilityToNetwork(Network, String, ObservabilityResult, StateEstimationResult)}
+         * for the extensions that are written.
+         *
+         * @param network the network to write into
+         * @param workingVariantId the identifier of the variant the results were computed against
+         * @param observability the observability result to write
+         * @param estimate the estimate computed from the same measurements, which provides the standard deviations
+         */
+        public void writeObservabilityToNetwork(Network network, String workingVariantId,
+                                                ObservabilityResult observability, StateEstimationResult estimate) {
+            Objects.requireNonNull(network, "Network should not be null");
+            Objects.requireNonNull(workingVariantId, "WorkingVariantId should not be null");
+            Objects.requireNonNull(observability, "ObservabilityResult should not be null");
+            Objects.requireNonNull(estimate, "StateEstimationResult should not be null");
+            provider.writeObservabilityToNetwork(network, workingVariantId, observability, estimate);
+        }
+
+        /**
+         * Writes an observability result to the IIDM observability extensions of the network. The
+         * bus identifiers of the islands are looked up in the working variant of the network.
+         *
+         * @param network the network to write into
+         * @param observability the observability result to write
+         * @param estimate the estimate computed from the same measurements, which provides the standard deviations
+         */
+        public void writeObservabilityToNetwork(Network network, ObservabilityResult observability,
+                                                StateEstimationResult estimate) {
+            Objects.requireNonNull(network, "Network should not be null");
+            writeObservabilityToNetwork(network, network.getVariantManager().getWorkingVariantId(), observability, estimate);
+        }
+
+        /**
          * Whether the implementation can honor the given parameters.
          *
          * @param runParameters the run parameters
@@ -380,6 +413,33 @@ public final class StateEstimation {
      */
     public static void writeResultsToNetwork(Network network, String workingVariantId, StateEstimationResult result) {
         find().writeResultsToNetwork(network, workingVariantId, result);
+    }
+
+    /**
+     * Runs {@link Runner#writeObservabilityToNetwork(Network, ObservabilityResult, StateEstimationResult)}
+     * on the default implementation.
+     *
+     * @param network the network to write into
+     * @param observability the observability result to write
+     * @param estimate the estimate computed from the same measurements, which provides the standard deviations
+     */
+    public static void writeObservabilityToNetwork(Network network, ObservabilityResult observability,
+                                                   StateEstimationResult estimate) {
+        find().writeObservabilityToNetwork(network, observability, estimate);
+    }
+
+    /**
+     * Runs {@link Runner#writeObservabilityToNetwork(Network, String, ObservabilityResult, StateEstimationResult)}
+     * on the default implementation.
+     *
+     * @param network the network to write into
+     * @param workingVariantId the identifier of the variant the results were computed against
+     * @param observability the observability result to write
+     * @param estimate the estimate computed from the same measurements, which provides the standard deviations
+     */
+    public static void writeObservabilityToNetwork(Network network, String workingVariantId,
+                                                   ObservabilityResult observability, StateEstimationResult estimate) {
+        find().writeObservabilityToNetwork(network, workingVariantId, observability, estimate);
     }
 
     /**
