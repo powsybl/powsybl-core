@@ -1422,7 +1422,8 @@ public final class ValidationUtil {
 
     private static ValidationLevel checkLoadingLimits(Validable validable, LoadingLimits limits, ValidationLevel validationLevel,
                                                       ActionOnError actionOnError, ReportNode reportNode) {
-        return ValidationLevel.min(validationLevel, checkLoadingLimits(validable, limits.getPermanentLimit(), limits.getPermanentLimitName(),
+        double permanentLimit = limits.getDetectionKind() == DetectionKind.HIGH ? limits.getPermanentLimit() : Double.NaN;
+        return ValidationLevel.min(validationLevel, checkLoadingLimits(validable, permanentLimit, limits.getPermanentLimitName(),
             limits.getDetectionKind(), limits.getTemporaryLimits(), actionOnError, reportNode));
     }
 

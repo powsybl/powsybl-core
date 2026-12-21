@@ -164,6 +164,8 @@ public interface CgmesObjectReference {
         SUB_GEOGRAPHICAL_REGION("SGR"),
         SUB_LOAD_AREA("SLA"),
         TATL("TATL"),
+        TC("TC"),
+        TCT("TCT"),
         TERMINAL("T"),
         TIE_FLOW("TF"),
         TOPOLOGICAL_ISLAND("TI"),

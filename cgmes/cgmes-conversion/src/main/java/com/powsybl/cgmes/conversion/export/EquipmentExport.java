@@ -12,6 +12,7 @@ import com.powsybl.cgmes.conversion.CgmesReports;
 import com.powsybl.cgmes.conversion.elements.dc.DCEquipment;
 import com.powsybl.cgmes.conversion.export.CgmesExportUtil.DCConverterUnit;
 import com.powsybl.cgmes.conversion.export.elements.*;
+import com.powsybl.cgmes.conversion.naming.CgmesObjectReference;
 import com.powsybl.cgmes.conversion.naming.NamingStrategy;
 import com.powsybl.cgmes.extensions.Source;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
@@ -1353,8 +1354,9 @@ public final class EquipmentExport {
         } else {
             limitsGroups1.addAll(branch.getAllSelectedOperationalLimitsGroups(TwoSides.ONE));
         }
+        Set<String> writtenLimitSets1 = new HashSet<>();
         for (OperationalLimitsGroup limitsGroup : limitsGroups1) {
-            writeLimitsGroup(limitsGroup, terminalId1, cimNamespace, euNamespace, exportedLimitTypes, writer, context);
+            writeLimitsGroup(limitsGroup, terminalId1, cimNamespace, euNamespace, exportedLimitTypes, writtenLimitSets1, writer, context);
         }
 
         Collection<OperationalLimitsGroup> limitsGroups2 = new ArrayList<>();
@@ -1363,8 +1365,9 @@ public final class EquipmentExport {
         } else {
             limitsGroups2.addAll(branch.getAllSelectedOperationalLimitsGroups(TwoSides.TWO));
         }
+        Set<String> writtenLimitSets2 = new HashSet<>();
         for (OperationalLimitsGroup limitsGroup : limitsGroups2) {
-            writeLimitsGroup(limitsGroup, terminalId2, cimNamespace, euNamespace, exportedLimitTypes, writer, context);
+            writeLimitsGroup(limitsGroup, terminalId2, cimNamespace, euNamespace, exportedLimitTypes, writtenLimitSets2, writer, context);
         }
     }
 
@@ -1376,14 +1379,19 @@ public final class EquipmentExport {
         } else {
             limitsGroups.addAll(holder.getAllSelectedOperationalLimitsGroups());
         }
+        Set<String> writtenLimitSets = new HashSet<>();
         for (OperationalLimitsGroup limitsGroup : limitsGroups) {
-            writeLimitsGroup(limitsGroup, terminalId, cimNamespace, euNamespace, exportedLimitTypes, writer, context);
+            writeLimitsGroup(limitsGroup, terminalId, cimNamespace, euNamespace, exportedLimitTypes, writtenLimitSets, writer, context);
         }
     }
 
+    // Write the limits group as an OperationalLimitSet.
+    // Tripping current limits may share the CGMES ID of the OperationalLimitSet
+    // containing the overload limits, so each OperationalLimitSet must be written only once.
+    // writtenLimitSets tracks the IDs of OperationalLimitSets that have already been written.
     private static void writeLimitsGroup(OperationalLimitsGroup limitsGroup, String terminalId, String cimNamespace,
-                                         String euNamespace, Set<String> exportedLimitTypes, XMLStreamWriter writer,
-                                         CgmesExportContext context) throws XMLStreamException {
+                                         String euNamespace, Set<String> exportedLimitTypes, Set<String> writtenLimitSets,
+                                         XMLStreamWriter writer, CgmesExportContext context) throws XMLStreamException {
         if (limitsGroup.getCurrentLimits().isEmpty() && context.isCim16BusBranchExport()) {
             // In CIM16, ActivePowerLimit and ApparentPowerLimit are part of EquipmentOperation profile
             return;
@@ -1402,7 +1410,9 @@ public final class EquipmentExport {
         } else {
             operationalLimitSetName = limitsGroup.getId();
         }
-        OperationalLimitSetEq.write(operationalLimitSetId, operationalLimitSetName, terminalId, cimNamespace, writer, context);
+        if (writtenLimitSets.add(operationalLimitSetId)) {
+            OperationalLimitSetEq.write(operationalLimitSetId, operationalLimitSetName, terminalId, cimNamespace, writer, context);
+        }
 
         // Write the OperationalLimit objects
         Optional<ActivePowerLimits> activePowerLimits = limitsGroup.getActivePowerLimits();
@@ -1423,6 +1433,11 @@ public final class EquipmentExport {
                                            Set<String> exportedLimitTypes, XMLStreamWriter writer, CgmesExportContext context) throws XMLStreamException {
         if (!(limits instanceof CurrentLimits) && context.isCim16BusBranchExport()) {
             // In CIM16, ActivePowerLimit and ApparentPowerLimit are part of EquipmentOperation profile
+            return;
+        }
+
+        if (limits instanceof CurrentLimits && limits.getDetectionKind() == DetectionKind.LOW) {
+            writeTrippingCurrentLimits(limits, cimNamespace, euNamespace, operationalLimitSetId, exportedLimitTypes, writer, context);
             return;
         }
 
@@ -1458,6 +1473,43 @@ public final class EquipmentExport {
                 LoadingLimitEq.write(operationalLimitId, className, temporaryLimitName, temporaryLimit.getValue(), operationalLimitTypeId, operationalLimitSetId, cimNamespace, writer, context);
             }
         }
+    }
+
+    // Write low loading limits. Only tripping current limits (TC/TCT) imported from CGMES are supported.
+    // TC limits must have an acceptable duration of 0, while TCT limits can have any acceptable duration
+    // (a non-zero duration represents a protection delay). Other low loading limits are skipped.
+    private static void writeTrippingCurrentLimits(LoadingLimits limits, String cimNamespace, String euNamespace, String operationalLimitSetId,
+                                                   Set<String> exportedLimitTypes, XMLStreamWriter writer, CgmesExportContext context) throws XMLStreamException {
+        String className = loadingLimitClassName(limits);
+        for (LoadingLimits.TemporaryLimit temporaryLimit : limits.getTemporaryLimits()) {
+            int acceptableDuration = temporaryLimit.getAcceptableDuration();
+            boolean delayed = acceptableDuration != 0;
+            CgmesObjectReference.Part limitTypePart = delayed ? TCT : TC;
+
+            String limitTypeName = delayed ? limitTypePart + " " + acceptableDuration : limitTypePart.toString();
+
+            // Write the tripping current limit type (if not already written)
+            String operationalLimitTypeId = delayed
+                    ? context.getNamingStrategy().getCgmesId(limitTypePart, ref(acceptableDuration), OPERATIONAL_LIMIT_TYPE, ref(context.getNetwork()))
+                    : context.getNamingStrategy().getCgmesId(limitTypePart, OPERATIONAL_LIMIT_TYPE, ref(context.getNetwork()));
+            if (!exportedLimitTypes.contains(operationalLimitTypeId)) {
+                OperationalLimitTypeEq.writeTrippingCurrent(operationalLimitTypeId, limitTypeName, getLimitTypeKind(delayed), acceptableDuration,
+                        cimNamespace, euNamespace, writer, context);
+                exportedLimitTypes.add(operationalLimitTypeId);
+            }
+
+            // Write the tripping current limit
+            String operationalLimitId = delayed
+                    ? context.getNamingStrategy().getCgmesId(ref(operationalLimitSetId), ref(className), limitTypePart, ref(acceptableDuration), OPERATIONAL_LIMIT_VALUE)
+                    : context.getNamingStrategy().getCgmesId(ref(operationalLimitSetId), ref(className), limitTypePart, OPERATIONAL_LIMIT_VALUE);
+            String limitName = temporaryLimit.getName().isEmpty() ? limitTypeName : temporaryLimit.getName();
+            LoadingLimitEq.write(operationalLimitId, className, limitName, temporaryLimit.getValue(), operationalLimitTypeId,
+                    operationalLimitSetId, cimNamespace, writer, context);
+        }
+    }
+
+    private static String getLimitTypeKind(boolean delayed) {
+        return delayed ? "tct" : "tc";
     }
 
     private static void writeHvdcLines(Network network, String cimNamespace, XMLStreamWriter writer, CgmesExportContext context) throws XMLStreamException {
