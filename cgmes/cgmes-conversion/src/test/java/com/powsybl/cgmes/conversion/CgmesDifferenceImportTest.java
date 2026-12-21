@@ -56,6 +56,8 @@ class CgmesDifferenceImportTest {
     private static final String DIFFERENCE_ID = "urn:uuid:difference";
     private static final String P = "EnergyConsumer.p";
     private static final String Q = "EnergyConsumer.q";
+    private static final String DISCRETE = "RegulatingControl.discrete";
+    private static final String DEADBAND = "RegulatingControl.targetDeadband";
     private static final String UNSUPPORTED = "The difference model can not be imported: ";
 
     private Network network;
@@ -485,6 +487,32 @@ class CgmesDifferenceImportTest {
         List<CgmesStatement> forward = List.of(literal(subject, P, "610"));
         assertUnsupported(difference(reverse, forward),
             "the value " + value(loadObject, P) + " of EnergyConsumer " + subject + " " + P + " is a resource, but the export writes a literal");
+    }
+
+    @Test
+    void propertyThatTheUpdateDoesNotReadIsLeftOut() {
+        CgmesObject control = currentObject(network, network.getGenerator("GEN"), "RegulatingControl");
+        String subject = control.subject();
+        // The reverse values are not the values of the network, but the update does not read these properties: no conflict
+        CgmesDifferenceModel notRead = difference(
+            List.of(literal(subject, DISCRETE, "true"), literal(subject, DEADBAND, "0.5")),
+            List.of(literal(subject, DISCRETE, "true"), literal(subject, DEADBAND, "1")));
+
+        assertTrue(CgmesDifferenceImport.plan(network, notRead, FAIL).changes().isEmpty());
+    }
+
+    @Test
+    void deadbandOfADiscreteControlIsKept() {
+        CgmesObject control = currentObject(network, network.getTwoWindingsTransformer("NHV2_NLOAD"), "TapChangerControl");
+        String subject = control.subject();
+        CgmesDifferenceModel deadband = difference(
+            List.of(literal(subject, DEADBAND, value(control, DEADBAND))),
+            List.of(literal(subject, DEADBAND, "0.5")));
+
+        List<CgmesObjectChange> changes = CgmesDifferenceImport.plan(network, deadband, FAIL).changes();
+
+        assertEquals(1, changes.size());
+        assertEquals("0.5", value(changes.get(0).forward(), DEADBAND));
     }
 
     @Test
