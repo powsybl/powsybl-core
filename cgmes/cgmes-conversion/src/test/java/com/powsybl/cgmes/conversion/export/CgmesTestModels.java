@@ -7,6 +7,11 @@
  */
 package com.powsybl.cgmes.conversion.export;
 
+import com.powsybl.cgmes.conversion.CgmesDifferencePlan;
+import com.powsybl.cgmes.model.statement.CgmesObject;
+import com.powsybl.cgmes.model.statement.CgmesObjectChange;
+import com.powsybl.cgmes.model.statement.CgmesProperty;
+import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.report.ReportNodeAdder;
@@ -23,7 +28,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -185,6 +194,29 @@ public final class CgmesTestModels {
         ByteArrayOutputStream os = new ByteArrayOutputStream();
         NetworkSerDe.write(network, os);
         return os.toString(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The target values of the plan that the SSH export of the network does not give after the apply.
+     * The comparison is that of {@link com.powsybl.cgmes.conversion.CgmesDifferenceImport#plan}.
+     */
+    public static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
+        List<CgmesStatement> forward = plan.changes().stream().flatMap(change -> change.forwardStatements().stream()).toList();
+        SshDifferenceStatements currentObjects = SshDifferenceStatements.of(network, List.of(), forward);
+        List<String> mismatches = new ArrayList<>();
+        for (CgmesObjectChange change : plan.changes()) {
+            CgmesObject target = change.forward();
+            Map<String, String> values = new HashMap<>();
+            Optional.ofNullable(currentObjects.current(target.subject()))
+                .ifPresent(current -> current.properties().forEach(p -> values.put(p.predicate(), p.object())));
+            for (CgmesProperty property : target.properties()) {
+                if (!CgmesProperty.sameObject(property.object(), values.get(property.predicate()))) {
+                    mismatches.add(target.type() + " " + target.subject() + " " + property.predicate() + ": target " + property.object()
+                        + ", network " + values.get(property.predicate()));
+                }
+            }
+        }
+        return mismatches;
     }
 
     /**
