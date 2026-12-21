@@ -96,7 +96,10 @@ public final class TerminalConversion {
         moveSwitchNode(sw, node, newNode);
     }
 
-    private static void moveSwitchNode(Switch sw, int node, int newNode) {
+    /**
+     * Create the switch again with its node {@code node} replaced by {@code newNode}.
+     */
+    public static void moveSwitchNode(Switch sw, int node, int newNode) {
         int node1 = sw.getVoltageLevel().getNodeBreakerView().getNode1(sw.getId());
         int node2 = sw.getVoltageLevel().getNodeBreakerView().getNode2(sw.getId());
         VoltageLevel.NodeBreakerView.SwitchAdder adder = sw.getVoltageLevel().getNodeBreakerView().newSwitch()

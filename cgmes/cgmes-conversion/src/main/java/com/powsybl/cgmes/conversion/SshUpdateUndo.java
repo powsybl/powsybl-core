@@ -7,14 +7,17 @@
  */
 package com.powsybl.cgmes.conversion;
 
+import com.powsybl.cgmes.conversion.elements.TerminalConversion;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.iidm.network.*;
+import com.powsybl.iidm.network.events.CreationNetworkEvent;
 import com.powsybl.iidm.network.events.ExtensionCreationNetworkEvent;
 import com.powsybl.iidm.network.events.ExtensionRemovalNetworkEvent;
 import com.powsybl.iidm.network.events.ExtensionUpdateNetworkEvent;
 import com.powsybl.iidm.network.events.NetworkEvent;
 import com.powsybl.iidm.network.events.PropertiesUpdateNetworkEvent;
+import com.powsybl.iidm.network.events.RemovalNetworkEvent;
 import com.powsybl.iidm.network.events.UpdateNetworkEvent;
 import com.powsybl.iidm.network.extensions.ActivePowerControl;
 import com.powsybl.iidm.network.extensions.ReferencePriorities;
@@ -27,9 +30,11 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -48,6 +53,8 @@ final class SshUpdateUndo {
     private static final Pattern VOLTAGE = Pattern.compile("v|angle");
     private static final Pattern TAP_CHANGER = Pattern.compile("(ratio|phase)TapChanger(\\d?)\\.(.+)");
     private static final Pattern PROPERTY = Pattern.compile("properties\\[(.*)]");
+    private static final Pattern TERMINAL = Pattern.compile("terminal\\d?");
+    private static final String INTERNAL_CONNECTION = "internalConnection";
     private static final Runnable NOTHING = () -> { };
 
     private final Network network;
@@ -96,8 +103,17 @@ final class SshUpdateUndo {
     void undoEvents(List<NetworkEvent> events) {
         List<Runnable> undos = new ArrayList<>();
         Map<VoltageRegulationHolder<?>, Map<String, Object>> oldRegulations = new IdentityHashMap<>();
+        Set<String> created = new HashSet<>();
+        Set<String> removed = new HashSet<>();
         for (NetworkEvent event : events) {
-            Runnable undo = undoOf(event, oldRegulations);
+            if (event instanceof CreationNetworkEvent e) {
+                created.add(e.id());
+            } else if (event instanceof RemovalNetworkEvent e) {
+                removed.add(e.id());
+            }
+        }
+        for (NetworkEvent event : events) {
+            Runnable undo = undoOf(event, oldRegulations, created, removed);
             if (undo == null) {
                 throw new PowsyblException("The SSH update can not be undone: the event " + event + " has no undo");
             }
@@ -120,6 +136,38 @@ final class SshUpdateUndo {
         }
     }
 
+    private boolean isFictitiousSwitch(String id) {
+        Switch sw = network.getSwitch(id);
+        return sw != null && sw.getProperty(Conversion.PROPERTY_IS_CREATED_FOR_DISCONNECTED_TERMINAL) != null;
+    }
+
+    /**
+     * Remove a fictitious switch of a disconnected terminal, and set back the topology as before its creation.
+     */
+    private void removeFictitiousSwitch(Switch fictitiousSwitch) {
+        VoltageLevel voltageLevel = fictitiousSwitch.getVoltageLevel();
+        VoltageLevel.NodeBreakerView view = voltageLevel.getNodeBreakerView();
+        int node1 = view.getNode1(fictitiousSwitch.getId());
+        int node2 = view.getNode2(fictitiousSwitch.getId());
+        Identifiable<?> owner = network.getIdentifiable(fictitiousSwitch.getProperty(Conversion.PROPERTY_TERMINAL));
+        view.removeSwitch(fictitiousSwitch.getId());
+        if (owner instanceof Switch sw) {
+            // The switch of the terminal is on the new node
+            int newNode = view.getNode1(sw.getId()) == node1 || view.getNode2(sw.getId()) == node1 ? node1 : node2;
+            TerminalConversion.moveSwitchNode(sw, newNode, newNode == node1 ? node2 : node1);
+        } else {
+            Terminal movedTerminal = ((Connectable<?>) owner).getTerminals().stream()
+                .filter(t -> t.getVoltageLevel() == voltageLevel && t.getNodeBreakerView().getNode() == node2)
+                .findFirst()
+                .orElse(null);
+            if (movedTerminal != null) {
+                movedTerminal.getNodeBreakerView().moveConnectable(node1, voltageLevel.getId());
+            } else {
+                view.newInternalConnection().setNode1(node1).setNode2(node2).add();
+            }
+        }
+    }
+
     /**
      * The event of a voltage gives no side of a branch, so the undo keeps the voltages of the buses.
      */
@@ -132,9 +180,17 @@ final class SshUpdateUndo {
     /**
      * Null if the event has no undo.
      */
-    private Runnable undoOf(NetworkEvent event, Map<VoltageRegulationHolder<?>, Map<String, Object>> oldRegulations) {
+    private Runnable undoOf(NetworkEvent event, Map<VoltageRegulationHolder<?>, Map<String, Object>> oldRegulations,
+                            Set<String> created, Set<String> removed) {
         return switch (event) {
+            // The undo of the fictitious switch moves the connectable back
+            case UpdateNetworkEvent e when e.oldValue() instanceof NodeTopologyPoint && TERMINAL.matcher(e.attribute()).matches() -> NOTHING;
             case UpdateNetworkEvent e -> undoOfUpdate(network.getIdentifiable(e.id()), e.attribute(), e.oldValue(), oldRegulations);
+            // The undo of the creation of a fictitious switch for a disconnected terminal sets back the topology
+            case CreationNetworkEvent e when isFictitiousSwitch(e.id()) -> () -> removeFictitiousSwitch(network.getSwitch(e.id()));
+            case CreationNetworkEvent e when removed.contains(e.id()) -> NOTHING;
+            case RemovalNetworkEvent e when created.contains(e.id()) -> NOTHING;
+            case PropertiesUpdateNetworkEvent e when created.contains(e.id()) || INTERNAL_CONNECTION.equals(e.key()) -> NOTHING;
             case PropertiesUpdateNetworkEvent e -> undoOfProperty(network.getIdentifiable(e.id()), e);
             // The undo sets back the kept extension
             case ExtensionRemovalNetworkEvent e when CgmesMetadataModels.NAME.equals(e.extensionName()) -> NOTHING;

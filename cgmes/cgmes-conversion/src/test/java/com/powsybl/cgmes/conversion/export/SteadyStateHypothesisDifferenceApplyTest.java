@@ -259,7 +259,7 @@ class SteadyStateHypothesisDifferenceApplyTest {
         assertEquals(exchange.difference().changes(), difference.changes());
     }
 
-    // The guard of the strict update: the check after the apply finds a value that the update does not apply with no exception
+    // The guard of the SSH update: the check after the apply finds a value that the update does not apply and does not reject with an exception
 
     /**
      * The values of each numeric property of the guard: values at the limits.
