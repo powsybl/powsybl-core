@@ -53,7 +53,7 @@ At the end, PowSyBl will contain the operational data for all 24 hours, with eac
 **Update with an SSH difference model**
 If the data source contains a difference model file (`dm:DifferenceModel`), `network.update` imports the difference with `CgmesDifferenceImport`: it reads the file, checks it against the network, and applies it.
 
-- The data source must contain only the file of one difference model. The update refuses a data source with a difference model file and other CGMES files, and a difference model in a zip file inside the data source.
+- The data source must contain only difference model files: one EQ, one SSH, or one EQ and one SSH. The update plans both, then applies the EQ difference first. The SSH difference must depend on the EQ difference or on the EQ model of the network. If one apply fails, the network does not change. The update refuses a data source with a difference model file and other CGMES files, and a difference model in a zip file inside the data source.
 - A chain of differences is a sequence of updates. Each difference must supersede the SSH model of the network after the previous update.
 - The property `iidm.import.cgmes.difference-conflict-behavior` tells what to do with a conflict or with an unsupported change. The other import parameters do not apply to a difference model.
 

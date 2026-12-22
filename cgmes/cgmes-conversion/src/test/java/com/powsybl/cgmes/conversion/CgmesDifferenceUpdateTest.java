@@ -9,6 +9,7 @@ package com.powsybl.cgmes.conversion;
 
 import com.powsybl.cgmes.conversion.export.CgmesExportContext;
 import com.powsybl.cgmes.conversion.export.CgmesTestModels;
+import com.powsybl.cgmes.conversion.export.EquipmentExport;
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisExport;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
@@ -16,9 +17,11 @@ import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.commons.parameters.Parameter;
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.NetworkEventRecorder;
+import com.powsybl.iidm.network.events.UpdateNetworkEvent;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +33,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Properties;
+import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -44,9 +48,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class CgmesDifferenceUpdateTest {
 
     private static final String DIFFERENCE_FILE = "difference_SSH.xml";
+    private static final String EQ_DIFFERENCE_FILE = "difference_EQ.xml";
+    private static final String EQ_DIFFERENCE = "urn:uuid:eq-difference";
     private static final String FIRST = "urn:uuid:first";
     private static final String SECOND = "urn:uuid:second";
     private static final String LOAD = "LOAD";
+    private static final String LINE = "NHV1_NHV2_1";
 
     private Network sender;
     private Network receiver;
@@ -60,7 +67,15 @@ class CgmesDifferenceUpdateTest {
     }
 
     private static String sshModelId(Network network) {
-        return network.getExtension(CgmesMetadataModels.class).getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElseThrow().getId();
+        return sshModel(network).getId();
+    }
+
+    private static CgmesMetadataModel sshModel(Network network) {
+        return network.getExtension(CgmesMetadataModels.class).getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElseThrow();
+    }
+
+    private static CgmesMetadataModel eqModel(Network network) {
+        return network.getExtension(CgmesMetadataModels.class).getModelForSubset(CgmesSubset.EQUIPMENT).orElseThrow();
     }
 
     /**
@@ -71,6 +86,11 @@ class CgmesDifferenceUpdateTest {
     }
 
     private byte[] differenceFile(String loadId, double p0, String id, String supersedes) throws XMLStreamException {
+        return differenceFile(loadId, p0, id, supersedes, header -> { });
+    }
+
+    private byte[] differenceFile(String loadId, double p0, String id, String supersedes, Consumer<CgmesMetadataModel> headerChange)
+        throws XMLStreamException {
         NetworkEventRecorder recorder = new NetworkEventRecorder();
         sender.addListener(recorder);
         sender.getLoad(loadId).setP0(p0);
@@ -80,9 +100,32 @@ class CgmesDifferenceUpdateTest {
         header.setId(id);
         header.clearSupersedes();
         header.addSupersedes(supersedes);
+        headerChange.accept(header);
         ByteArrayOutputStream os = new ByteArrayOutputStream();
         XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
         SteadyStateHypothesisExport.write(sender, writer, context, header);
+        writer.close();
+        return os.toByteArray();
+    }
+
+    /**
+     * The EQ difference file of the change of the resistance of the line of the sender, with the id {@link #EQ_DIFFERENCE} and the version 5.
+     * It supersedes the EQ model of the receiver.
+     */
+    private byte[] eqDifferenceFile(String lineId, double r) throws XMLStreamException {
+        NetworkEventRecorder recorder = new NetworkEventRecorder();
+        sender.addListener(recorder);
+        sender.getLine(lineId).setR(r);
+        sender.removeListener(recorder);
+        CgmesExportContext context = new CgmesExportContext(sender).setEqDifferenceEvents(recorder.getEvents(), FAIL);
+        CgmesMetadataModel header = CgmesExport.initializeModelForExport(sender, CgmesSubset.EQUIPMENT, context, true, true);
+        header.setId(EQ_DIFFERENCE);
+        header.setVersion(5);
+        header.clearSupersedes();
+        header.addSupersedes(eqModel(receiver).getId());
+        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
+        EquipmentExport.write(sender, writer, context, header);
         writer.close();
         return os.toByteArray();
     }
@@ -198,7 +241,7 @@ class CgmesDifferenceUpdateTest {
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> receiver.update(dataSource));
 
-        assertTrue(e.getMessage().startsWith("An update with a difference model needs a data source with only the file of one difference model. "
+        assertTrue(e.getMessage().startsWith("An update with a difference model needs a data source with only difference model files. "
             + "The data source contains the CGMES files ["), e.getMessage());
         assertTrue(e.getMessage().endsWith("], with the difference models [" + DIFFERENCE_FILE + "]"), e.getMessage());
         assertTrue(e.getMessage().contains("_EQ.xml"), e.getMessage());
@@ -218,7 +261,7 @@ class CgmesDifferenceUpdateTest {
         PowsyblException dataSourceRefusal = assertThrows(PowsyblException.class, () -> receiver.update(withOtherFiles, ignore));
         PowsyblException readerRefusal = assertThrows(PowsyblException.class, () -> receiver.update(notValid, ignore));
 
-        assertTrue(dataSourceRefusal.getMessage().startsWith("An update with a difference model needs a data source with only the file of one difference model"),
+        assertTrue(dataSourceRefusal.getMessage().startsWith("An update with a difference model needs a data source with only difference model files"),
             dataSourceRefusal.getMessage());
         assertEquals("The dm:DifferenceModel contains more than one dm:forwardDifferences", readerRefusal.getMessage());
         assertEquals(600.0, receiver.getLoad(LOAD).getP0());
@@ -231,9 +274,8 @@ class CgmesDifferenceUpdateTest {
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> receiver.update(dataSource));
 
-        assertEquals("An update with a difference model needs a data source with only the file of one difference model. "
-            + "The data source contains the CGMES files [" + DIFFERENCE_FILE + ", second_SSH.xml], with the difference models ["
-            + DIFFERENCE_FILE + ", second_SSH.xml]", e.getMessage());
+        assertEquals("An update takes at most one EQ and one SSH difference model, but the difference models "
+            + FIRST + " and " + SECOND + " are both SSH difference models", e.getMessage());
         assertEquals(600.0, receiver.getLoad(LOAD).getP0());
     }
 
@@ -266,6 +308,139 @@ class CgmesDifferenceUpdateTest {
         receiver.update(sshFile);
 
         assertEquals(610.0, receiver.getLoad(LOAD).getP0());
+    }
+
+    // EQ difference, and EQ and SSH differences in one data source
+
+    private MemDataSource eqAndSshDataSource(Consumer<CgmesMetadataModel> sshHeaderChange) throws XMLStreamException {
+        MemDataSource dataSource = dataSource(differenceFile(LOAD, 610.0, FIRST, sshModelId(receiver), sshHeaderChange));
+        dataSource.putData(EQ_DIFFERENCE_FILE, eqDifferenceFile(LINE, 4.0));
+        return dataSource;
+    }
+
+    /**
+     * The EQ model of the network takes the id and the version of the EQ difference. The other models depend on it.
+     */
+    @Test
+    void eqDifferenceApplies() throws XMLStreamException {
+        MemDataSource dataSource = new MemDataSource();
+        dataSource.putData(EQ_DIFFERENCE_FILE, eqDifferenceFile(LINE, 4.0));
+        String sshModelId = sshModelId(receiver);
+
+        receiver.update(dataSource);
+
+        assertEquals(4.0, receiver.getLine(LINE).getR());
+        assertEquals(EQ_DIFFERENCE, eqModel(receiver).getId());
+        assertEquals(5, eqModel(receiver).getVersion());
+        assertEquals(sshModelId, sshModelId(receiver));
+        assertTrue(sshModel(receiver).getDependentOn().contains(EQ_DIFFERENCE), sshModel(receiver).getDependentOn().toString());
+    }
+
+    /**
+     * The EQ apply comes first: the SSH model of the network depends on the EQ difference.
+     */
+    @Test
+    void eqAndSshDifferencesApplyInOneUpdate() throws XMLStreamException {
+        String eqModelId = eqModel(receiver).getId();
+        MemDataSource dataSource = eqAndSshDataSource(header -> assertTrue(header.getDependentOn().contains(eqModelId)));
+
+        receiver.update(dataSource);
+
+        assertEquals(4.0, receiver.getLine(LINE).getR());
+        assertEquals(610.0, receiver.getLoad(LOAD).getP0());
+        assertEquals(EQ_DIFFERENCE, eqModel(receiver).getId());
+        assertEquals(FIRST, sshModelId(receiver));
+        assertTrue(sshModel(receiver).getDependentOn().contains(EQ_DIFFERENCE), sshModel(receiver).getDependentOn().toString());
+        assertFalse(sshModel(receiver).getDependentOn().contains(eqModelId), sshModel(receiver).getDependentOn().toString());
+    }
+
+    @Test
+    void sshDifferenceCanDependOnTheEqDifference() throws XMLStreamException {
+        MemDataSource dataSource = eqAndSshDataSource(header -> {
+            header.getDependentOn().clear();
+            header.addDependentOn(EQ_DIFFERENCE);
+        });
+
+        receiver.update(dataSource);
+
+        assertEquals(4.0, receiver.getLine(LINE).getR());
+        assertEquals(610.0, receiver.getLoad(LOAD).getP0());
+    }
+
+    @Test
+    void sshDifferenceWithAnotherEqDependencyIsRefused() throws XMLStreamException {
+        String eqModelId = eqModel(receiver).getId();
+        MemDataSource dataSource = eqAndSshDataSource(header -> {
+            header.getDependentOn().clear();
+            header.addDependentOn("urn:uuid:other");
+        });
+        String before = CgmesTestModels.xiidm(receiver);
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> receiver.update(dataSource));
+
+        assertEquals("The SSH difference model " + FIRST + " depends on [urn:uuid:other], but it must depend on the EQ difference model "
+            + EQ_DIFFERENCE + " or on the EQ model " + eqModelId + " of the network", e.getMessage());
+        assertEquals(before, CgmesTestModels.xiidm(receiver));
+    }
+
+    /**
+     * The update plans both differences before it applies one.
+     */
+    @Test
+    void conflictInTheSshDifferenceLeavesTheEqUnchanged() throws XMLStreamException {
+        MemDataSource dataSource = eqAndSshDataSource(header -> { });
+        receiver.getLoad(LOAD).setP0(605.0);
+        String before = CgmesTestModels.xiidm(receiver);
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> receiver.update(dataSource));
+
+        assertTrue(e.getMessage().startsWith("Conflict in the difference model: the reverse values of EnergyConsumer _" + LOAD), e.getMessage());
+        assertEquals(before, CgmesTestModels.xiidm(receiver));
+    }
+
+    /**
+     * One rollback: a failure of the SSH update after the EQ apply sets back the EQ values and the EQ model.
+     */
+    @Test
+    void failureOfTheSshUpdateUndoesTheEqApply() throws XMLStreamException {
+        MemDataSource dataSource = eqAndSshDataSource(header -> { });
+        String before = CgmesTestModels.xiidm(receiver);
+        String eqModelId = eqModel(receiver).getId();
+        Properties parameters = new Properties();
+        ReportNode failingReportNode = CgmesTestModels.failingReportNode(new PowsyblException("Failure in the update"));
+        double r = receiver.getLine(LINE).getR();
+        NetworkEventRecorder recorder = new NetworkEventRecorder();
+        receiver.addListener(recorder);
+
+        PowsyblException e = assertThrows(PowsyblException.class, () -> receiver.update(dataSource, parameters, failingReportNode));
+
+        assertTrue(e.getMessage().startsWith("The difference model " + FIRST + " can not be imported: the SSH update fails: Failure in the update"),
+            e.getMessage());
+        assertEquals(before, CgmesTestModels.xiidm(receiver));
+        assertEquals(eqModelId, eqModel(receiver).getId());
+        // The EQ apply ran, and the undo set back its value
+        assertEquals(List.of(new UpdateNetworkEvent(LINE, "r", null, r, 4.0), new UpdateNetworkEvent(LINE, "r", null, 4.0, r)),
+            recorder.getEvents().stream().filter(event -> event instanceof UpdateNetworkEvent u && u.id().equals(LINE) && u.attribute().equals("r")).toList());
+    }
+
+    @Test
+    void eqAndSshDifferencesApplyToANetworkReadWithRdfIds() throws XMLStreamException {
+        Properties rdfIds = new Properties();
+        rdfIds.put(CgmesImport.SOURCE_FOR_IIDM_ID, CgmesImport.SOURCE_FOR_IIDM_ID_RDFID);
+        MemDataSource model = CgmesTestModels.cgmesFiles(EurostagTutorialExample1Factory.create());
+        sender = Network.read(model, rdfIds);
+        receiver = Network.read(model, rdfIds);
+        String loadId = receiver.getLoads().iterator().next().getId();
+        String lineId = receiver.getLines().iterator().next().getId();
+        MemDataSource dataSource = dataSource(differenceFile(loadId, 610.0, FIRST, sshModelId(receiver)));
+        dataSource.putData(EQ_DIFFERENCE_FILE, eqDifferenceFile(lineId, 4.0));
+
+        receiver.update(dataSource, rdfIds);
+
+        assertEquals(4.0, receiver.getLine(lineId).getR());
+        assertEquals(610.0, receiver.getLoad(loadId).getP0());
+        assertEquals(EQ_DIFFERENCE, eqModel(receiver).getId());
+        assertEquals(FIRST, sshModelId(receiver));
     }
 
     @Test

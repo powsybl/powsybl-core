@@ -49,6 +49,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
@@ -162,51 +163,143 @@ public final class CgmesDifferenceImport {
      * @param parameters the import parameters of the SSH update. An EQ difference does not use them
      */
     public static void apply(Network network, CgmesDifferencePlan plan, Properties parameters, ReportNode reportNode) {
-        Objects.requireNonNull(network);
         Objects.requireNonNull(plan);
-        Objects.requireNonNull(parameters);
-        Objects.requireNonNull(reportNode);
-        CgmesDifferenceModel difference = plan.difference();
-        checkId(difference.header());
-        CgmesExportContext context = new CgmesExportContext(network);
-        Profile profile = Profile.of(difference.header(), context);
-        checkSupersedes(network, difference.header(), profile);
-        if (profile.isEq()) {
-            applyEq(network, plan, context);
-        } else {
-            applySsh(network, plan, context, parameters, reportNode);
-        }
-    }
-
-    private static void applySsh(Network network, CgmesDifferencePlan plan, CgmesExportContext context, Properties parameters,
-                                 ReportNode reportNode) {
-        CgmesDifferenceModel difference = plan.difference();
-        CgmesMetadataModel sshModel = sshModelAfterTheApply(network, difference, context);
-        MemDataSource partialSsh = new MemDataSource();
-        try (OutputStream os = partialSsh.newOutputStream(PARTIAL_SSH_FILE_NAME, false)) {
-            XMLStreamWriter writer = XmlUtil.initializeWriter(false, null, os);
-            SteadyStateHypothesisWriter sshWriter = new SteadyStateHypothesisWriter(writer, context);
-            sshWriter.writeRdfRoot();
-            sshWriter.writeModelDescription(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, sshModel);
-            for (CgmesObjectChange change : plan.changes()) {
-                sshWriter.write(change.forward());
-            }
-            sshWriter.writeEndDocument();
-            writer.close();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        } catch (XMLStreamException e) {
-            throw new UncheckedXmlStreamException(e);
-        }
-
-        String id = difference.header().getId();
-        updateOrLeaveUnchanged(network, Set.of(), () -> sshUpdate(network, partialSsh, parameters, reportNode, id));
+        apply(network, List.of(plan), parameters, reportNode);
     }
 
     /**
-     * Check the changes, then set them with the IIDM setters, and give the EQ model of the difference to the network.
+     * Plan one EQ and one SSH difference model, or one of them, as {@link #plan}.
+     *
+     * @throws PowsyblException if there are two differences of one profile, or, for an EQ and an SSH difference,
+     *                          if the SSH difference does not depend on the EQ difference or on the EQ model of the network
      */
-    private static void applyEq(Network network, CgmesDifferencePlan plan, CgmesExportContext context) {
+    static List<CgmesDifferencePlan> plan(Network network, List<CgmesDifferenceModel> differences, UnsupportedChangeBehavior behavior) {
+        Objects.requireNonNull(network);
+        Objects.requireNonNull(differences);
+        List<CgmesDifferencePlan> plans = eqFirst(differences, difference -> difference, new CgmesExportContext(network)).stream()
+            .map(difference -> plan(network, difference, behavior))
+            .toList();
+        checkDependsOnEq(network, plans);
+        return plans;
+    }
+
+    /**
+     * Apply the plans of one EQ and one SSH difference model, or of one of them, as {@link #apply(Network, CgmesDifferencePlan, Properties, ReportNode)}.
+     * The EQ plan goes first. If one apply fails, the network does not change.
+     *
+     * @throws PowsyblException as {@link #plan(Network, List, UnsupportedChangeBehavior)}, or as {@link #apply(Network, CgmesDifferencePlan, ReportNode)}
+     */
+    static void apply(Network network, List<CgmesDifferencePlan> plans, Properties parameters, ReportNode reportNode) {
+        Objects.requireNonNull(network);
+        Objects.requireNonNull(plans);
+        Objects.requireNonNull(parameters);
+        Objects.requireNonNull(reportNode);
+        CgmesExportContext context = new CgmesExportContext(network);
+        List<CgmesDifferencePlan> eqFirst = eqFirst(plans, CgmesDifferencePlan::difference, context);
+        for (CgmesDifferencePlan plan : eqFirst) {
+            CgmesMetadataModel header = plan.difference().header();
+            checkSupersedes(network, header, Profile.of(header, context));
+        }
+        checkDependsOnEq(network, eqFirst);
+        List<PlanApply> applies = new ArrayList<>();
+        for (CgmesDifferencePlan plan : eqFirst) {
+            if (Profile.of(plan.difference().header(), context).isEq()) {
+                applies.add(applyEq(network, plan, context));
+            } else {
+                applies.add(applySsh(network, plan, context, parameters, reportNode));
+            }
+        }
+        Set<OperationalLimitsGroup> limitsGroups = new HashSet<>();
+        applies.forEach(planApply -> limitsGroups.addAll(planApply.limitsGroups()));
+        updateOrLeaveUnchanged(network, limitsGroups, () -> applies.forEach(planApply -> planApply.change().run()));
+    }
+
+    /**
+     * The change of the network for one plan, and the limits groups whose properties the undo keeps.
+     */
+    private record PlanApply(Set<OperationalLimitsGroup> limitsGroups, Runnable change) {
+    }
+
+    /**
+     * The differences with the EQ difference first, after the check of at most one difference of each profile.
+     */
+    private static <T> List<T> eqFirst(List<T> differences, Function<T, CgmesDifferenceModel> difference, CgmesExportContext context) {
+        T eq = null;
+        T ssh = null;
+        for (T d : differences) {
+            CgmesMetadataModel header = difference.apply(d).header();
+            checkId(header);
+            Profile profile = Profile.of(header, context);
+            T previous = profile.isEq() ? eq : ssh;
+            if (previous != null) {
+                throw new PowsyblException("An update takes at most one EQ and one SSH difference model, but the difference models "
+                    + difference.apply(previous).header().getId() + " and " + header.getId() + " are both " + profile.name() + " difference models");
+            }
+            if (profile.isEq()) {
+                eq = d;
+            } else {
+                ssh = d;
+            }
+        }
+        List<T> eqFirst = new ArrayList<>();
+        if (eq != null) {
+            eqFirst.add(eq);
+        }
+        if (ssh != null) {
+            eqFirst.add(ssh);
+        }
+        return eqFirst;
+    }
+
+    /**
+     * For an EQ and an SSH plan, in this order, check that the SSH difference depends on the EQ difference or on the EQ model of the network.
+     */
+    private static void checkDependsOnEq(Network network, List<CgmesDifferencePlan> eqFirst) {
+        if (eqFirst.size() == 2) {
+            CgmesMetadataModel eqHeader = eqFirst.get(0).difference().header();
+            CgmesMetadataModel sshHeader = eqFirst.get(1).difference().header();
+            String eqModelId = network.getExtension(CgmesMetadataModels.class).getModelForSubset(CgmesSubset.EQUIPMENT).orElseThrow().getId();
+            Set<String> dependentOn = sshHeader.getDependentOn();
+            if (!dependentOn.contains(eqHeader.getId()) && !dependentOn.contains(eqModelId)) {
+                throw new PowsyblException("The SSH difference model " + sshHeader.getId() + " depends on " + dependentOn.stream().sorted().toList()
+                    + ", but it must depend on the EQ difference model " + eqHeader.getId() + " or on the EQ model " + eqModelId + " of the network");
+            }
+        }
+    }
+
+    /**
+     * Write the partial SSH file of the changes, then update the network with it.
+     */
+    private static PlanApply applySsh(Network network, CgmesDifferencePlan plan, CgmesExportContext context, Properties parameters,
+                                      ReportNode reportNode) {
+        CgmesDifferenceModel difference = plan.difference();
+        String id = difference.header().getId();
+        return new PlanApply(Set.of(), () -> {
+            CgmesMetadataModel sshModel = sshModelAfterTheApply(network, difference, context);
+            MemDataSource partialSsh = new MemDataSource();
+            try (OutputStream os = partialSsh.newOutputStream(PARTIAL_SSH_FILE_NAME, false)) {
+                XMLStreamWriter writer = XmlUtil.initializeWriter(false, null, os);
+                SteadyStateHypothesisWriter sshWriter = new SteadyStateHypothesisWriter(writer, context);
+                sshWriter.writeRdfRoot();
+                sshWriter.writeModelDescription(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, sshModel);
+                for (CgmesObjectChange change : plan.changes()) {
+                    sshWriter.write(change.forward());
+                }
+                sshWriter.writeEndDocument();
+                writer.close();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            } catch (XMLStreamException e) {
+                throw new UncheckedXmlStreamException(e);
+            }
+            sshUpdate(network, partialSsh, parameters, reportNode, id);
+        });
+    }
+
+    /**
+     * Check the changes. The change sets them with the IIDM setters, and gives the EQ model of the difference to the network.
+     */
+    private static PlanApply applyEq(Network network, CgmesDifferencePlan plan, CgmesExportContext context) {
         CgmesMetadataModel header = plan.difference().header();
         EqDifferenceApply eqApply;
         try {
@@ -220,7 +313,7 @@ public final class CgmesDifferenceImport {
             .setDescription(header.getDescription())
             .clearSupersedes()
             .addSupersedes(header.getSupersedes());
-        updateOrLeaveUnchanged(network, eqApply.limitsGroups(), () -> {
+        return new PlanApply(eqApply.limitsGroups(), () -> {
             try {
                 eqApply.apply();
             } catch (PowsyblException e) {

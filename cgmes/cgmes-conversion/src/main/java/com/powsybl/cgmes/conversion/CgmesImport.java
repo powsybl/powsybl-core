@@ -301,14 +301,14 @@ public class CgmesImport implements Importer {
 
     /**
      * Update the network with the CGMES files of the data source.
-     * A data source with a difference model file must contain only this XML file.
-     * The update imports it with {@link CgmesDifferenceImport} and {@link #DIFFERENCE_CONFLICT_BEHAVIOR}.
+     * A data source with a difference model file must contain only difference model XML files: one EQ, one SSH, or one EQ and one SSH.
+     * The update imports them with {@link CgmesDifferenceImport} and {@link #DIFFERENCE_CONFLICT_BEHAVIOR}.
      */
     @Override
     public void update(Network network, ReadOnlyDataSource ds, Properties p, ReportNode reportNode) {
-        Optional<String> differenceModelFile = differenceModelFile(ds);
-        if (differenceModelFile.isPresent()) {
-            updateWithDifferenceModel(network, ds, differenceModelFile.get(), p, reportNode);
+        List<String> differenceModelFiles = differenceModelFiles(ds);
+        if (!differenceModelFiles.isEmpty()) {
+            updateWithDifferenceModels(network, ds, differenceModelFiles, p, reportNode);
         } else {
             updateWithCgmesFiles(network, ds, p, reportNode);
         }
@@ -331,20 +331,20 @@ public class CgmesImport implements Importer {
     }
 
     /**
-     * The difference model file of the data source, if any. Throws if the data source also contains another CGMES file.
+     * The difference model files of the data source. Throws if the data source also contains another CGMES file.
      */
-    private static Optional<String> differenceModelFile(ReadOnlyDataSource ds) {
+    private static List<String> differenceModelFiles(ReadOnlyDataSource ds) {
         Set<String> names = new CgmesOnDataSource(ds).names();
         List<String> differenceModels = names.stream()
                 .filter(name -> isDifferenceModelFile(ds, name))
                 .sorted()
                 .toList();
-        if (!differenceModels.isEmpty() && names.size() > 1) {
-            throw new PowsyblException("An update with a difference model needs a data source with only the file of one difference model. "
+        if (!differenceModels.isEmpty() && names.size() > differenceModels.size()) {
+            throw new PowsyblException("An update with a difference model needs a data source with only difference model files. "
                     + "The data source contains the CGMES files " + names.stream().sorted().toList()
                     + ", with the difference models " + differenceModels);
         }
-        return differenceModels.stream().findFirst();
+        return differenceModels;
     }
 
     private static boolean isDifferenceModelFile(ReadOnlyDataSource ds, String name) {
@@ -368,7 +368,18 @@ public class CgmesImport implements Importer {
         return name.substring(name.lastIndexOf('.') + 1).equals(CompressionFormat.ZIP.getExtension());
     }
 
-    private void updateWithDifferenceModel(Network network, ReadOnlyDataSource ds, String name, Properties p, ReportNode reportNode) {
+    /**
+     * Plan all the differences, then apply them.
+     */
+    private void updateWithDifferenceModels(Network network, ReadOnlyDataSource ds, List<String> names, Properties p, ReportNode reportNode) {
+        List<CgmesDifferenceModel> differences = names.stream().map(name -> readDifferenceModel(ds, name)).toList();
+        UnsupportedChangeBehavior behavior = UnsupportedChangeBehavior.valueOf(
+                Parameter.readString(getFormat(), p, DIFFERENCE_CONFLICT_BEHAVIOR_PARAMETER, defaultValueConfig));
+        CgmesDifferenceImport.apply(network, CgmesDifferenceImport.plan(network, differences, behavior),
+                Objects.requireNonNullElseGet(p, Properties::new), reportNode);
+    }
+
+    private static CgmesDifferenceModel readDifferenceModel(ReadOnlyDataSource ds, String name) {
         if (isZip(name)) {
             throw new PowsyblException("The difference model file " + name + " is a zip file in the data source. "
                     + "The update reads a difference model only from an XML file");
@@ -379,10 +390,7 @@ public class CgmesImport implements Importer {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        UnsupportedChangeBehavior behavior = UnsupportedChangeBehavior.valueOf(
-                Parameter.readString(getFormat(), p, DIFFERENCE_CONFLICT_BEHAVIOR_PARAMETER, defaultValueConfig));
-        CgmesDifferenceImport.apply(network, CgmesDifferenceImport.plan(network, difference, behavior),
-                Objects.requireNonNullElseGet(p, Properties::new), reportNode);
+        return difference;
     }
 
     static class FilteredReadOnlyDataSource implements ReadOnlyDataSource {
