@@ -1073,6 +1073,15 @@ If set to `false`, missing SSH attributes will be filled using default values.
 This property does not apply to SV data. SV data is handled as a complete dataset, with no support for partial updates of the SV file.
 `false` by default.
 
+**iidm.import.cgmes.update-only-objects-in-files**<br>
+Optional property that defines whether an update changes only the network elements of the CGMES objects in the files of the update.
+An element is in the update if a CGMES object of the files has its id, one of its aliases, or a reference in one of its properties, its tap changers or its operational limits groups.
+If set to `false`, the update changes all the network elements: the elements without an object in the files get their previous values or default values, as `iidm.import.cgmes.use-previous-values-during-update` defines.
+If set to `true`, the state variables after the update are:
+- Flows: the elements of the objects in the files get the flows, the solved tap positions and the solved section counts of the SV data of the files. Without SV data, they have no flows (`NaN`), no solved tap position and no solved section count. The other elements keep their flows, their solved tap positions and their solved section counts.
+- Voltages and angles: the update sets them again for all the buses, from the SV data of the files. Without SV data, all the buses have no voltage and no angle (`NaN`). This is also true if set to `false`.
+`false` by default.
+
 **iidm.import.cgmes.remove-properties-and-aliases-after-import**<br>
 Properties and aliases are generated during the EQ import process and are used both in the initial import and in subsequent network updates.
 When this option is set to `true`, all generated properties and aliases are removed after the import/update process.
