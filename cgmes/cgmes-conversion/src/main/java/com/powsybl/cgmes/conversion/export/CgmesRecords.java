@@ -620,15 +620,14 @@ public final class CgmesRecords {
         String kind
     ) implements EqRecord {
         /**
-         * Get the EQ properties of the limit type. The kind is in the eu namespace.
+         * Get the EQ properties of the limit type in the CIM namespace. The object does not contain the kind.
          */
         @Override
         public CgmesObject normalize(CgmesExportContext context) {
             String cimNamespace = context.getCim().getNamespace();
             CgmesObject.Builder builder = CgmesObject.builder(OPERATIONAL_LIMIT_TYPE, rdfId)
                 .literal(IDENTIFIED_OBJECT_NAME, CgmesExportUtil.getValidName(name))
-                .resource(OPERATIONAL_LIMIT_TYPE_DIRECTION, cimNamespace + OPERATIONAL_LIMIT_DIRECTION_KIND_ABSOLUTE_VALUE)
-                .resource(context.getCim().getEuNamespace(), EquipmentWriter.limitTypeKindPredicate(context), EquipmentWriter.limitTypeKind(kind, context));
+                .resource(OPERATIONAL_LIMIT_TYPE_DIRECTION, cimNamespace + OPERATIONAL_LIMIT_DIRECTION_KIND_ABSOLUTE_VALUE);
             if (context.getCimVersion() == 100) {
                 builder.literal(OPERATIONAL_LIMIT_TYPE_IS_INFINITE_DURATION, format(isInfiniteDuration));
             }

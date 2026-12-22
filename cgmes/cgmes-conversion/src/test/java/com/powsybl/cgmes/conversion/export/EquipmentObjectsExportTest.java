@@ -46,7 +46,7 @@ class EquipmentObjectsExportTest {
         "ACLineSegment", Set.of("ACLineSegment.r", "ACLineSegment.x", "ACLineSegment.gch", "ACLineSegment.bch"),
         "PowerTransformerEnd", Set.of("PowerTransformerEnd.r", "PowerTransformerEnd.x", "PowerTransformerEnd.g", "PowerTransformerEnd.b"),
         "VoltageLevel", Set.of("VoltageLevel.lowVoltageLimit", "VoltageLevel.highVoltageLimit"));
-    // The EQ classes of the objects that have all their properties of the CIM and eu namespaces, except the mRID, that repeats the subject
+    // The EQ classes of the objects that have all their properties of the CIM namespace, except the mRID, that repeats the subject
     private static final Set<String> ALL_PREDICATES = Set.of("CurrentLimit", "ActivePowerLimit", "ApparentPowerLimit", "OperationalLimitType");
 
     static Stream<Arguments> exports() {
@@ -236,20 +236,19 @@ class EquipmentObjectsExportTest {
     }
 
     /**
-     * The objects of an EQ file by their rdf:about reference, with their properties of the CIM and eu namespaces.
+     * The objects of an EQ file by their rdf:about reference, with their properties of the CIM namespace.
      */
     private static Map<String, EqObject> parseEq(String eq, CgmesExportContext context) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         Element root = factory.newDocumentBuilder().parse(new org.xml.sax.InputSource(new StringReader(eq))).getDocumentElement();
         String cimNamespace = context.getCim().getNamespace();
-        Set<String> propertyNamespaces = Set.of(cimNamespace, context.getCim().getEuNamespace());
         Map<String, EqObject> objects = new LinkedHashMap<>();
         for (Element element : children(root)) {
             if (cimNamespace.equals(element.getNamespaceURI())) {
                 Map<String, String> properties = new HashMap<>();
                 for (Element property : children(element)) {
-                    if (propertyNamespaces.contains(property.getNamespaceURI())) {
+                    if (cimNamespace.equals(property.getNamespaceURI())) {
                         String resource = property.getAttributeNS(RDF_NAMESPACE, "resource");
                         properties.put(property.getLocalName(), resource.isEmpty() ? property.getTextContent() : "resource " + resource);
                     }

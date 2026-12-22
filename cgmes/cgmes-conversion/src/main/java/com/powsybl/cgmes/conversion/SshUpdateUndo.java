@@ -58,7 +58,7 @@ final class SshUpdateUndo {
     private static final Pattern VOLTAGE = Pattern.compile("v|angle");
     private static final Pattern TAP_CHANGER = Pattern.compile("(ratio|phase)TapChanger(\\d?)\\.(.+)");
     private static final Pattern PROPERTY = Pattern.compile("properties\\[(.*)]");
-    private static final Pattern LIMITS = Pattern.compile("(limits(\\d?)_(CURRENT|ACTIVE_POWER|APPARENT_POWER))(\\.permanentLimit|\\.temporaryLimit\\.value)?");
+    private static final Pattern LIMITS = Pattern.compile("limits(\\d?)_(CURRENT|ACTIVE_POWER|APPARENT_POWER)\\.(permanentLimit|temporaryLimit\\.value)");
     private static final Pattern TERMINAL = Pattern.compile("terminal\\d?");
     private static final String INTERNAL_CONNECTION = "internalConnection";
     private static final Runnable NOTHING = () -> { };
@@ -269,7 +269,7 @@ final class SshUpdateUndo {
         } else if (identifiable instanceof VoltageRegulationHolder<?> holder && attribute.startsWith(VoltageRegulation.VOLTAGE_REGULATION_PREFIX)) {
             undo = undoOfVoltageRegulation(holder, attribute, old, oldRegulations);
         } else if (limits.matches()) {
-            undo = undoOfLimits(identifiable, limits.group(2), LimitType.valueOf(limits.group(3)), limits.group(4), old);
+            undo = undoOfLimits(identifiable, limits.group(1), LimitType.valueOf(limits.group(2)), "permanentLimit".equals(limits.group(3)), old);
         } else {
             undo = undoOfAttribute(identifiable, attribute, old);
         }
@@ -405,12 +405,22 @@ final class SshUpdateUndo {
             // The attributes of an EQ apply
             case Line l when "r".equals(attribute) -> () -> l.setR(asDouble(old));
             case Line l when "x".equals(attribute) -> () -> l.setX(asDouble(old));
+            case Line l when "g1".equals(attribute) -> () -> l.setG1(asDouble(old));
+            case Line l when "g2".equals(attribute) -> () -> l.setG2(asDouble(old));
+            case Line l when "b1".equals(attribute) -> () -> l.setB1(asDouble(old));
+            case Line l when "b2".equals(attribute) -> () -> l.setB2(asDouble(old));
             case BoundaryLine b when "r".equals(attribute) -> () -> b.setR(asDouble(old));
             case BoundaryLine b when "x".equals(attribute) -> () -> b.setX(asDouble(old));
+            case BoundaryLine b when "g".equals(attribute) -> () -> b.setG(asDouble(old));
+            case BoundaryLine b when "b".equals(attribute) -> () -> b.setB(asDouble(old));
             case TwoWindingsTransformer t when "r".equals(attribute) -> () -> t.setR(asDouble(old));
             case TwoWindingsTransformer t when "x".equals(attribute) -> () -> t.setX(asDouble(old));
+            case TwoWindingsTransformer t when "g".equals(attribute) -> () -> t.setG(asDouble(old));
+            case TwoWindingsTransformer t when "b".equals(attribute) -> () -> t.setB(asDouble(old));
             case ThreeWindingsTransformer t when attribute.matches("leg[123]\\.r") -> () -> leg(t, attribute.substring(3, 4)).setR(asDouble(old));
             case ThreeWindingsTransformer t when attribute.matches("leg[123]\\.x") -> () -> leg(t, attribute.substring(3, 4)).setX(asDouble(old));
+            case ThreeWindingsTransformer t when attribute.matches("leg[123]\\.g") -> () -> leg(t, attribute.substring(3, 4)).setG(asDouble(old));
+            case ThreeWindingsTransformer t when attribute.matches("leg[123]\\.b") -> () -> leg(t, attribute.substring(3, 4)).setB(asDouble(old));
             case VoltageLevel v when "lowVoltageLimit".equals(attribute) -> () -> v.setLowVoltageLimit(asDouble(old));
             case VoltageLevel v when "highVoltageLimit".equals(attribute) -> () -> v.setHighVoltageLimit(asDouble(old));
             default -> null;
@@ -425,14 +435,12 @@ final class SshUpdateUndo {
      * The undo of a limits event, or null if its old value is unknown.
      * The old value is a record with the group id, the value, and the acceptable duration of a temporary limit.
      */
-    private static Runnable undoOfLimits(Identifiable<?> identifiable, String number, LimitType limitType, String valueAttribute, Object oldValue) {
+    private static Runnable undoOfLimits(Identifiable<?> identifiable, String number, LimitType limitType, boolean permanent, Object oldValue) {
         Runnable undo;
         try {
             OperationalLimitsGroup group = limitsGroup(identifiable, number, (String) component(oldValue, "groupId"));
             Object old = component(oldValue, "value");
-            if (valueAttribute == null) {
-                undo = () -> setBackLimits(group, limitType, (LoadingLimits) old);
-            } else if (valueAttribute.endsWith("permanentLimit")) {
+            if (permanent) {
                 undo = () -> group.getLoadingLimits(limitType).orElseThrow().setPermanentLimit(asDouble(old));
             } else {
                 int duration = (Integer) component(oldValue, "acceptableDuration");
@@ -456,22 +464,6 @@ final class SshUpdateUndo {
             default -> Optional.empty();
         };
         return group.orElseThrow(() -> new IllegalArgumentException("No limits group " + groupId + " of " + identifiable.getId()));
-    }
-
-    private static void setBackLimits(OperationalLimitsGroup group, LimitType limitType, LoadingLimits old) {
-        if (old == null) {
-            switch (limitType) {
-                case CURRENT -> group.removeCurrentLimits();
-                case ACTIVE_POWER -> group.removeActivePowerLimits();
-                default -> group.removeApparentPowerLimits();
-            }
-        } else {
-            switch (old) {
-                case CurrentLimits limits -> group.newCurrentLimits(limits).add();
-                case ActivePowerLimits limits -> group.newActivePowerLimits(limits).add();
-                default -> group.newApparentPowerLimits((ApparentPowerLimits) old).add();
-            }
-        }
     }
 
     // The given component of an old value that is a record of iidm-impl

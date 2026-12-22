@@ -42,7 +42,6 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,7 +52,6 @@ import java.util.stream.Stream;
 import static com.powsybl.cgmes.conversion.CgmesEqDifferencePlanTest.currentLimits1;
 import static com.powsybl.cgmes.conversion.CgmesEqDifferencePlanTest.currentLimits2;
 import static com.powsybl.cgmes.conversion.CgmesEqDifferencePlanTest.network;
-import static com.powsybl.cgmes.conversion.CgmesEqDifferencePlanTest.newDuration;
 import static com.powsybl.cgmes.conversion.CgmesEqDifferencePlanTest.record;
 import static com.powsybl.cgmes.conversion.CgmesEqDifferencePlanTest.write;
 import static com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior.FAIL;
@@ -68,19 +66,25 @@ import static org.junit.jupiter.api.Assertions.*;
 class CgmesEqDifferenceApplyTest {
 
     private static final String LINE_1 = "NHV1_NHV2_1";
-    private static final String MRID = "IdentifiedObject.mRID";
 
     static Stream<Arguments> supportedChanges() {
         Supplier<Network> eurostag = EurostagTutorialExample1Factory::createWithFixedCurrentLimits;
         Supplier<Network> threeWindings = ThreeWindingsTransformerNetworkFactory::createWithCurrentLimits;
+        Supplier<Network> lineWithG = () -> {
+            Network network = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
+            network.getLine(LINE_1).setG1(1e-5);
+            return network;
+        };
         List<Arguments> cases = List.of(
             Arguments.of("line r and x", eurostag, (Consumer<Network>) n -> n.getLine(LINE_1).setR(4.0).setX(40.0), false),
-            Arguments.of("boundary line r and x", (Supplier<Network>) BoundaryLineNetworkFactory::create,
-                (Consumer<Network>) n -> n.getBoundaryLine("BL").setR(2.0).setX(20.0), false),
-            Arguments.of("two windings transformer r and x", eurostag,
-                (Consumer<Network>) n -> n.getTwoWindingsTransformer("NGEN_NHV1").setR(0.3).setX(12.0), false),
-            Arguments.of("three windings transformer leg r and x", threeWindings,
-                (Consumer<Network>) n -> n.getThreeWindingsTransformer("3WT").getLeg2().setR(0.5).setX(1.5), false),
+            Arguments.of("line g from zero, and b", eurostag, (Consumer<Network>) n -> n.getLine(LINE_1).setG1(1e-5).setB2(2e-4), false),
+            Arguments.of("line g to zero", lineWithG, (Consumer<Network>) n -> n.getLine(LINE_1).setG1(0.0), false),
+            Arguments.of("boundary line r, x, g and b", (Supplier<Network>) BoundaryLineNetworkFactory::create,
+                (Consumer<Network>) n -> n.getBoundaryLine("BL").setR(2.0).setX(20.0).setG(1e-5).setB(1e-4), false),
+            Arguments.of("two windings transformer r, x, g and b", eurostag,
+                (Consumer<Network>) n -> n.getTwoWindingsTransformer("NGEN_NHV1").setR(0.3).setX(12.0).setG(1e-6).setB(1e-5), false),
+            Arguments.of("three windings transformer leg r, x, g and b", threeWindings,
+                (Consumer<Network>) n -> n.getThreeWindingsTransformer("3WT").getLeg2().setR(0.5).setX(1.5).setG(1e-5).setB(1e-6), false),
             Arguments.of("voltage limits", eurostag,
                 (Consumer<Network>) n -> n.getVoltageLevel("VLHV1").setLowVoltageLimit(380.0).setHighVoltageLimit(420.0), false),
             Arguments.of("PATL", eurostag, (Consumer<Network>) n -> currentLimits1(n.getLine(LINE_1)).setPermanentLimit(600.0), false),
@@ -94,9 +98,7 @@ class CgmesEqDifferenceApplyTest {
             Arguments.of("ActivePowerLimit", (Supplier<Network>) EurostagTutorialExample1Factory::createWithFixedLimits,
                 (Consumer<Network>) n -> n.getLine(LINE_1).getActivePowerLimits1().orElseThrow().setPermanentLimit(600.0), true),
             Arguments.of("ApparentPowerLimit", (Supplier<Network>) EurostagTutorialExample1Factory::createWithFixedLimits,
-                (Consumer<Network>) n -> n.getLine(LINE_1).getApparentPowerLimits2().orElseThrow().setTemporaryLimitValue(60, 1600.0), true),
-            Arguments.of("new duration of a TATL", eurostag, (Consumer<Network>) n -> newDuration(n, 900), false),
-            Arguments.of("new duration that another limit has", eurostag, (Consumer<Network>) n -> newDuration(n, 1200), false));
+                (Consumer<Network>) n -> n.getLine(LINE_1).getApparentPowerLimits2().orElseThrow().setTemporaryLimitValue(60, 1600.0), true));
         List<Arguments> arguments = new ArrayList<>();
         for (int cimVersion : List.of(16, 100)) {
             for (CgmesTopologyKind topologyKind : List.of(CgmesTopologyKind.BUS_BRANCH, CgmesTopologyKind.NODE_BREAKER)) {
@@ -154,7 +156,7 @@ class CgmesEqDifferenceApplyTest {
      * that the CGMES export and import of the factory network do not keep with the same ids, or that the factory network does not have.
      */
     static Stream<Arguments> supportedChangesWithRoundTrip() {
-        Set<String> notKept = Set.of("boundary line r and x", "limits of a tie line", "limits of a two windings transformer",
+        Set<String> notKept = Set.of("boundary line r, x, g and b", "limits of a tie line", "limits of a two windings transformer",
             "limits of a three windings transformer leg");
         return supportedChanges()
             .filter(a -> (int) a.get()[3] == 16 && a.get()[4] == CgmesTopologyKind.BUS_BRANCH && !notKept.contains((String) a.get()[0]))
@@ -182,7 +184,7 @@ class CgmesEqDifferenceApplyTest {
         Network sender = CgmesTestModels.cgmesRoundTrip(EurostagTutorialExample1Factory.createWithFixedCurrentLimits());
         CgmesDifferenceModel difference = writeSupersedes(sender, record(sender, n -> {
             currentLimits1(n.getLine(LINE_1)).setPermanentLimit(600.0);
-            newDuration(n, 900);
+            currentLimits2(n.getLine(LINE_1)).setTemporaryLimitValue(60, 1600.0);
         }), eqModel(sender).getId());
 
         CgmesDifferenceImport.apply(receiver, CgmesDifferenceImport.plan(receiver, difference, FAIL), ReportNode.NO_OP);
@@ -190,10 +192,7 @@ class CgmesEqDifferenceApplyTest {
         OperationalLimitsGroup group1 = receiver.getLine(LINE_1).getSelectedOperationalLimitsGroup1().orElseThrow();
         assertEquals("600.0", group1.getProperty(Conversion.getOperationalLimitPropertyName(CgmesNames.CURRENT_LIMIT, true, 0, CgmesNames.NORMAL_VALUE)));
         OperationalLimitsGroup group2 = receiver.getLine(LINE_1).getSelectedOperationalLimitsGroup2().orElseThrow();
-        assertFalse(group2.hasProperty(Conversion.getOperationalLimitPropertyName(CgmesNames.CURRENT_LIMIT, false, 600, CgmesNames.OPERATIONAL_LIMIT)));
-        assertEquals("1200.0", group2.getProperty(Conversion.getOperationalLimitPropertyName(CgmesNames.CURRENT_LIMIT, false, 900, CgmesNames.NORMAL_VALUE)));
-        assertEquals(List.of(900, 60, 0), currentLimits2(receiver.getLine(LINE_1)).getTemporaryLimits().stream()
-            .map(LoadingLimits.TemporaryLimit::getAcceptableDuration).toList());
+        assertEquals("1600.0", group2.getProperty(Conversion.getOperationalLimitPropertyName(CgmesNames.CURRENT_LIMIT, false, 60, CgmesNames.NORMAL_VALUE)));
     }
 
     // A voltage level imported with no voltage limits gets the import properties of the new limits: a later SSH update keeps them
@@ -254,18 +253,39 @@ class CgmesEqDifferenceApplyTest {
         assertEquals(4.0, receiver.getLine(LINE_1).getR());
     }
 
-    // Strict mode: a changed value that the apply does not set fails before any change
+    // The EQ gives only the total g and b of a line: a changed total goes half to each side, as in the import. The other values do not change
+    @Test
+    void changedTotalOfALineGoesHalfToEachSide() {
+        Network receiver = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
+        Network sender = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
+        List.of(receiver, sender).forEach(n -> n.getLine(LINE_1).setG1(1e-5).setG2(0.0).setB1(1e-4).setB2(1e-4));
+        CgmesDifferenceModel difference = write(sender, record(sender, n -> n.getLine(LINE_1).setR(4.0).setB1(5e-4)));
+
+        CgmesDifferenceImport.apply(receiver, CgmesDifferenceImport.plan(receiver, difference, FAIL), ReportNode.NO_OP);
+
+        Line line = receiver.getLine(LINE_1);
+        assertEquals(4.0, line.getR());
+        assertEquals(3e-4, line.getB1(), 1e-15);
+        assertEquals(line.getB1(), line.getB2());
+        assertEquals(1e-5, line.getG1());
+        assertEquals(0.0, line.getG2());
+    }
+
+    // Strict mode: a changed value that the apply does not set fails before any change. The plan of a difference gives no such value
     @Test
     void valueThatTheApplyDoesNotSetFails() {
         Network receiver = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
         Network sender = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
-        CgmesDifferencePlan plan = CgmesDifferenceImport.plan(receiver, write(sender, record(sender, n -> n.getLine(LINE_1).setR(4.0).setB1(1e-4))), FAIL);
+        CgmesDifferenceModel difference = write(sender, record(sender, n -> n.getLine(LINE_1).setR(4.0)));
+        CgmesObject reverse = CgmesObject.builder("ACLineSegment", LINE_1).literal("ACLineSegment.r", "3").literal("Conductor.length", "1").build();
+        CgmesObject forward = CgmesObject.builder("ACLineSegment", LINE_1).literal("ACLineSegment.r", "4").literal("Conductor.length", "2").build();
+        CgmesDifferencePlan plan = new CgmesDifferencePlan(difference, List.of(new CgmesObjectChange(reverse, forward)));
         String before = CgmesTestModels.xiidm(receiver);
 
         PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.apply(receiver, plan, ReportNode.NO_OP));
 
-        assertTrue(e.getMessage().startsWith("The difference model " + plan.difference().header().getId()
-            + " can not be imported: the apply can not set ACLineSegment.bch of the ACLineSegment " + LINE_1), e.getMessage());
+        assertTrue(e.getMessage().startsWith("The difference model " + difference.header().getId()
+            + " can not be imported: the apply can not set Conductor.length of the ACLineSegment " + LINE_1), e.getMessage());
         assertEquals(before, CgmesTestModels.xiidm(receiver));
     }
 
@@ -335,33 +355,21 @@ class CgmesEqDifferenceApplyTest {
 
     /**
      * The target values of the plan that the EQ export of the network does not give after the apply (D2, only in the tests).
-     * A removed limit value must not be in the network. The comparison is that of {@link CgmesDifferenceImport#plan}.
+     * The comparison is that of {@link CgmesDifferenceImport#plan}.
      */
     private static List<String> mismatches(Network network, CgmesDifferencePlan plan) {
-        List<CgmesStatement> forward = plan.changes().stream().flatMap(change -> change.forwardStatements().stream())
-            .filter(s -> !CgmesStatement.TYPE.equals(s.predicate()))
-            .toList();
+        List<CgmesStatement> forward = plan.changes().stream().flatMap(change -> change.forwardStatements().stream()).toList();
         EqDifferenceStatements currentObjects = EqDifferenceStatements.of(network, new CgmesExportContext(network), List.of(), forward);
-        Set<String> subjects = new HashSet<>();
-        eqObjects(network).forEach(cgmesObject -> subjects.add(cgmesObject.subject()));
         List<String> mismatches = new ArrayList<>();
         for (CgmesObjectChange change : plan.changes()) {
             CgmesObject target = change.forward();
-            if (target != null) {
-                Map<String, String> values = new HashMap<>();
-                CgmesObject current = currentObjects.current(target.subject());
-                if (current != null) {
-                    current.properties().forEach(p -> values.put(p.predicate(), p.object()));
+            Map<String, String> values = new HashMap<>();
+            currentObjects.current(target.subject()).properties().forEach(p -> values.put(p.predicate(), p.object()));
+            for (CgmesProperty property : target.properties()) {
+                if (!CgmesProperty.sameObject(property.object(), values.get(property.predicate()))) {
+                    mismatches.add(target.type() + " " + target.subject() + " " + property.predicate() + ": target " + property.object()
+                        + ", network " + values.get(property.predicate()));
                 }
-                for (CgmesProperty property : target.properties()) {
-                    // The EQ objects have no mRID: it is the subject
-                    if (!MRID.equals(property.predicate()) && !CgmesProperty.sameObject(property.object(), values.get(property.predicate()))) {
-                        mismatches.add(target.type() + " " + target.subject() + " " + property.predicate() + ": target " + property.object()
-                            + ", network " + values.get(property.predicate()));
-                    }
-                }
-            } else if (!CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(change.reverse().type()) && subjects.contains(change.reverse().subject())) {
-                mismatches.add("removed " + change.reverse().type() + " " + change.reverse().subject() + " is in the network");
             }
         }
         return mismatches;

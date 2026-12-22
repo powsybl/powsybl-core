@@ -43,7 +43,6 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -92,8 +91,7 @@ public final class CgmesDifferenceImport {
      * and a reverse value that is not the value of the export is not a conflict.
      * <p>
      * A difference model with the EQ profile is an EQ difference model. The import supports only the content of the EQ difference export:
-     * the EQ and EquipmentOperation profiles, the objects and properties of {@link EquipmentExport#exportObjects},
-     * and the additions and removals of limit values and limit types of a new duration of a temporary limit.
+     * the EQ and EquipmentOperation profiles, and the objects and properties of {@link EquipmentExport#exportObjects}.
      *
      * @param network the network that receives the difference
      * @param difference the difference model
@@ -118,19 +116,9 @@ public final class CgmesDifferenceImport {
         List<CgmesObjectChange> changes = new ArrayList<>();
         if (profile.isEq()) {
             EqDifferenceStatements statements = EqDifferenceStatements.of(network, context, difference.reverse(), difference.forward());
-            String reason = statements.additionsAndRemovalsReason();
-            if (reason != null) {
-                unsupported(reason, profile, behavior);
-            }
             for (String subject : statements.subjects()) {
-                CgmesObjectChange change;
-                if (statements.isAdditionOrRemoval(subject)) {
-                    change = reason == null ? additionOrRemoval(subject, statements, behavior) : null;
-                } else {
-                    change = change(subject, statements.unsupportedReason(subject), statements.current(subject),
-                        statements.reverse(subject), statements.forward(subject), profile, behavior);
-                }
-                addIfChange(changes, change);
+                addIfChange(changes, change(subject, statements.unsupportedReason(subject), statements.current(subject),
+                    statements.reverse(subject), statements.forward(subject), profile, behavior));
             }
         } else {
             SshDifferenceStatements statements = SshDifferenceStatements.of(network, context, difference.reverse(), difference.forward());
@@ -143,7 +131,7 @@ public final class CgmesDifferenceImport {
     }
 
     private static void addIfChange(List<CgmesObjectChange> changes, CgmesObjectChange change) {
-        if (change != null && (change.isAdditionOrRemoval() || !change.reverse().sameAs(change.forward()))) {
+        if (change != null && !change.reverse().sameAs(change.forward())) {
             changes.add(change);
         }
     }
@@ -432,7 +420,7 @@ public final class CgmesDifferenceImport {
                 conflicts.add(property.predicate() + ": no reverse value, network " + property.object());
             }
             if (forwardStatement != null) {
-                targetProperties.add(new CgmesProperty(property.predicate(), forwardStatement.object(), forwardStatement.resource(), property.namespace()));
+                targetProperties.add(new CgmesProperty(property.predicate(), forwardStatement.object(), forwardStatement.resource()));
             } else if (reverseStatement == null) {
                 targetProperties.add(property);
             }
@@ -457,7 +445,7 @@ public final class CgmesDifferenceImport {
     }
 
     private static CgmesProperty property(CgmesStatement statement) {
-        return new CgmesProperty(statement.predicate(), statement.object(), statement.resource(), statement.namespace());
+        return new CgmesProperty(statement.predicate(), statement.object(), statement.resource());
     }
 
     /**
@@ -472,44 +460,6 @@ public final class CgmesDifferenceImport {
             }
         }
         properties.add(index, property);
-    }
-
-    /**
-     * The addition or removal of one subject of an EQ difference (a new duration of a temporary limit),
-     * or null if the network has the added limit type or keeps the removed limit type.
-     */
-    private static CgmesObjectChange additionOrRemoval(String subject, EqDifferenceStatements statements, UnsupportedChangeBehavior behavior) {
-        CgmesObjectChange change = null;
-        if (statements.isAddition(subject) && statements.current(subject) == null) {
-            change = CgmesObjectChange.addition(statements.added(subject));
-        } else if (!statements.isAddition(subject)) {
-            CgmesObject removed = statements.removed(subject);
-            checkReverseValues(statements.reverse(subject).values(), removed, behavior);
-            if (!statements.isUsedLimitType(subject)) {
-                change = CgmesObjectChange.removal(removed);
-            }
-        }
-        return change;
-    }
-
-    /**
-     * The policy for a conflict if the reverse values of a removed object are not the values of the network.
-     */
-    private static void checkReverseValues(Collection<CgmesStatement> reverse, CgmesObject removed, UnsupportedChangeBehavior behavior) {
-        List<String> conflicts = new ArrayList<>();
-        for (CgmesStatement statement : reverse) {
-            String value = removed.properties().stream()
-                .filter(property -> property.predicate().equals(statement.predicate()))
-                .map(CgmesProperty::object)
-                .findFirst()
-                .orElse(null);
-            if (!CgmesProperty.sameObject(statement.object(), value)) {
-                conflicts.add(statement.predicate() + ": reverse " + statement.object() + ", network " + value);
-            }
-        }
-        if (!conflicts.isEmpty()) {
-            conflict("the reverse values of " + removed.type() + " " + removed.subject() + " are not the values of the network: " + conflicts, behavior);
-        }
     }
 
     /**

@@ -23,15 +23,12 @@ import java.util.function.DoubleConsumer;
 
 /**
  * The apply of the changes of an EQ difference to a network with the IIDM setters, only on the identifiables of the changes.
- * The apply sets r and x of the impedances, the values of the limits and the voltage limits,
- * and it replaces the limits of a limit set when the difference adds and removes limit values for a new duration of a temporary limit.
+ * The apply sets the impedances (r, x, g and b), the values of the limits and the voltage limits.
  * It also sets the CGMES import properties of these values, if the network has them.
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
 public final class EqDifferenceApply {
-
-    private static final Set<String> LIMIT_VALUE_CLASSES = Set.of(CgmesNames.CURRENT_LIMIT, CgmesNames.ACTIVE_POWER_LIMIT, CgmesNames.APPARENT_POWER_LIMIT);
 
     private final Network network;
     private final CgmesExportContext context;
@@ -39,12 +36,10 @@ public final class EqDifferenceApply {
     private final Map<String, VoltageLevel> voltageLevels = new HashMap<>();
     private final Map<String, Winding> windings = new HashMap<>();
     private final Map<String, LimitValue> limitValues = new HashMap<>();
-    private final Map<String, Integer> temporaryLimitDurations = new HashMap<>();
     private final Map<String, CgmesObject> currentObjects = new HashMap<>();
     private final Set<Identifiable<?>> identifiables = new LinkedHashSet<>();
     private Map<String, Set<Identifiable<?>>> identifiablesByEqObjectId;
 
-    private final Map<String, LimitsReplacement> replacements = new LinkedHashMap<>();
     private final Map<Winding, Map<String, CgmesObject>> changedWindings = new LinkedHashMap<>();
     private final List<Runnable> setters = new ArrayList<>();
 
@@ -65,13 +60,8 @@ public final class EqDifferenceApply {
         EqDifferenceApply apply = new EqDifferenceApply(network, context);
         apply.findTargets(changes);
         for (CgmesObjectChange change : changes) {
-            if (change.isAdditionOrRemoval()) {
-                apply.additionOrRemoval(change);
-            } else {
-                apply.change(change);
-            }
+            apply.change(change);
         }
-        apply.replacements.values().forEach(LimitsReplacement::check);
         apply.changedWindings.forEach(apply::windingSetters);
         return apply;
     }
@@ -81,16 +71,14 @@ public final class EqDifferenceApply {
      */
     public Set<OperationalLimitsGroup> limitsGroups() {
         Set<OperationalLimitsGroup> limitsGroups = new LinkedHashSet<>();
-        replacements.values().forEach(replacement -> limitsGroups.add(replacement.limitValue.group));
         limitValues.values().forEach(limitValue -> limitsGroups.add(limitValue.group));
         return limitsGroups;
     }
 
     /**
-     * Set the values of the changes: first the replaced limits, then the other values.
+     * Set the values of the changes.
      */
     public void apply() {
-        replacements.values().forEach(LimitsReplacement::apply);
         setters.forEach(Runnable::run);
     }
 
@@ -99,17 +87,11 @@ public final class EqDifferenceApply {
      */
     private void findTargets(List<CgmesObjectChange> changes) {
         for (CgmesObjectChange change : changes) {
-            CgmesObject object = change.reverse() != null ? change.reverse() : change.forward();
-            Identifiable<?> identifiable = CurrentObjects.ids(object.subject()).stream().map(network::getIdentifiable).filter(Objects::nonNull).findFirst().orElse(null);
+            Identifiable<?> identifiable = CurrentObjects.ids(change.subject()).stream().map(network::getIdentifiable).filter(Objects::nonNull).findFirst().orElse(null);
             if (identifiable != null) {
                 identifiables.add(identifiable);
             } else {
-                identifiables.addAll(eqIdentifiables(object.subject()));
-            }
-            // The limit type of an added limit value can be a limit type of other identifiables
-            if (change.reverse() == null && LIMIT_VALUE_CLASSES.contains(object.type())) {
-                String limitType = value(object, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_TYPE);
-                identifiables.addAll(eqIdentifiables(limitType.startsWith("#") ? limitType.substring(1) : limitType));
+                identifiables.addAll(eqIdentifiables(change.subject()));
             }
         }
         for (Identifiable<?> identifiable : identifiables) {
@@ -137,8 +119,8 @@ public final class EqDifferenceApply {
         switch (identifiable) {
             case Line line -> {
                 lineSegments.put(context.getNamingStrategy().getCgmesId(line), line);
-                addLimits(line, EquipmentExport.exportedLimitsGroups(line, TwoSides.ONE, context), line.getTerminal1());
-                addLimits(line, EquipmentExport.exportedLimitsGroups(line, TwoSides.TWO, context), line.getTerminal2());
+                addLimits(EquipmentExport.exportedLimitsGroups(line, TwoSides.ONE, context), line.getTerminal1());
+                addLimits(EquipmentExport.exportedLimitsGroups(line, TwoSides.TWO, context), line.getTerminal2());
             }
             case TieLine tieLine -> {
                 addTargets(tieLine.getBoundaryLine1());
@@ -146,24 +128,24 @@ public final class EqDifferenceApply {
             }
             case BoundaryLine boundaryLine -> {
                 lineSegments.put(context.getNamingStrategy().getCgmesId(boundaryLine), boundaryLine);
-                addLimits(boundaryLine, EquipmentExport.exportedLimitsGroups(boundaryLine, context), boundaryLine.getTerminal());
+                addLimits(EquipmentExport.exportedLimitsGroups(boundaryLine, context), boundaryLine.getTerminal());
             }
             case TwoWindingsTransformer twt -> {
                 double a0 = twt.getRatedU1() / twt.getRatedU2();
                 Map<String, Double> scales = new LinkedHashMap<>();
                 scales.put(context.getNamingStrategy().getCgmesIdFromAlias(twt, Conversion.ALIAS_TRANSFORMER_END1), a0 * a0);
                 scales.put(context.getNamingStrategy().getCgmesIdFromAlias(twt, Conversion.ALIAS_TRANSFORMER_END2), 1.0);
-                addWinding(new Winding(twt::setR, twt::setX, scales));
-                addLimits(twt, EquipmentExport.exportedLimitsGroups(twt, TwoSides.ONE, context), twt.getTerminal1());
-                addLimits(twt, EquipmentExport.exportedLimitsGroups(twt, TwoSides.TWO, context), twt.getTerminal2());
+                addWinding(new Winding(impedanceSetters(twt::setR, twt::setX, twt::setG, twt::setB), scales));
+                addLimits(EquipmentExport.exportedLimitsGroups(twt, TwoSides.ONE, context), twt.getTerminal1());
+                addLimits(EquipmentExport.exportedLimitsGroups(twt, TwoSides.TWO, context), twt.getTerminal2());
             }
             case ThreeWindingsTransformer twt -> {
                 for (ThreeWindingsTransformer.Leg leg : List.of(twt.getLeg1(), twt.getLeg2(), twt.getLeg3())) {
                     String legNumber = String.valueOf(leg.getSide().getNum());
                     double a0 = leg.getRatedU() / twt.getRatedU0();
                     String endId = context.getNamingStrategy().getCgmesIdFromAlias(twt, CgmesExportUtil.getTransformerEndAliasType(legNumber));
-                    addWinding(new Winding(leg::setR, leg::setX, Map.of(endId, a0 * a0)));
-                    addLimits(twt, EquipmentExport.exportedLimitsGroups(leg, context), leg.getTerminal());
+                    addWinding(new Winding(impedanceSetters(leg::setR, leg::setX, leg::setG, leg::setB), Map.of(endId, a0 * a0)));
+                    addLimits(EquipmentExport.exportedLimitsGroups(leg, context), leg.getTerminal());
                 }
             }
             case VoltageLevel voltageLevel -> voltageLevels.put(context.getNamingStrategy().getCgmesId(voltageLevel), voltageLevel);
@@ -173,11 +155,16 @@ public final class EqDifferenceApply {
         }
     }
 
+    private static Map<String, DoubleConsumer> impedanceSetters(DoubleConsumer setR, DoubleConsumer setX, DoubleConsumer setG, DoubleConsumer setB) {
+        return Map.of(CgmesNames.POWER_TRANSFORMER_END_R, setR, CgmesNames.POWER_TRANSFORMER_END_X, setX,
+            CgmesNames.POWER_TRANSFORMER_END_G, setG, CgmesNames.POWER_TRANSFORMER_END_B, setB);
+    }
+
     private void addWinding(Winding winding) {
         winding.scales.keySet().forEach(endId -> windings.put(endId, winding));
     }
 
-    private void addLimits(Identifiable<?> identifiable, Collection<OperationalLimitsGroup> limitsGroups, Terminal terminal) {
+    private void addLimits(Collection<OperationalLimitsGroup> limitsGroups, Terminal terminal) {
         String terminalId = CgmesExportUtil.getTerminalId(terminal, context);
         for (OperationalLimitsGroup limitsGroup : limitsGroups) {
             String operationalLimitSetId = EquipmentExport.operationalLimitSetId(limitsGroup, terminalId, context);
@@ -187,11 +174,7 @@ public final class EqDifferenceApply {
                     for (EquipmentExport.OperationalLimitWithType operationalLimit : EquipmentExport.operationalLimits(CgmesExportUtil.loadingLimitClassName(limits.get()),
                             limits.get().getPermanentLimit(), limits.get().getTemporaryLimits(), operationalLimitSetId, network, context)) {
                         Integer duration = operationalLimit.type().isInfiniteDuration() ? null : operationalLimit.type().acceptableDuration();
-                        limitValues.put(operationalLimit.limit().rdfId(), new LimitValue(identifiable, limitsGroup, limitType, operationalLimit.limit().className(),
-                            CgmesExportUtil.toRdfAbout(operationalLimitSetId, context), duration));
-                        if (duration != null) {
-                            temporaryLimitDurations.put(CgmesExportUtil.toRdfAbout(operationalLimit.type().rdfId(), context), duration);
-                        }
+                        limitValues.put(operationalLimit.limit().rdfId(), new LimitValue(limitsGroup, limitType, operationalLimit.limit().className(), duration));
                     }
                 }
             }
@@ -213,7 +196,7 @@ public final class EqDifferenceApply {
             case CgmesNames.AC_LINE_SEGMENT -> lineSegmentSetters(lineSegments.get(id), forward, changed);
             case CgmesNames.VOLTAGE_LEVEL -> voltageLevelSetters(voltageLevels.get(id), forward, changed);
             case CgmesNames.POWER_TRANSFORMER_END -> {
-                checkSupported(forward, changed, Set.of(CgmesNames.POWER_TRANSFORMER_END_R, CgmesNames.POWER_TRANSFORMER_END_X));
+                checkSupported(forward, changed, windings.get(id).setters.keySet());
                 changedWindings.computeIfAbsent(windings.get(id), w -> new HashMap<>()).put(id, forward);
             }
             default -> limitValueSetters(limitValues.get(id), forward, changed);
@@ -235,40 +218,53 @@ public final class EqDifferenceApply {
         for (String predicate : changed) {
             if (!supported.contains(predicate)) {
                 throw new PowsyblException("the apply can not set " + predicate + " of the " + forward.type() + " " + forward.subject()
-                    + ": an EQ difference sets only r and x of the impedances, the values of the limits and the voltage limits");
+                    + ": an EQ difference sets only the impedances, the values of the limits and the voltage limits");
             }
         }
     }
 
+    /**
+     * The total gch and bch of a line go half to each side, as in the import. An absent gch is zero.
+     */
     private void lineSegmentSetters(Identifiable<?> identifiable, CgmesObject forward, Set<String> changed) {
-        checkSupported(forward, changed, Set.of(CgmesNames.AC_LINE_SEGMENT_R, CgmesNames.AC_LINE_SEGMENT_X));
-        double r = asDouble(forward, CgmesNames.AC_LINE_SEGMENT_R);
-        double x = asDouble(forward, CgmesNames.AC_LINE_SEGMENT_X);
+        checkSupported(forward, changed, Set.of(CgmesNames.AC_LINE_SEGMENT_R, CgmesNames.AC_LINE_SEGMENT_X,
+            CgmesNames.AC_LINE_SEGMENT_GCH, CgmesNames.AC_LINE_SEGMENT_BCH));
+        double g = value(forward, CgmesNames.AC_LINE_SEGMENT_GCH) != null ? asDouble(forward, CgmesNames.AC_LINE_SEGMENT_GCH) : 0.0;
+        double b = asDouble(forward, CgmesNames.AC_LINE_SEGMENT_BCH);
+        Map<String, Runnable> lineSetters = new LinkedHashMap<>();
         if (identifiable instanceof Line line) {
-            setters.add(() -> line.setR(r).setX(x));
+            lineSetters.put(CgmesNames.AC_LINE_SEGMENT_R, () -> line.setR(asDouble(forward, CgmesNames.AC_LINE_SEGMENT_R)));
+            lineSetters.put(CgmesNames.AC_LINE_SEGMENT_X, () -> line.setX(asDouble(forward, CgmesNames.AC_LINE_SEGMENT_X)));
+            lineSetters.put(CgmesNames.AC_LINE_SEGMENT_GCH, () -> line.setG1(g / 2).setG2(g / 2));
+            lineSetters.put(CgmesNames.AC_LINE_SEGMENT_BCH, () -> line.setB1(b / 2).setB2(b / 2));
         } else {
             BoundaryLine boundaryLine = (BoundaryLine) identifiable;
-            setters.add(() -> boundaryLine.setR(r).setX(x));
+            lineSetters.put(CgmesNames.AC_LINE_SEGMENT_R, () -> boundaryLine.setR(asDouble(forward, CgmesNames.AC_LINE_SEGMENT_R)));
+            lineSetters.put(CgmesNames.AC_LINE_SEGMENT_X, () -> boundaryLine.setX(asDouble(forward, CgmesNames.AC_LINE_SEGMENT_X)));
+            lineSetters.put(CgmesNames.AC_LINE_SEGMENT_GCH, () -> boundaryLine.setG(g));
+            lineSetters.put(CgmesNames.AC_LINE_SEGMENT_BCH, () -> boundaryLine.setB(b));
         }
+        lineSetters.keySet().retainAll(changed);
+        setters.addAll(lineSetters.values());
     }
 
     /**
-     * The new value of a winding is the sum of the values of its ends, each one divided by the scale of the EQ export.
+     * The new value of a winding is the sum of the values of its ends, with the scale of the EQ export removed:
+     * the export multiplies r and x by the scale, and divides g and b by the scale.
      */
     private void windingSetters(Winding winding, Map<String, CgmesObject> changedEnds) {
-        double r = 0.0;
-        double x = 0.0;
-        for (Map.Entry<String, Double> end : winding.scales.entrySet()) {
-            CgmesObject endObject = changedEnds.containsKey(end.getKey()) ? changedEnds.get(end.getKey()) : currentObjects.get(end.getKey());
-            r += asDouble(endObject, CgmesNames.POWER_TRANSFORMER_END_R) / end.getValue();
-            x += asDouble(endObject, CgmesNames.POWER_TRANSFORMER_END_X) / end.getValue();
+        Set<String> changed = new TreeSet<>();
+        changedEnds.forEach((endId, forward) -> changed.addAll(changedPredicates(currentObjects.get(endId), forward)));
+        for (String predicate : changed) {
+            boolean impedance = Set.of(CgmesNames.POWER_TRANSFORMER_END_R, CgmesNames.POWER_TRANSFORMER_END_X).contains(predicate);
+            double sum = 0.0;
+            for (Map.Entry<String, Double> end : winding.scales.entrySet()) {
+                double endValue = asDouble(changedEnds.getOrDefault(end.getKey(), currentObjects.get(end.getKey())), predicate);
+                sum += impedance ? endValue / end.getValue() : endValue * end.getValue();
+            }
+            double value = sum;
+            setters.add(() -> winding.setters.get(predicate).accept(value));
         }
-        double newR = r;
-        double newX = x;
-        setters.add(() -> {
-            winding.setR.accept(newR);
-            winding.setX.accept(newX);
-        });
     }
 
     /**
@@ -324,38 +320,6 @@ public final class EqDifferenceApply {
         });
     }
 
-    /**
-     * An added limit type gives its duration. An added or removed limit value changes the limits of its limit set.
-     */
-    private void additionOrRemoval(CgmesObjectChange change) {
-        if (change.reverse() == null && CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(change.forward().type())) {
-            String duration = value(change.forward(), CgmesNames.OPERATIONAL_LIMIT_TYPE_ACCEPTABLE_DURATION);
-            if (duration != null) {
-                temporaryLimitDurations.put("#" + change.forward().subject(), (int) Double.parseDouble(duration));
-            }
-        } else if (change.reverse() == null) {
-            String limitSet = value(change.forward(), CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_SET);
-            replacement(change.forward().type(), limitSet, change.forward().subject()).added.add(change.forward());
-        } else if (LIMIT_VALUE_CLASSES.contains(change.reverse().type())) {
-            String id = CurrentObjects.ids(change.subject()).stream().filter(limitValues::containsKey).findFirst()
-                .orElseThrow(() -> new PowsyblException("the network has no element for the " + change.reverse().type() + " " + change.subject()));
-            LimitValue limitValue = limitValues.get(id);
-            if (limitValue.duration == null) {
-                throw new PowsyblException("the apply can not remove the permanent limit " + change.subject());
-            }
-            replacement(limitValue.className, limitValue.limitSet, change.subject()).removed.add(limitValue);
-        }
-        // A removed limit type is not in the network: the limit values give the durations
-    }
-
-    private LimitsReplacement replacement(String className, String limitSet, String subject) {
-        LimitValue limitValue = limitValues.values().stream()
-            .filter(v -> v.className.equals(className) && v.limitSet.equals(limitSet))
-            .findFirst()
-            .orElseThrow(() -> new PowsyblException("the network has no " + className + " limits in the limit set " + limitSet + " of " + subject));
-        return replacements.computeIfAbsent(className + " " + limitSet, k -> new LimitsReplacement(limitValue));
-    }
-
     private String valuePredicate(String className) {
         return className + "." + (context.getCimVersion() == 16 ? CgmesNames.VALUE : CgmesNames.NORMAL_VALUE);
     }
@@ -374,96 +338,14 @@ public final class EqDifferenceApply {
     }
 
     /**
-     * The impedance of a winding and the scale of the EQ export for each of its PowerTransformerEnd objects.
+     * The setters of a winding by the predicate of its PowerTransformerEnd objects, and the scale of the EQ export for each of these objects.
      */
-    private record Winding(DoubleConsumer setR, DoubleConsumer setX, Map<String, Double> scales) {
+    private record Winding(Map<String, DoubleConsumer> setters, Map<String, Double> scales) {
     }
 
     /**
      * A limit value of the EQ export: the limits of a group, and the acceptable duration, null for the permanent limit.
      */
-    private record LimitValue(Identifiable<?> identifiable, OperationalLimitsGroup group, LimitType limitType, String className, String limitSet, Integer duration) {
-    }
-
-    /**
-     * The new limits of a limit set and class: the current limits, without the removed temporary limits, and with the added ones.
-     */
-    private final class LimitsReplacement {
-
-        private final LimitValue limitValue;
-        private final List<LimitValue> removed = new ArrayList<>();
-        private final List<CgmesObject> added = new ArrayList<>();
-
-        private LimitsReplacement(LimitValue limitValue) {
-            this.limitValue = limitValue;
-        }
-
-        private int duration(CgmesObject addedLimitValue) {
-            String limitType = value(addedLimitValue, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_TYPE);
-            Integer duration = temporaryLimitDurations.get(limitType);
-            if (duration == null) {
-                throw new PowsyblException("the apply can not add the limit value " + addedLimitValue.subject()
-                    + ": its limit type " + limitType + " is not the limit type of a temporary limit");
-            }
-            return duration;
-        }
-
-        private void check() {
-            added.forEach(this::duration);
-        }
-
-        private void apply() {
-            OperationalLimitsGroup group = limitValue.group;
-            LoadingLimits limits = group.getLoadingLimits(limitValue.limitType).orElseThrow();
-            Set<Integer> removedDurations = new HashSet<>();
-            removed.forEach(value -> removedDurations.add(value.duration));
-            LoadingLimitsAdder<?, ?> adder = switch (limitValue.limitType) {
-                case CURRENT -> group.newCurrentLimits();
-                case ACTIVE_POWER -> group.newActivePowerLimits();
-                default -> group.newApparentPowerLimits();
-            };
-            adder.setPermanentLimit(limits.getPermanentLimit());
-            for (LoadingLimits.TemporaryLimit temporaryLimit : limits.getTemporaryLimits()) {
-                if (!removedDurations.contains(temporaryLimit.getAcceptableDuration())) {
-                    adder.beginTemporaryLimit()
-                        .setName(temporaryLimit.getName())
-                        .setAcceptableDuration(temporaryLimit.getAcceptableDuration())
-                        .setValue(temporaryLimit.getValue())
-                        .setFictitious(temporaryLimit.isFictitious())
-                        .endTemporaryLimit();
-                }
-            }
-            for (CgmesObject addedLimitValue : added) {
-                adder.beginTemporaryLimit()
-                    .setName(value(addedLimitValue, CgmesNames.IDENTIFIED_OBJECT_NAME))
-                    .setAcceptableDuration(duration(addedLimitValue))
-                    .setValue(asDouble(addedLimitValue, valuePredicate(limitValue.className)))
-                    .endTemporaryLimit();
-            }
-            adder.add();
-            setProperties(group, removedDurations);
-        }
-
-        /**
-         * The import properties of the removed durations go, and the added durations get them, if the removed durations had them.
-         */
-        private void setProperties(OperationalLimitsGroup group, Set<Integer> removedDurations) {
-            boolean hasProperties = false;
-            for (int duration : removedDurations) {
-                String idProperty = Conversion.getOperationalLimitPropertyName(limitValue.className, false, duration, CgmesNames.OPERATIONAL_LIMIT);
-                hasProperties |= group.hasProperty(idProperty);
-                group.removeProperty(idProperty);
-                group.removeProperty(Conversion.getOperationalLimitPropertyName(limitValue.className, false, duration, CgmesNames.NORMAL_VALUE));
-            }
-            for (CgmesObject addedLimitValue : added) {
-                int duration = duration(addedLimitValue);
-                if (hasProperties) {
-                    String id = addedLimitValue.subject().startsWith("_") ? addedLimitValue.subject().substring(1) : addedLimitValue.subject();
-                    group.setProperty(Conversion.getOperationalLimitPropertyName(limitValue.className, false, duration, CgmesNames.OPERATIONAL_LIMIT), id);
-                    group.setProperty(Conversion.getOperationalLimitPropertyName(limitValue.className, false, duration, CgmesNames.NORMAL_VALUE),
-                        String.valueOf(asDouble(addedLimitValue, valuePredicate(limitValue.className))));
-                }
-            }
-        }
+    private record LimitValue(OperationalLimitsGroup group, LimitType limitType, String className, Integer duration) {
     }
 }

@@ -18,7 +18,6 @@ import java.util.List;
 import static com.powsybl.cgmes.model.CgmesNamespace.RDF_NAMESPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -75,34 +74,6 @@ class CgmesObjectTest {
         assertFalse(zero.sameAs(otherSubject));
         assertFalse(zero.sameAs(resource));
         assertFalse(CgmesProperty.sameObject("-0", "-1"));
-    }
-
-    // The same predicate in another namespace is another property
-    @Test
-    void sameAsComparesTheNamespaces() {
-        String eu = "http://iec.ch/TC57/CIM100-European#";
-        CgmesObject cim = CgmesObject.builder("OperationalLimitType", "olt1").resource("OperationalLimitType.kind", eu + "LimitKind.tatl").build();
-        CgmesObject euKind = CgmesObject.builder("OperationalLimitType", "olt1").resource(eu, "OperationalLimitType.kind", eu + "LimitKind.tatl").build();
-
-        assertTrue(euKind.sameAs(euKind));
-        assertFalse(cim.sameAs(euKind));
-        assertEquals(eu, euKind.properties().get(0).namespace());
-        assertNull(cim.properties().get(0).namespace());
-    }
-
-    // A statement keeps the namespace of its property
-    @Test
-    void statementsHaveTheNamespaces() {
-        String eu = "http://iec.ch/TC57/CIM100-European#";
-        CgmesObject limitType = CgmesObject.builder("OperationalLimitType", "olt1")
-            .literal("IdentifiedObject.name", "TATL")
-            .resource(eu, "OperationalLimitType.kind", eu + "LimitKind.tatl")
-            .build();
-
-        assertEquals(List.of(
-            new CgmesStatement("olt1", CgmesStatement.TYPE, "OperationalLimitType", true),
-            new CgmesStatement("olt1", "IdentifiedObject.name", "TATL", false),
-            new CgmesStatement("olt1", "OperationalLimitType.kind", eu + "LimitKind.tatl", true, eu)), limitType.statements());
     }
 
     // Another tool can write the same number in another lexical form
