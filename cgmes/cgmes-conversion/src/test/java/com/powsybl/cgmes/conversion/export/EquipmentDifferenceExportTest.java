@@ -254,6 +254,7 @@ class EquipmentDifferenceExportTest {
         List<NetworkEvent> events = record(network, n -> {
             n.getTwoWindingsTransformer("NGEN_NHV1").setRatedU1(25.0);
             n.getLine(LINE_2).setR(4.0);
+            n.getLine(LINE_1).setR(4.0);
             rebuildCurrentLimits2(n, List.of(600, 300, 60, 0), "10'");
         });
 
@@ -347,6 +348,20 @@ class EquipmentDifferenceExportTest {
             () -> EquipmentExport.write(network, XmlUtil.initializeWriter(true, "    ", stringWriter), context, model));
 
         assertTrue(e.getMessage().startsWith("The EQ difference can not be exported: its header has no superseded model."), e.getMessage());
+        assertFalse(stringWriter.toString().contains("rdf:RDF"), stringWriter.toString());
+    }
+
+    // The difference is calculated before the header: an unsupported change with FAIL writes nothing
+    @Test
+    void failedDifferenceIsNotWritten() {
+        Network network = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
+        List<NetworkEvent> events = record(network, n -> n.getTwoWindingsTransformer("NGEN_NHV1").setRatedU1(25.0));
+        CgmesExportContext context = context(network, 100, CgmesTopologyKind.NODE_BREAKER).setEqDifferenceEvents(events, FAIL);
+        CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.EQUIPMENT, context, true, true);
+        model.addSupersedes("urn:uuid:eq");
+        StringWriter stringWriter = new StringWriter();
+
+        assertThrows(PowsyblException.class, () -> EquipmentExport.write(network, XmlUtil.initializeWriter(true, "    ", stringWriter), context, model));
         assertFalse(stringWriter.toString().contains("rdf:RDF"), stringWriter.toString());
     }
 

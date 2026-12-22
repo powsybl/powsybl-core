@@ -50,11 +50,11 @@ Then, we perform an update for each of the remaining SSH files using the `networ
 However, before each update, we must create a new variant by cloning the initial one and set it as the working variant.
 At the end, PowSyBl will contain the operational data for all 24 hours, with each hour recorded in a different variant.
 
-**Update with an SSH difference model**
+**Update with a difference model**
 If the data source contains a difference model file (`dm:DifferenceModel`), `network.update` imports the difference with `CgmesDifferenceImport`: it reads the file, checks it against the network, and applies it.
 
 - The data source must contain only difference model files: one EQ, one SSH, or one EQ and one SSH. The update plans both, then applies the EQ difference first. The SSH difference must depend on the EQ difference or on the EQ model of the network. If one apply fails, the network does not change. The update refuses a data source with a difference model file and other CGMES files, and a difference model in a zip file inside the data source.
-- A chain of differences is a sequence of updates. Each difference must supersede the SSH model of the network after the previous update.
+- A chain of differences is a sequence of updates. Each difference must supersede the SSH or EQ model of the network after the previous update, as its profile tells.
 - The property `iidm.import.cgmes.difference-conflict-behavior` tells what to do with a conflict or with an unsupported change. The other import parameters do not apply to a difference model.
 
 The section [Difference model update](#cgmes-difference-model-update) gives the details.
@@ -65,6 +65,7 @@ The section [Difference model update](#cgmes-difference-model-update) gives the 
 An SSH difference model file (`dm:DifferenceModel`) contains the changes of the SSH data of a network.
 For each changed CGMES object, it gives the values before the changes (the reverse differences) and after the changes (the forward differences).
 The [SSH difference export](export.md#ssh-difference-export) writes this file.
+An EQ difference model file contains the changes of some EQ values. The section [EQ difference model](#cgmes-eq-difference-model-update) gives its rules.
 
 ### Stages of the import
 
@@ -211,6 +212,69 @@ This route imports the complete model again.
 Thus this method does not cover a network that the CGMES import read with other identifier parameters.
 An example is `iidm.import.cgmes.source-for-iidm-id` set to `rdfID`.
 For such a network, use `network.update` with the import parameters of the network: it gives them to `CgmesDifferenceImport.apply(Network, CgmesDifferencePlan, Properties, ReportNode)`.
+
+(cgmes-eq-difference-model-update)=
+### EQ difference model
+
+An EQ difference model file contains the changes of some EQ values of a network: impedances, values of operational limits and voltage limits.
+The [EQ difference export](export.md#eq-difference-export) writes this file.
+A difference model with the EQ profile of the CIM version of the network is an EQ difference.
+The import has the same three stages as for an SSH difference, with the same methods.
+This section gives the rules that are different for an EQ difference.
+
+#### Supported content
+
+The import supports the content that the EQ difference export writes:
+- The profiles of the header are the EQ profile and the EquipmentOperation profile of the CIM version of the network. The EquipmentOperation profile is optional.
+- Each subject is a CGMES object that the EQ difference export writes for the network: an `ACLineSegment`, a `PowerTransformerEnd`, a `VoltageLevel`, or a limit value (`CurrentLimit`, `ActivePowerLimit` or `ApparentPowerLimit`).
+- Each property is a property that the EQ difference export writes for this object.
+  `ACLineSegment.gch` can be absent: the export writes it only if it is not zero. A voltage limit of a `VoltageLevel` can be absent: the export writes it only if it is defined.
+
+The section [Supported changes](export.md#supported-changes-of-an-eq-difference) of the export gives the IIDM changes that an EQ difference can contain.
+
+An EQ difference changes only the values of existing objects. The import does not support the other content, for example:
+- An added or a removed object, for example a new acceptable duration of a temporary limit.
+- A change of the name of a limit value.
+- A property that the EQ difference export does not write, for example `Conductor.length` of an `ACLineSegment`.
+
+The plan compares the reverse values with the current values of the network, as for an SSH difference.
+An EQ difference has no property that the plan ignores: the plan compares all the properties.
+[Conflicts and unsupported content](#conflicts-and-unsupported-content) gives what `FAIL` and `IGNORE` do.
+
+#### Checks of the header
+
+The checks of the header are the [checks of an SSH difference](#checks-of-the-header), with the EQ model instead of the SSH model:
+the network must have an EQ model in its `CgmesMetadataModels` extension, the difference must supersede it, and the id of the difference must be new.
+
+#### Apply of an EQ difference
+
+The apply does not use the CGMES update. It sets the changed values with the IIDM setters, only on the identifiables of the plan:
+- Line: `r` and `x`. `gch` and `bch` are the values of the complete line: the apply sets half of each value on each side, as the CGMES import. An absent `gch` is zero.
+- Boundary line: `r`, `x`, `g` and `b`.
+- Two windings transformer and leg of a three windings transformer: `r`, `x`, `g` and `b`. The apply converts the values of the `PowerTransformerEnd` objects to IIDM values. It uses the inverse of the conversion of the EQ export.
+- Limit value: the permanent limit or the value of the temporary limit with the same acceptable duration, in the same operational limits group. If the group has the CGMES import property of this limit value, the apply sets it to the new value.
+- Voltage level: the low and the high voltage limits. In a network imported from CGMES, the apply also sets the CGMES import properties of the voltage limits to the new values.
+
+The apply sets only the changed values. For example, if only `r` of a line changes, the conductances and the susceptances of the two sides do not change.
+The EQ values do not depend on the variant: the apply changes them in all the variants.
+The apply does not change the state variables: the flows, the voltages and the angles keep their values.
+
+The apply checks all the changes before it changes the network.
+If a change contains a value that the apply cannot set, the apply fails, and the network does not change.
+If a setter fails, the apply sets back the old values, as for an SSH difference (see [Apply of a plan](#apply-of-a-plan)).
+It also sets back the CGMES import properties of the operational limits groups, because a change of these properties sends no event.
+
+After the apply, the EQ model of the `CgmesMetadataModels` extension takes the id, the version, the description and the superseded models of the difference.
+Its profiles, its dependencies and its modeling authority set do not change.
+The models that depend on the old EQ model depend on the new EQ model.
+The dates of the network do not change.
+Thus the next EQ difference must supersede the id of this EQ difference.
+
+#### EQ and SSH difference models in one update
+
+`network.update` can apply an EQ and an SSH difference model of one data source.
+The SSH difference obeys the rules of an SSH difference.
+In particular, the plan ignores the values of the [properties that the update does not read](#properties-that-the-update-does-not-read).
 
 
 (cgmes-import-level-of-detail)=

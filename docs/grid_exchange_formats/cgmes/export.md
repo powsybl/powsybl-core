@@ -304,7 +304,7 @@ The SSH has no droop: when an `ActivePowerControl` is created, the receiver gets
 
 The other changes are unsupported, for example:
 - The creation or the removal of an identifiable.
-- A change of equipment data, for example the resistance of a line or the maximum active power of a generator.
+- A change of equipment data that no EQ difference supports, for example the maximum active power of a generator.
 - A change of a property.
 - The removal of an extension, or a change of the droop of an `ActivePowerControl`.
 - A change of the target deadband or of the slope of a generator regulation: the SSH writes a deadband only for the discrete regulations.
@@ -313,6 +313,8 @@ The other changes are unsupported, for example:
 - A change of the local target voltage of an equipment without a voltage regulation, or with a remote voltage regulation.
 - A change of the regulation status of a VSC converter station: the SSH has no regulation status for it.
 - A change of the fictitious injection of a bus: in a network imported from CGMES, it is a new equipment.
+
+The export skips a change that an [EQ difference](#cgmes-eq-difference-export) supports, for example the resistance of a line.
 
 A change that IIDM does not notify is not in the recorded events, so the partial SSH does not contain it.
 
@@ -514,6 +516,128 @@ with one value for each property, as a literal or a resource as the export write
 It does not support an added or a removed object.
 `UnsupportedChangeBehavior` applies to the other content: `FAIL` throws an exception, and `IGNORE` leaves the subject out of the difference.
 The statements of `CgmesDifference.reverseStatements` and `forwardStatements` give the same difference, if the export of this difference used a default `CgmesExportContext`.
+
+(cgmes-eq-difference-export)=
+## EQ difference export
+
+An EQ difference file contains the recorded changes of some EQ values of a network as a difference model (IEC 61970-552):
+the impedances of the branches, the values of the operational limits and the voltage limits of the voltage levels.
+As in an [SSH difference file](#cgmes-ssh-difference-export), each changed CGMES object has its EQ data before the changes (the reverse differences) and after the changes (the forward differences).
+There is no partial EQ export.
+
+### Export of the recorded changes of the EQ
+
+To export an EQ difference file, set the recorded events in the export context. This makes the EQ export a difference:
+
+```java
+NetworkEventRecorder recorder = new NetworkEventRecorder();
+network.addListener(recorder);
+network.getLine("NHV1_NHV2_1").setR(4.0);
+network.removeListener(recorder);
+
+CgmesExportContext context = new CgmesExportContext(network)
+    .setEqDifferenceEvents(recorder.getEvents(), UnsupportedChangeBehavior.FAIL);
+CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.EQUIPMENT, context, true, true);
+model.clearSupersedes();
+model.addSupersedes(previousEqModelId);
+try (OutputStream os = Files.newOutputStream(Path.of("difference_EQ.xml"))) {
+    XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
+    EquipmentExport.write(network, writer, context, model);
+}
+```
+
+The file contains a `dm:DifferenceModel` with the header of the model, then the reverse and the forward differences:
+
+```xml
+<dm:DifferenceModel rdf:about="urn:uuid:...">
+    ...
+    <md:Model.Supersedes rdf:resource="urn:uuid:..."/>
+    <md:Model.profile>http://entsoe.eu/CIM/EquipmentCore/3/1</md:Model.profile>
+    <md:Model.modelingAuthoritySet>...</md:Model.modelingAuthoritySet>
+    <dm:reverseDifferences rdf:parseType="Statements">
+        <rdf:Description rdf:about="#_NHV1_NHV2_1">
+            <cim:ACLineSegment.r>3</cim:ACLineSegment.r>
+            <cim:ACLineSegment.x>33</cim:ACLineSegment.x>
+            <cim:ACLineSegment.bch>0.000386</cim:ACLineSegment.bch>
+        </rdf:Description>
+    </dm:reverseDifferences>
+    <dm:forwardDifferences rdf:parseType="Statements">
+        <rdf:Description rdf:about="#_NHV1_NHV2_1">
+            <cim:ACLineSegment.r>4</cim:ACLineSegment.r>
+            <cim:ACLineSegment.x>33</cim:ACLineSegment.x>
+            <cim:ACLineSegment.bch>0.000386</cim:ACLineSegment.bch>
+        </rdf:Description>
+    </dm:forwardDifferences>
+</dm:DifferenceModel>
+```
+
+The difference obeys these rules:
+- The changed identifiables are the ones of `EqExportedIdentifiables.fromEvents`.
+- For each changed identifiable, the difference contains the EQ objects that contain the supported values: `ACLineSegment`, `PowerTransformerEnd`, `VoltageLevel`, and the limit values (`CurrentLimit`, `ActivePowerLimit` and `ApparentPowerLimit`).
+- The forward difference is the object of the network now, with the same values as the full EQ export.
+- The reverse difference is the same object before the changes. Each IIDM value takes the old value of its first event, or its value in the network if it has no event.
+- Each difference contains the supported values of the object and, for a limit value, its name, its set and its type, without its class.
+  `ACLineSegment.gch` is in the difference only if it is not zero, and a voltage limit only if it is defined, as in the full EQ export.
+- An object that is equal before and after the changes is not in the difference.
+- The EQ data does not depend on the variant. A change recorded on another variant than the working variant is an unsupported change.
+
+The header of the difference is the header of the given model.
+Set its id, its superseded model and its dependencies before the call, as shown in the example.
+In CGMES 2.4 node-breaker, the header also has the EquipmentOperation profile, as the full EQ export.
+The export fails if the header has no superseded model.
+
+`EquipmentExport.write` calculates the difference before it writes the header. If the export fails, it writes nothing.
+
+### Supported changes of an EQ difference
+
+A change is supported only if the EQ objects of the difference contain the changed value.
+The following table gives the supported changes of each kind of identifiable:
+
+| Identifiable                          | Supported changes                                       | CGMES objects                         |
+|---------------------------------------|---------------------------------------------------------|---------------------------------------|
+| Line                                  | `r`, `x`, `g1`, `b1`, `g2`, `b2`, limit values          | `ACLineSegment`, limit values         |
+| Boundary line                         | `r`, `x`, `g`, `b`, limit values                        | `ACLineSegment`, limit values         |
+| Two windings transformer              | `r`, `x`, `g`, `b`, limit values                        | `PowerTransformerEnd`, limit values   |
+| Three windings transformer            | `r`, `x`, `g`, `b` of each leg, limit values            | `PowerTransformerEnd`, limit values   |
+| Voltage level                         | Low and high voltage limits                             | `VoltageLevel`                        |
+
+The limit values are the permanent limit and the values of the temporary limits of the current, active power and apparent power limits.
+In CGMES 2.4, a limit value is in `value`. In CGMES 3, it is in `normalValue`.
+CGMES 2.4 bus-branch has no `ActivePowerLimit` and no `ApparentPowerLimit`, as the full EQ export: a change of these limits is an unsupported change.
+
+`EqExportedIdentifiables.capabilities()` gives the same supported changes as a map, as `SshExportedIdentifiables.capabilities()`.
+A new limits object (for example `limits1_CURRENT`) is supported only if it has the same limits as the old one, with other values.
+
+An EQ difference changes only the values of existing objects. The other changes are unsupported, for example:
+- A change of the acceptable durations of the temporary limits: a new duration or a removed duration. The full EQ export puts the duration in the ids of the limit value and of its type. Thus the change adds or removes objects.
+- The removal of limits, a change of the selected limits group, or a change of the name of a temporary limit.
+- A change of other EQ data, for example the rated voltages of a transformer.
+
+The EQ export skips the changes that an SSH difference supports. The SSH export skips the changes that an EQ difference supports. Neither export reports these changes as unsupported changes.
+Thus you can give the same recorded events to `setSshDifferenceEvents` and to `setEqDifferenceEvents`, and export an SSH and an EQ difference of the same changes.
+
+### Unsupported changes in an EQ difference
+
+`UnsupportedChangeBehavior` tells what to do with the unsupported changes, as in an [SSH difference](#unsupported-changes-in-a-difference).
+
+A difference cannot contain an identifiable in these cases:
+- An old value that the identifiable needs is unknown, for example after a change of the selected limits group.
+- The changes add or remove a CGMES object of the identifiable, for example a new acceptable duration of a temporary limit.
+- The changes change the name of a limit value.
+
+`FAIL` throws an exception. `IGNORE` leaves the identifiable out of the difference, with all its changes.
+
+### EQ difference objects
+
+`EquipmentExport.exportDifference` gives the difference as a `CgmesDifference`, without XML.
+To write it as an EQ difference file, give it to `EquipmentWriter.writeDifference`, with the model of the header:
+
+```java
+CgmesDifference difference = EquipmentExport.exportDifference(network, context);
+new EquipmentWriter(writer, context).writeDifference(network, model, difference);
+```
+
+The section [EQ difference model](import.md#eq-difference-model) of the import gives the update of a network with an EQ difference file.
 
 ## Topology kind
 

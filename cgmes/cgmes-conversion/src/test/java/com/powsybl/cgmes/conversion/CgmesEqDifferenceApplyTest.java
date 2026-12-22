@@ -12,6 +12,7 @@ import com.powsybl.cgmes.conversion.export.CgmesTestModels;
 import com.powsybl.cgmes.conversion.export.EqDifferenceApply;
 import com.powsybl.cgmes.conversion.export.EqDifferenceStatements;
 import com.powsybl.cgmes.conversion.export.EquipmentExport;
+import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
 import com.powsybl.cgmes.extensions.CgmesTopologyKind;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
@@ -234,7 +235,9 @@ class CgmesEqDifferenceApplyTest {
     void eqModelOfTheDifferenceAfterTheApply() {
         Network receiver = CgmesTestModels.cgmesRoundTrip(EurostagTutorialExample1Factory.createWithFixedCurrentLimits());
         Network sender = CgmesTestModels.cgmesRoundTrip(EurostagTutorialExample1Factory.createWithFixedCurrentLimits());
-        String eqModelId = eqModel(receiver).getId();
+        CgmesMetadataModel eqModelBefore = eqModel(receiver);
+        String eqModelId = eqModelBefore.getId();
+        int forecastDistance = receiver.getForecastDistance();
         CgmesMetadataModel sshModel = receiver.getExtension(CgmesMetadataModels.class).getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElseThrow();
         var caseDate = receiver.getCaseDate();
         CgmesDifferenceModel difference = writeSupersedes(sender, record(sender, n -> n.getLine(LINE_1).setR(4.0)), eqModelId);
@@ -249,8 +252,41 @@ class CgmesEqDifferenceApplyTest {
         assertEquals(sshModel.getId(), models.getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElseThrow().getId());
         assertEquals(Set.of(eqModel.getId()), models.getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).orElseThrow().getDependentOn());
         assertEquals(Set.of(eqModel.getId()), models.getModelForSubset(CgmesSubset.TOPOLOGY).orElseThrow().getDependentOn());
+        assertEquals(eqModelBefore.getProfiles(), eqModel.getProfiles());
+        assertEquals(eqModelBefore.getDependentOn(), eqModel.getDependentOn());
+        assertEquals(eqModelBefore.getModelingAuthoritySet(), eqModel.getModelingAuthoritySet());
         assertEquals(caseDate, receiver.getCaseDate());
+        assertEquals(forecastDistance, receiver.getForecastDistance());
         assertEquals(4.0, receiver.getLine(LINE_1).getR());
+    }
+
+    // A chain of EQ differences: each difference supersedes the EQ model that the previous apply gives to the network
+    @Test
+    void chainOfEqDifferences() {
+        Network receiver = CgmesTestModels.cgmesRoundTrip(EurostagTutorialExample1Factory.createWithFixedCurrentLimits());
+        Network sender = CgmesTestModels.cgmesRoundTrip(EurostagTutorialExample1Factory.createWithFixedCurrentLimits());
+        String baseId = eqModel(receiver).getId();
+        CgmesDifferenceModel a = writeSupersedes(sender, record(sender, n -> n.getLine(LINE_1).setR(4.0)), "urn:uuid:eq-a", baseId);
+
+        CgmesDifferenceImport.apply(receiver, CgmesDifferenceImport.plan(receiver, a, FAIL), ReportNode.NO_OP);
+
+        assertEquals(4.0, receiver.getLine(LINE_1).getR());
+        assertEquals("urn:uuid:eq-a", eqModel(receiver).getId());
+        assertEquals(Set.of(baseId), eqModel(receiver).getSupersedes());
+
+        CgmesDifferenceModel b = writeSupersedes(sender, record(sender, n -> n.getLine(LINE_1).setR(5.0)), "urn:uuid:eq-b", "urn:uuid:eq-a");
+        CgmesDifferenceImport.apply(receiver, CgmesDifferenceImport.plan(receiver, b, FAIL), ReportNode.NO_OP);
+
+        assertEquals(5.0, receiver.getLine(LINE_1).getR());
+        assertEquals("urn:uuid:eq-b", eqModel(receiver).getId());
+        assertEquals(Set.of("urn:uuid:eq-a"), eqModel(receiver).getSupersedes());
+
+        // A difference that supersedes an older EQ model fails, also with IGNORE
+        CgmesDifferenceModel old = writeSupersedes(sender, record(sender, n -> n.getLine(LINE_1).setR(6.0)), "urn:uuid:eq-c", baseId);
+        PowsyblException e = assertThrows(PowsyblException.class,
+            () -> CgmesDifferenceImport.plan(receiver, old, SshExportedIdentifiables.UnsupportedChangeBehavior.IGNORE));
+        assertTrue(e.getMessage().contains("but the EQ model of the network is urn:uuid:eq-b"), e.getMessage());
+        assertEquals(5.0, receiver.getLine(LINE_1).getR());
     }
 
     // The EQ gives only the total g and b of a line: a changed total goes half to each side, as in the import. The other values do not change
@@ -269,6 +305,29 @@ class CgmesEqDifferenceApplyTest {
         assertEquals(line.getB1(), line.getB2());
         assertEquals(1e-5, line.getG1());
         assertEquals(0.0, line.getG2());
+    }
+
+    // The apply sets only the EQ values: the state variables keep their values, and the other variants get the new EQ values
+    @Test
+    void applyKeepsTheStateVariablesAndChangesAllTheVariants() {
+        Network receiver = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
+        Network sender = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
+        Line line = receiver.getLine(LINE_1);
+        line.getTerminal1().setP(300.0);
+        Bus bus = line.getTerminal1().getBusView().getBus();
+        bus.setV(400.0).setAngle(1.0);
+        receiver.getVariantManager().cloneVariant(receiver.getVariantManager().getWorkingVariantId(), "other");
+        CgmesDifferenceModel difference = write(sender, record(sender, n -> n.getLine(LINE_1).setR(4.0)));
+
+        CgmesDifferenceImport.apply(receiver, CgmesDifferenceImport.plan(receiver, difference, FAIL), ReportNode.NO_OP);
+
+        Line lineAfter = receiver.getLine(LINE_1);
+        Bus busAfter = lineAfter.getTerminal1().getBusView().getBus();
+        assertEquals(300.0, lineAfter.getTerminal1().getP());
+        assertEquals(400.0, busAfter.getV());
+        assertEquals(1.0, busAfter.getAngle());
+        receiver.getVariantManager().setWorkingVariant("other");
+        assertEquals(4.0, line.getR());
     }
 
     // Strict mode: a changed value that the apply does not set fails before any change. The plan of a difference gives no such value
@@ -322,8 +381,18 @@ class CgmesEqDifferenceApplyTest {
      * Write the EQ difference of the events with the given superseded EQ model, and read it.
      */
     private static CgmesDifferenceModel writeSupersedes(Network network, List<NetworkEvent> events, String eqModelId) {
+        return writeSupersedes(network, events, null, eqModelId);
+    }
+
+    /**
+     * Write the EQ difference of the events with the given id, or the id of the export if null, and the given superseded EQ model, and read it.
+     */
+    private static CgmesDifferenceModel writeSupersedes(Network network, List<NetworkEvent> events, String id, String eqModelId) {
         CgmesExportContext context = new CgmesExportContext(network).setEqDifferenceEvents(events, FAIL);
         CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.EQUIPMENT, context, true, true);
+        if (id != null) {
+            model.setId(id);
+        }
         model.clearSupersedes().addSupersedes(eqModelId);
         StringWriter stringWriter = new StringWriter();
         try {
