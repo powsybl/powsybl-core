@@ -173,16 +173,6 @@ class SteadyStateHypothesisDifferenceFromStatementsTest {
             "the SSH export writes no property RotatingMachine.ratedS for SynchronousMachine GEN");
     }
 
-    // The SSH export writes RotatingMachine.p in the CIM namespace: the same name in the eu namespace is another property
-    @Test
-    void propertyInAnotherNamespaceIsUnsupported() {
-        Network network = EurostagTutorialExample1Factory.create();
-        String eu = "http://iec.ch/TC57/CIM100-European#";
-        assertUnsupported(network, List.of(new CgmesStatement("GEN", "RotatingMachine.p", "-607", false, eu)),
-            List.of(new CgmesStatement("GEN", "RotatingMachine.p", "-617", false, eu)),
-            "the SSH export writes no property " + eu + "RotatingMachine.p for SynchronousMachine GEN");
-    }
-
     @Test
     void reverseValueWithoutForwardValueIsUnsupported() {
         Network network = EurostagTutorialExample1Factory.create();

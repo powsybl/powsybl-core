@@ -100,9 +100,7 @@ class CgmesEqDifferencePlanTest {
             Arguments.of("ActivePowerLimit", (Supplier<Network>) EurostagTutorialExample1Factory::createWithFixedLimits,
                 (Consumer<Network>) n -> n.getLine(LINE_1).getActivePowerLimits1().orElseThrow().setPermanentLimit(600.0), true),
             Arguments.of("ApparentPowerLimit", (Supplier<Network>) EurostagTutorialExample1Factory::createWithFixedLimits,
-                (Consumer<Network>) n -> n.getLine(LINE_1).getApparentPowerLimits2().orElseThrow().setTemporaryLimitValue(60, 1600.0), true),
-            Arguments.of("new duration of a TATL", eurostag, (Consumer<Network>) n -> newDuration(n, 900), false),
-            Arguments.of("new duration that another limit has", eurostag, (Consumer<Network>) n -> newDuration(n, 1200), false));
+                (Consumer<Network>) n -> n.getLine(LINE_1).getApparentPowerLimits2().orElseThrow().setTemporaryLimitValue(60, 1600.0), true));
         List<Arguments> arguments = new ArrayList<>();
         for (int cimVersion : List.of(16, 100)) {
             for (CgmesTopologyKind topologyKind : List.of(CgmesTopologyKind.BUS_BRANCH, CgmesTopologyKind.NODE_BREAKER)) {
@@ -131,35 +129,8 @@ class CgmesEqDifferencePlanTest {
         CgmesDifferencePlan plan = CgmesDifferenceImport.plan(receiver, write(sender, events), FAIL);
 
         assertFalse(exported.isEmpty());
-        assertEquals(withoutUnderscore(exported), withoutUnderscore(plan.changes()));
+        assertEquals(exported, plan.changes());
         assertEquals(before, CgmesTestModels.iidmData(receiver));
-    }
-
-    // The receiver has another limit value with each duration, 600 s and 900 s: the plan neither adds nor removes a limit type
-    @Test
-    void newDurationWithTheLimitTypesOfTheReceiver() {
-        Network receiver = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
-        receiver.getTwoWindingsTransformer("NGEN_NHV1").getOrCreateSelectedOperationalLimitsGroup2().newCurrentLimits()
-            .setPermanentLimit(800.0)
-            .beginTemporaryLimit().setName("15'").setAcceptableDuration(900).setValue(900.0).endTemporaryLimit()
-            .beginTemporaryLimit().setName("10'").setAcceptableDuration(600).setValue(1000.0).endTemporaryLimit()
-            .add();
-        Network sender = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
-        List<NetworkEvent> events = record(sender, n -> newDuration(n, 900));
-        CgmesDifferenceModel difference = write(sender, events);
-        assertEquals(4, additionsAndRemovals(difference.forward()) + additionsAndRemovals(difference.reverse()));
-
-        List<CgmesObjectChange> changes = CgmesDifferenceImport.plan(receiver, difference, FAIL).changes();
-
-        assertEquals(2, changes.size());
-        assertNull(changes.get(0).reverse());
-        assertEquals("CurrentLimit", changes.get(0).forward().type());
-        assertNull(changes.get(1).forward());
-        assertEquals("CurrentLimit", changes.get(1).reverse().type());
-    }
-
-    private static long additionsAndRemovals(List<CgmesStatement> statements) {
-        return statements.stream().filter(s -> CgmesStatement.TYPE.equals(s.predicate())).count();
     }
 
     @Test
@@ -220,64 +191,42 @@ class CgmesEqDifferencePlanTest {
         assertEquals("4", value(changes.get(0).forward(), "ACLineSegment.r"));
     }
 
-    // The receiver has another limit value with the removed duration: the reverse values of the removed limit value are a conflict
-    @Test
-    void conflictOfARemovedLimitValue() {
-        Network receiver = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
-        currentLimits2(receiver.getLine(LINE_1)).setTemporaryLimitValue(600, 1250.0);
-        Network sender = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
-        CgmesDifferenceModel difference = write(sender, record(sender, n -> newDuration(n, 900)));
-
-        PowsyblException e = assertThrows(PowsyblException.class, () -> CgmesDifferenceImport.plan(receiver, difference, FAIL));
-        assertTrue(e.getMessage().contains("CurrentLimit.normalValue: reverse 1200, network 1250"), e.getMessage());
-
-        assertEquals(4, CgmesDifferenceImport.plan(receiver, difference, IGNORE).changes().size());
-    }
-
     static Stream<Arguments> unsupportedContent() {
-        Consumer<Network> newDuration = n -> newDuration(n, 900);
         Consumer<Network> patl = n -> currentLimits1(n.getLine(LINE_1)).setPermanentLimit(600.0);
         Consumer<Network> lineR = n -> n.getLine(LINE_1).setR(4.0);
         String limitValue = "_" + LINE_1 + "_ACLS_T_2_DEFAULT_OLS_CurrentLimit_TATL_";
+        String removedLimitValue = limitValue + "600_OLV";
+        String addedLimitValue = limitValue + "900_OLV";
         return Stream.of(
-            Arguments.of("added limit value without removal", newDuration,
-                (Predicate<CgmesStatement>) s -> !(s.subject().startsWith(limitValue + "600")),
-                List.<CgmesStatement>of(), List.<CgmesStatement>of(),
-                "the difference does not replace each removed limit value by an added limit value of the same class and limit set"),
-            Arguments.of("added limit value without its limit type", newDuration,
-                (Predicate<CgmesStatement>) s -> !s.subject().startsWith("_TATL_900"),
-                List.of(), List.of(),
-                "the difference adds the limit value " + limitValue + "900_OLV with the limit type #_TATL_900_OLT_sim1, "
-                    + "but the network does not have this limit type and the difference does not add it"),
-            Arguments.of("added limit type with missing properties", lineR, (Predicate<CgmesStatement>) s -> true,
-                List.of(), List.of(type("_TATL_900_OLT_sim1", "OperationalLimitType"), literal("_TATL_900_OLT_sim1", "IdentifiedObject.name", "TATL 900")),
-                "the difference adds the OperationalLimitType _TATL_900_OLT_sim1 with the properties [IdentifiedObject.name]"),
-            Arguments.of("added object of another class", lineR, (Predicate<CgmesStatement>) s -> true,
+            Arguments.of("new duration of a temporary limit", lineR, (Predicate<CgmesStatement>) s -> true,
+                List.of(type(removedLimitValue, "CurrentLimit"), literal(removedLimitValue, "CurrentLimit.normalValue", "1200")),
+                List.of(type(addedLimitValue, "CurrentLimit"), literal(addedLimitValue, "CurrentLimit.normalValue", "1200")),
+                "the difference adds the object " + addedLimitValue + " of class CurrentLimit", 1),
+            Arguments.of("removed limit value", lineR, (Predicate<CgmesStatement>) s -> true,
+                List.of(type(removedLimitValue, "CurrentLimit"), literal(removedLimitValue, "CurrentLimit.normalValue", "1200")), List.of(),
+                "the difference removes the object " + removedLimitValue + " of class CurrentLimit", 1),
+            Arguments.of("added object", lineR, (Predicate<CgmesStatement>) s -> true,
                 List.of(), List.of(type("_NEW", "ACLineSegment"), literal("_NEW", "ACLineSegment.r", "1")),
-                "the difference adds the object _NEW of class ACLineSegment"),
+                "the difference adds the object _NEW of class ACLineSegment", 1),
             Arguments.of("removed object of the network", lineR, (Predicate<CgmesStatement>) s -> true,
                 List.of(type("_" + LINE_1, "ACLineSegment")), List.of(),
-                "the difference removes the object _" + LINE_1 + " of class ACLineSegment"),
+                "the difference removes the object _" + LINE_1 + " of class ACLineSegment", 0),
             Arguments.of("name of a limit value", patl, (Predicate<CgmesStatement>) s -> !s.predicate().equals("IdentifiedObject.name"),
                 List.of(literal("_" + LINE_1 + "_ACLS_T_1_DEFAULT_OLS_CurrentLimit_PATL_OLV", "IdentifiedObject.name", "PATL")),
                 List.of(literal("_" + LINE_1 + "_ACLS_T_1_DEFAULT_OLS_CurrentLimit_PATL_OLV", "IdentifiedObject.name", "Other")),
                 "the difference changes CurrentLimit " + LINE_1 + "_ACLS_T_1_DEFAULT_OLS_CurrentLimit_PATL_OLV IdentifiedObject.name, "
-                    + "but an EQ difference changes only the values of the limits, the impedances and the voltage limits"),
+                    + "but an EQ difference changes only the values of the limits, the impedances and the voltage limits", 0),
             Arguments.of("property outside the EQ export", lineR, (Predicate<CgmesStatement>) s -> true,
                 List.of(literal("_" + LINE_1, "Conductor.length", "1")), List.of(literal("_" + LINE_1, "Conductor.length", "2")),
-                "the EQ export writes no property Conductor.length for ACLineSegment _" + LINE_1),
-            Arguments.of("property in another namespace", lineR, (Predicate<CgmesStatement>) s -> !s.predicate().equals("ACLineSegment.r"),
-                List.of(new CgmesStatement("_" + LINE_1, "ACLineSegment.r", "3", false, CgmesNamespace.EU_NAMESPACE)),
-                List.of(new CgmesStatement("_" + LINE_1, "ACLineSegment.r", "4", false, CgmesNamespace.EU_NAMESPACE)),
-                "the property ACLineSegment.r of ACLineSegment _" + LINE_1 + " is in the namespace " + CgmesNamespace.EU_NAMESPACE
-                    + ", but the export writes it in the namespace of CIM"));
+                "the EQ export writes no property Conductor.length for ACLineSegment _" + LINE_1, 0));
     }
 
-    // FAIL throws. IGNORE logs and leaves out the subject, or all the additions and removals
+    // FAIL throws. IGNORE logs and leaves out the subject: only the other changes of the export stay
     @ParameterizedTest(name = "{0}")
     @MethodSource("unsupportedContent")
     void unsupportedContentFailsOrIsLeftOut(String description, Consumer<Network> change, Predicate<CgmesStatement> kept,
-                                           List<CgmesStatement> otherReverse, List<CgmesStatement> otherForward, String reason) {
+                                           List<CgmesStatement> otherReverse, List<CgmesStatement> otherForward, String reason,
+                                           int changesWithIgnore) {
         Network receiver = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
         Network sender = network(EurostagTutorialExample1Factory::createWithFixedCurrentLimits, 100, CgmesTopologyKind.NODE_BREAKER);
         CgmesDifferenceModel exported = write(sender, record(sender, change));
@@ -291,8 +240,7 @@ class CgmesEqDifferencePlanTest {
         assertTrue(e.getMessage().startsWith(UNSUPPORTED + reason), e.getMessage());
         assertTrue(e.getMessage().contains(EQ_DOC), e.getMessage());
 
-        List<CgmesObjectChange> changes = CgmesDifferenceImport.plan(receiver, difference, IGNORE).changes();
-        assertTrue(changes.stream().noneMatch(CgmesObjectChange::isAdditionOrRemoval), changes::toString);
+        assertEquals(changesWithIgnore, CgmesDifferenceImport.plan(receiver, difference, IGNORE).changes().size());
     }
 
     @Test
@@ -398,40 +346,11 @@ class CgmesEqDifferencePlanTest {
         return cgmesObject.properties().stream().filter(p -> p.predicate().equals(predicate)).findFirst().map(CgmesProperty::object).orElse(null);
     }
 
-    /**
-     * The changes with the subjects without their first "_". An added object has the subject of the difference, and the export has the id.
-     */
-    private static List<CgmesObjectChange> withoutUnderscore(List<CgmesObjectChange> changes) {
-        return changes.stream()
-            .map(c -> new CgmesObjectChange(withoutUnderscore(c.reverse()), withoutUnderscore(c.forward())))
-            .toList();
-    }
-
-    private static CgmesObject withoutUnderscore(CgmesObject cgmesObject) {
-        CgmesObject withoutUnderscore = cgmesObject;
-        if (cgmesObject != null && cgmesObject.subject().startsWith("_")) {
-            withoutUnderscore = new CgmesObject(cgmesObject.subject().substring(1), cgmesObject.type(), cgmesObject.properties());
-        }
-        return withoutUnderscore;
-    }
-
     private static CurrentLimits currentLimits1(Line line) {
         return line.getCurrentLimits1().orElseThrow();
     }
 
     private static CurrentLimits currentLimits2(Line line) {
         return line.getCurrentLimits2().orElseThrow();
-    }
-
-    /**
-     * A new limits object for the side 2 of the line NHV1_NHV2_1, with a new duration instead of 600 s.
-     */
-    private static void newDuration(Network network, int duration) {
-        network.getLine(LINE_1).getSelectedOperationalLimitsGroup2().orElseThrow().newCurrentLimits()
-            .setPermanentLimit(1100)
-            .beginTemporaryLimit().setName("10'").setAcceptableDuration(duration).setValue(1200.0).endTemporaryLimit()
-            .beginTemporaryLimit().setName("1'").setAcceptableDuration(60).setValue(1500).endTemporaryLimit()
-            .beginTemporaryLimit().setName("N/A").setAcceptableDuration(0).setValue(Double.MAX_VALUE).endTemporaryLimit()
-            .add();
     }
 }

@@ -10,7 +10,6 @@ package com.powsybl.cgmes.conversion.export;
 import com.powsybl.cgmes.conversion.CgmesExport;
 import com.powsybl.cgmes.extensions.CgmesTopologyKind;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
-import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.cgmes.model.statement.CgmesDifference;
 import com.powsybl.cgmes.model.statement.CgmesObject;
@@ -51,8 +50,6 @@ class EquipmentDifferenceExportTest {
     private static final String LINE_1 = "NHV1_NHV2_1";
     private static final String LINE_2 = "NHV1_NHV2_2";
     private static final Map<Integer, String> TATL_NAMES = Map.of(600, "10'", 60, "1'", 0, "N/A");
-    private static final String TATL_600 = "TATL_600_OLT_sim1";
-    private static final String TATL_900 = "TATL_900_OLT_sim1";
 
     @Test
     void contextWithoutDifferenceEvents() {
@@ -181,62 +178,16 @@ class EquipmentDifferenceExportTest {
         assertEquals("CurrentLimit", changes.get(0).forward().type());
     }
 
-    // A new duration of a TATL removes the old limit value and adds the new one.
-    // No other limit has the durations 600 and 900: the type of 600 is removed, and the type of 900 is added
-    @ParameterizedTest(name = "cim {0}")
-    @MethodSource("cimVersions")
-    void newDurationOfATemporaryLimit(int cimVersion) {
-        Network before = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
-        Network changed = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
-        List<NetworkEvent> events = record(changed, n -> newDuration(n, 900, 1200.0));
-        CgmesExportContext context = context(changed, cimVersion, CgmesTopologyKind.NODE_BREAKER);
-
-        CgmesDifference difference = EquipmentExport.exportDifference(changed, context.setEqDifferenceEvents(events, FAIL));
-
-        Map<String, CgmesObject> objectsBefore = eqObjects(before, context(before, cimVersion, CgmesTopologyKind.NODE_BREAKER));
-        Map<String, CgmesObject> objectsAfter = eqObjects(changed, context);
-        assertEquals(List.of(
-            CgmesObjectChange.addition(withMasterResourceId(objectsAfter.get(TATL_900), cimVersion)),
-            CgmesObjectChange.addition(withMasterResourceId(objectsAfter.get(limitValueId(objectsAfter, 900)), cimVersion)),
-            CgmesObjectChange.removal(withMasterResourceId(objectsBefore.get(TATL_600), cimVersion)),
-            CgmesObjectChange.removal(withMasterResourceId(objectsBefore.get(limitValueId(objectsBefore, 600)), cimVersion))
-        ), difference.changes());
-        assertEquals(EquipmentWriter.limitTypeKind("tatl", context), objectsAfter.get(TATL_900).properties().stream()
-            .filter(p -> context.getCim().getEuNamespace().equals(p.namespace())).findFirst().orElseThrow().object());
-    }
-
-    static Stream<Arguments> cimVersions() {
-        return Stream.of(Arguments.of(16), Arguments.of(100));
-    }
-
-    // The line NHV1_NHV2_2 has a TATL of 1200 s: its type is not added
-    @Test
-    void newDurationThatAnotherLimitHas() {
-        Network before = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
-        Network changed = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
-        List<NetworkEvent> events = record(changed, n -> newDuration(n, 1200, 1200.0));
-
-        CgmesDifference difference = exportDifference(changed, events, FAIL);
-
-        Map<String, CgmesObject> objectsBefore = eqObjects(before, context(before, 100, CgmesTopologyKind.NODE_BREAKER));
-        Map<String, CgmesObject> objectsAfter = eqObjects(changed, context(changed, 100, CgmesTopologyKind.NODE_BREAKER));
-        assertEquals(List.of(
-            CgmesObjectChange.addition(withMasterResourceId(objectsAfter.get(limitValueId(objectsAfter, 1200)), 100)),
-            CgmesObjectChange.removal(withMasterResourceId(objectsBefore.get(TATL_600), 100)),
-            CgmesObjectChange.removal(withMasterResourceId(objectsBefore.get(limitValueId(objectsBefore, 600)), 100))
-        ), difference.changes());
-    }
-
     // The old values of the limits are the values of the replaced limits object, with the changes before the replacement
     @Test
-    void valueChangesBeforeAndAfterANewDuration() {
+    void valueChangesBeforeAndAfterANewLimitsObject() {
         Network before = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
         Network changed = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
         List<NetworkEvent> events = record(changed, n -> {
             currentLimits2(n.getLine(LINE_1)).setTemporaryLimitValue(600, 1250.0);
             currentLimits2(n.getLine(LINE_1)).setPermanentLimit(1050.0);
-            newDuration(n, 900, 1250.0);
-            currentLimits2(n.getLine(LINE_1)).setTemporaryLimitValue(900, 1300.0);
+            rebuildCurrentLimits2(n, List.of(600, 60, 0), "10'");
+            currentLimits2(n.getLine(LINE_1)).setTemporaryLimitValue(600, 1275.0);
             currentLimits2(n.getLine(LINE_1)).setPermanentLimit(1000.0);
         });
 
@@ -244,17 +195,11 @@ class EquipmentDifferenceExportTest {
 
         Map<String, CgmesObject> objectsBefore = eqObjects(before, context(before, 100, CgmesTopologyKind.NODE_BREAKER));
         Map<String, CgmesObject> objectsAfter = eqObjects(changed, context(changed, 100, CgmesTopologyKind.NODE_BREAKER));
-        String patl = limitValueId(objectsBefore, "PATL", 2);
-        assertEquals(List.of(
-            new CgmesObjectChange(objectsBefore.get(patl), objectsAfter.get(patl)),
-            CgmesObjectChange.addition(withMasterResourceId(objectsAfter.get(TATL_900), 100)),
-            CgmesObjectChange.addition(withMasterResourceId(objectsAfter.get(limitValueId(objectsAfter, 900)), 100)),
-            CgmesObjectChange.removal(withMasterResourceId(objectsBefore.get(TATL_600), 100)),
-            CgmesObjectChange.removal(withMasterResourceId(objectsBefore.get(limitValueId(objectsBefore, 600)), 100))
-        ), difference.changes());
-        assertEquals("1100", value(objectsBefore.get(patl)));
-        assertEquals("1200", value(objectsBefore.get(limitValueId(objectsBefore, 600))));
-        assertEquals("1300", value(objectsAfter.get(limitValueId(objectsAfter, 900))));
+        assertEquals(changes(objectsBefore, objectsAfter), difference.changes());
+        assertEquals("1100", value(objectsBefore.get(limitValueId(objectsBefore, "PATL"))));
+        assertEquals("1000", value(objectsAfter.get(limitValueId(objectsAfter, "PATL"))));
+        assertEquals("1200", value(objectsBefore.get(limitValueId(objectsBefore, "TATL_600"))));
+        assertEquals("1275", value(objectsAfter.get(limitValueId(objectsAfter, "TATL_600"))));
     }
 
     static Stream<Arguments> unsupportedChanges() {
@@ -270,13 +215,17 @@ class EquipmentDifferenceExportTest {
                 (Consumer<Network>) n -> n.getLine(LINE_1).getActivePowerLimits1().orElseThrow().setPermanentLimit(600.0),
                 "a CGMES 2.4 bus-branch EQ export writes no ActivePowerLimit and no ApparentPowerLimit", 16, CgmesTopologyKind.BUS_BRANCH),
             Arguments.of("TATL added", eurostag, (Consumer<Network>) n -> rebuildCurrentLimits2(n, List.of(600, 300, 60, 0), "10'"),
-                "the changes add or remove a limit value", 100, CgmesTopologyKind.NODE_BREAKER),
+                "the changes add or remove the ", 100, CgmesTopologyKind.NODE_BREAKER),
             Arguments.of("TATL removed", eurostag, (Consumer<Network>) n -> rebuildCurrentLimits2(n, List.of(600, 0), "10'"),
-                "the changes add or remove a limit value", 100, CgmesTopologyKind.NODE_BREAKER),
+                "the changes add or remove the ", 100, CgmesTopologyKind.NODE_BREAKER),
+            Arguments.of("new duration of a TATL", eurostag, (Consumer<Network>) n -> rebuildCurrentLimits2(n, List.of(900, 60, 0), "10'"),
+                "the changes add or remove the ", 100, CgmesTopologyKind.NODE_BREAKER),
+            Arguments.of("new duration of a TATL that another limit has", eurostag, (Consumer<Network>) n -> rebuildCurrentLimits2(n, List.of(1200, 60, 0), "10'"),
+                "the changes add or remove the ", 100, CgmesTopologyKind.NODE_BREAKER),
             Arguments.of("TATL renamed", eurostag, (Consumer<Network>) n -> rebuildCurrentLimits2(n, List.of(600, 60, 0), "11'"),
                 "the changes change the name of the CurrentLimit", 100, CgmesTopologyKind.NODE_BREAKER),
             Arguments.of("current limits removed", eurostag, (Consumer<Network>) n -> n.getLine(LINE_1).getSelectedOperationalLimitsGroup2().orElseThrow().removeCurrentLimits(),
-                "the changes add or remove a limit value", 100, CgmesTopologyKind.NODE_BREAKER),
+                "the changes add or remove the ", 100, CgmesTopologyKind.NODE_BREAKER),
             Arguments.of("selected limits group", eurostag, (Consumer<Network>) n -> {
                 n.getLine(LINE_1).newOperationalLimitsGroup1("OTHER").newCurrentLimits().setPermanentLimit(400.0).add();
                 n.getLine(LINE_1).setSelectedOperationalLimitsGroup1("OTHER");
@@ -386,24 +335,6 @@ class EquipmentDifferenceExportTest {
         assertFalse(busBranch.contains("http://entsoe.eu/CIM/EquipmentOperation/3/1"), busBranch);
     }
 
-    // An added or removed object is written with its class, its mRID and the kind of the limit type in the eu namespace
-    @Test
-    void writeNewDuration() throws XMLStreamException {
-        Network network = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
-        List<NetworkEvent> events = record(network, n -> newDuration(n, 900, 1200.0));
-
-        String eq = write(network, context(network, 100, CgmesTopologyKind.NODE_BREAKER).setEqDifferenceEvents(events, FAIL), "urn:uuid:eq");
-
-        String forward = eq.substring(eq.indexOf("<dm:forwardDifferences"));
-        String reverse = eq.substring(eq.indexOf("<dm:reverseDifferences"), eq.indexOf("<dm:forwardDifferences"));
-        assertTrue(forward.contains("<cim:OperationalLimitType rdf:about=\"#_" + TATL_900 + "\">"), forward);
-        assertTrue(forward.contains("<cim:IdentifiedObject.mRID>" + TATL_900 + "</cim:IdentifiedObject.mRID>"), forward);
-        assertTrue(forward.contains("<eu:OperationalLimitType.kind rdf:resource=\"http://iec.ch/TC57/CIM100-European#LimitKind.tatl\"/>"), forward);
-        assertTrue(forward.contains("<cim:CurrentLimit rdf:about="), forward);
-        assertTrue(reverse.contains("<cim:OperationalLimitType rdf:about=\"#_" + TATL_600 + "\">"), reverse);
-        assertFalse(eq.contains("rdf:Description"), eq);
-    }
-
     @Test
     void differenceWithoutSupersededModelIsNotWritten() {
         Network network = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
@@ -450,18 +381,6 @@ class EquipmentDifferenceExportTest {
 
     private static CurrentLimits currentLimits2(Line line) {
         return line.getCurrentLimits2().orElseThrow();
-    }
-
-    /**
-     * A new limits object for the side 2 of the line NHV1_NHV2_1, with a new duration instead of 600 s.
-     */
-    private static void newDuration(Network network, int duration, double value) {
-        network.getLine(LINE_1).getSelectedOperationalLimitsGroup2().orElseThrow().newCurrentLimits()
-            .setPermanentLimit(1100)
-            .beginTemporaryLimit().setName("10'").setAcceptableDuration(duration).setValue(value).endTemporaryLimit()
-            .beginTemporaryLimit().setName("1'").setAcceptableDuration(60).setValue(1500).endTemporaryLimit()
-            .beginTemporaryLimit().setName("N/A").setAcceptableDuration(0).setValue(Double.MAX_VALUE).endTemporaryLimit()
-            .add();
     }
 
     /**
@@ -526,16 +445,12 @@ class EquipmentDifferenceExportTest {
             .toList();
     }
 
-    private static String limitValueId(Map<String, CgmesObject> objects, int duration) {
-        return limitValueId(objects, "TATL_" + duration, 2);
-    }
-
     /**
-     * The subject of the limit value of the side of the line NHV1_NHV2_1 whose id ends with the given part.
+     * The subject of the limit value of the side 2 of the line NHV1_NHV2_1 whose id ends with the given part.
      */
-    private static String limitValueId(Map<String, CgmesObject> objects, String part, int side) {
+    private static String limitValueId(Map<String, CgmesObject> objects, String part) {
         return objects.keySet().stream()
-            .filter(subject -> subject.startsWith(LINE_1 + "_ACLS_T_" + side) && subject.endsWith("CurrentLimit_" + part + "_OLV"))
+            .filter(subject -> subject.startsWith(LINE_1 + "_ACLS_T_2") && subject.endsWith("CurrentLimit_" + part + "_OLV"))
             .findFirst()
             .orElseThrow(() -> new AssertionError("No limit value " + part + " in " + objects.keySet()));
     }
@@ -546,16 +461,5 @@ class EquipmentDifferenceExportTest {
             .map(CgmesProperty::object)
             .findFirst()
             .orElse(null);
-    }
-
-    private static CgmesObject withMasterResourceId(CgmesObject cgmesObject, int cimVersion) {
-        CgmesObject expected = cgmesObject;
-        if (cimVersion == 100) {
-            List<CgmesProperty> properties = new ArrayList<>();
-            properties.add(new CgmesProperty(CgmesNames.MRID, cgmesObject.subject(), false));
-            properties.addAll(cgmesObject.properties());
-            expected = new CgmesObject(cgmesObject.subject(), cgmesObject.type(), properties);
-        }
-        return expected;
     }
 }

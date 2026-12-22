@@ -28,7 +28,7 @@ import static java.util.Map.entry;
  *
  * <p>An EQ difference writes the EQ objects of each changed identifiable that contain the changed value.
  * A change is supported only if these objects contain it: an impedance of a line, a boundary line or a transformer,
- * a limit value or a duration of a temporary limit, or a voltage limit of a voltage level.
+ * a limit value, or a voltage limit of a voltage level.
  * The changes that the SSH export supports are left to the SSH export. The other changes are unsupported,
  * and {@link SshExportedIdentifiables.UnsupportedChangeBehavior} tells what to do with them.</p>
  *
@@ -72,7 +72,7 @@ public final class EqExportedIdentifiables {
      * The changes that an EQ difference can write, as a map from the simple name of the IIDM interface to its supported changes.
      * The changes are the attributes of the events without the number of the leg or of the side,
      * for example {@code leg.r} or {@code limits_CURRENT.permanentLimit}.
-     * The change {@code limits_CURRENT} is a new limits object: it is supported only if it changes durations of temporary limits.
+     * The change {@code limits_CURRENT} is a new limits object: it is supported only if it has the same limits, with other values.
      */
     public static Map<String, Set<String>> capabilities() {
         Map<String, Set<String>> capabilities = new TreeMap<>();

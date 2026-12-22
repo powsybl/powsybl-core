@@ -51,7 +51,7 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
                     throw new CgmesModelException("The object " + statement.subject() + " has more than one class: " + type + ", " + statement.object());
                 }
             } else {
-                subjectProperties.add(new CgmesProperty(statement.predicate(), statement.object(), statement.resource(), statement.namespace()));
+                subjectProperties.add(new CgmesProperty(statement.predicate(), statement.object(), statement.resource()));
             }
         }
         List<CgmesObject> objects = new ArrayList<>(properties.size());
@@ -72,7 +72,7 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
         List<CgmesStatement> statements = new ArrayList<>(properties.size() + 1);
         statements.add(new CgmesStatement(subject, CgmesStatement.TYPE, type, true));
         for (CgmesProperty property : properties) {
-            statements.add(new CgmesStatement(subject, property.predicate(), property.object(), property.resource(), property.namespace()));
+            statements.add(new CgmesStatement(subject, property.predicate(), property.object(), property.resource()));
         }
         return statements;
     }
@@ -87,7 +87,6 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
             CgmesProperty property = properties.get(i);
             CgmesProperty otherProperty = other.properties.get(i);
             same = property.predicate().equals(otherProperty.predicate()) && property.resource() == otherProperty.resource()
-                && Objects.equals(property.namespace(), otherProperty.namespace())
                 && CgmesProperty.sameObject(property.object(), otherProperty.object());
         }
         return same;
@@ -127,14 +126,6 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
          */
         public Builder resource(String predicate, String object) {
             properties.add(new CgmesProperty(predicate, object, true));
-            return this;
-        }
-
-        /**
-         * Add a property with a resource object and a predicate in the given namespace.
-         */
-        public Builder resource(String namespace, String predicate, String object) {
-            properties.add(new CgmesProperty(predicate, object, true, Objects.requireNonNull(namespace)));
             return this;
         }
 

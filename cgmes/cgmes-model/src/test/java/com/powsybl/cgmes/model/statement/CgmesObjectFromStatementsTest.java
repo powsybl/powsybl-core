@@ -39,18 +39,6 @@ class CgmesObjectFromStatementsTest {
         assertEquals(List.of(SYNCHRONOUS_MACHINE, TERMINAL), CgmesObject.fromStatements(statements));
     }
 
-    // A property in the eu namespace keeps its namespace
-    @Test
-    void fromStatementsKeepsTheNamespace() {
-        String eu = "http://iec.ch/TC57/CIM100-European#";
-        CgmesObject limitType = CgmesObject.builder("OperationalLimitType", "olt1")
-            .resource(eu, "OperationalLimitType.kind", eu + "LimitKind.tatl")
-            .build();
-        List<CgmesObject> objects = CgmesObject.fromStatements(limitType.statements());
-        assertEquals(List.of(limitType), objects);
-        assertEquals(eu, objects.get(0).properties().get(0).namespace());
-    }
-
     @Test
     void objectsAreInTheOrderOfTheFirstStatementOfEachSubject() {
         List<CgmesStatement> statements = List.of(

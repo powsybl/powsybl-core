@@ -402,16 +402,6 @@ class CgmesDifferenceImportTest {
         assertUnsupported(difference(reverse, forward), "the SSH export writes no property IdentifiedObject.name for EnergyConsumer " + subject);
     }
 
-    // The SSH export writes P in the CIM namespace: the same name in the eu namespace is another property
-    @Test
-    void propertyInAnotherNamespaceIsRefused() {
-        String subject = "_" + load.getId();
-        String eu = "http://iec.ch/TC57/CIM100-European#";
-        List<CgmesStatement> reverse = List.of(new CgmesStatement(subject, P, value(loadObject, P), false, eu));
-        List<CgmesStatement> forward = List.of(new CgmesStatement(subject, P, "610", false, eu));
-        assertUnsupported(difference(reverse, forward), "the SSH export writes no property " + eu + P + " for EnergyConsumer " + subject);
-    }
-
     @Test
     void secondValueIsRefused() {
         String subject = "_" + load.getId();
