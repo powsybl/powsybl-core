@@ -220,41 +220,63 @@ public class Context {
 
     // The elements of the cached objects: by id or alias, else by a reference in a property, a tap changer or a limits group
     private void buildUpdateScope() {
-        Set<String> notFound = new HashSet<>();
-        for (Map<String, PropertyBag> cache : List.of(cgmesTerminals, cgmesDcTerminals, ratioTapChangers, phaseTapChangers,
-                regulatingControls, operationalLimits, generatingUnits, equivalentInjections, switches)) {
-            cache.keySet().forEach(id -> {
-                Identifiable<?> identifiable = network.getIdentifiable(id);
-                if (identifiable != null) {
-                    updateScope.add(identifiable);
-                } else {
-                    notFound.add(id);
-                }
-            });
-        }
+        Set<String> notFoundControls = addToUpdateScope(List.of(regulatingControls));
+        Set<String> notFoundUnits = addToUpdateScope(List.of(generatingUnits));
+        Set<String> notFoundInjections = addToUpdateScope(List.of(equivalentInjections));
+        Set<String> notFoundOthers = addToUpdateScope(List.of(cgmesTerminals, cgmesDcTerminals, ratioTapChangers, phaseTapChangers,
+                operationalLimits, switches));
         cgmesTerminals.keySet().stream()
                 .map(id -> network.getIdentifiable(TerminalConversion.fictitiousSwitchId(id)))
                 .filter(Objects::nonNull)
                 .forEach(updateScope::add);
-        if (!notFound.isEmpty()) {
+        if (!notFoundControls.isEmpty() || !notFoundUnits.isEmpty() || !notFoundInjections.isEmpty()) {
+            // Only these types refer to a regulating control, a generating unit or an equivalent injection
+            Stream.<Stream<? extends Identifiable<?>>>of(network.getGeneratorStream(), network.getShuntCompensatorStream(),
+                    network.getStaticVarCompensatorStream(), network.getBoundaryLineStream(),
+                    network.getTwoWindingsTransformerStream(), network.getThreeWindingsTransformerStream())
+                .flatMap(identifiables -> identifiables)
+                .filter(identifiable -> notFoundControls.contains(identifiable.getProperty(Conversion.PROPERTY_REGULATING_CONTROL))
+                    || notFoundUnits.contains(identifiable.getProperty(Conversion.PROPERTY_GENERATING_UNIT))
+                    || notFoundInjections.contains(identifiable.getProperty(Conversion.PROPERTY_EQUIVALENT_INJECTION))
+                    || !notFoundControls.isEmpty() && tapChangerReferences(identifiable).anyMatch(notFoundControls::contains))
+                .forEach(updateScope::add);
+        }
+        if (!notFoundOthers.isEmpty()) {
             network.getIdentifiables().forEach(identifiable -> {
-                if (cgmesReferences(identifiable).anyMatch(notFound::contains)) {
+                if (cgmesReferences(identifiable).anyMatch(notFoundOthers::contains)) {
                     updateScope.add(identifiable);
                 }
             });
         }
     }
 
-    private static Stream<String> cgmesReferences(Identifiable<?> identifiable) {
-        Stream<String> propertyValues = Stream.concat(Stream.<PropertiesHolder>of(identifiable), limitsGroups(identifiable))
-                .flatMap(holder -> holder.getPropertyNames().stream().map(holder::getProperty))
-                .flatMap(value -> Arrays.stream(value.split(";")));
-        Stream<String> tapChangerIds = identifiable.getExtensionByName(CgmesTapChangers.NAME) instanceof CgmesTapChangers<?> tapChangers
+    // Adds the identifiables of the ids of the caches to the update scope, and returns the ids that are not in the network
+    private Set<String> addToUpdateScope(List<Map<String, PropertyBag>> caches) {
+        Set<String> notFound = new HashSet<>();
+        caches.forEach(cache -> cache.keySet().forEach(id -> {
+            Identifiable<?> identifiable = network.getIdentifiable(id);
+            if (identifiable != null) {
+                updateScope.add(identifiable);
+            } else {
+                notFound.add(id);
+            }
+        }));
+        return notFound;
+    }
+
+    private static Stream<String> tapChangerReferences(Identifiable<?> identifiable) {
+        return identifiable.getExtensionByName(CgmesTapChangers.NAME) instanceof CgmesTapChangers<?> tapChangers
                 ? tapChangers.getTapChangers().stream()
                     .flatMap(tapChanger -> Stream.of(tapChanger.getId(), tapChanger.getControlId()))
                     .filter(Objects::nonNull)
                 : Stream.empty();
-        return Stream.concat(propertyValues, tapChangerIds);
+    }
+
+    private static Stream<String> cgmesReferences(Identifiable<?> identifiable) {
+        Stream<String> propertyValues = Stream.concat(Stream.<PropertiesHolder>of(identifiable), limitsGroups(identifiable))
+                .flatMap(holder -> holder.getPropertyNames().stream().map(holder::getProperty))
+                .flatMap(value -> Arrays.stream(value.split(";")));
+        return Stream.concat(propertyValues, tapChangerReferences(identifiable));
     }
 
     private static Stream<OperationalLimitsGroup> limitsGroups(Identifiable<?> identifiable) {

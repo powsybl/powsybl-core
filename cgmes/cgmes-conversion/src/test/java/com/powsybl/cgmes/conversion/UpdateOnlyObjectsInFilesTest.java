@@ -23,6 +23,7 @@ import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ShuntCompensator;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
+import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,6 +79,32 @@ class UpdateOnlyObjectsInFilesTest {
         assertEquals(targetV + 1, generator.getTargetV(), 1e-6);
     }
 
+    @Test
+    void regulatingControlIsFoundByThePropertyOfItsShunt() throws Exception {
+        Network base = FourSubstationsNodeBreakerFactory.create();
+        ShuntCompensator shunt = base.getShuntCompensator("SHUNT");
+        shunt.newVoltageRegulation()
+            .withMode(RegulationMode.VOLTAGE)
+            .withTerminal(shunt.getTerminal())
+            .withTargetValue(400.0)
+            .withTargetDeadband(0.0)
+            .withRegulating(true)
+            .build();
+        network = cgmesRoundTrip(base);
+
+        assertOnlyChange(network.getShuntCompensator("SHUNT"), "RegulatingControl", "RegulatingControl.targetValue", 401.0);
+    }
+
+    @Test
+    void regulatingControlIsFoundByThePropertyOfItsStaticVarCompensator() throws Exception {
+        assertOnlyChange(network.getStaticVarCompensator("SVC"), "RegulatingControl", "RegulatingControl.targetValue", 401.0);
+    }
+
+    @Test
+    void regulatingControlIsFoundByTheControlIdOfATapChanger() throws Exception {
+        assertOnlyChange(network.getTwoWindingsTransformer("TWT"), "TapChangerControl", "RegulatingControl.targetValue", 226.0);
+    }
+
     /**
      * The state variables after an update with a file without SV data: the element of the file has no flows,
      * the other elements keep their state variables, and all the buses have no voltage and no angle.
@@ -106,6 +133,20 @@ class UpdateOnlyObjectsInFilesTest {
         assertEquals(-45.0, generator.getTerminal().getQ());
         assertEquals(transformer.getRatioTapChanger().getTapPosition(), transformer.getRatioTapChanger().getSolvedTapPosition());
         assertEquals(shunt.getSectionCount(), shunt.getSolvedSectionCount());
+    }
+
+    /**
+     * The update of a partial SSH file with only the given object of the identifiable, with a new value, changes only this object.
+     */
+    private void assertOnlyChange(Identifiable<?> identifiable, String type, String predicate, double value) throws Exception {
+        CgmesObject changed = withValue(object(identifiable, type), predicate, String.valueOf(value));
+
+        assertEquals(Set.of(changed.subject()), changedSubjects(List.of(changed)));
+        CgmesObject updated = sshObjects(network).get(changed.subject());
+        assertEquals(value, updated.properties().stream()
+            .filter(p -> p.predicate().equals(predicate))
+            .mapToDouble(p -> Double.parseDouble(p.object()))
+            .findFirst().orElseThrow(), 1e-6);
     }
 
     /**
