@@ -15,6 +15,8 @@ import com.powsybl.cgmes.extensions.Source;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.CgmesSubset;
+import com.powsybl.cgmes.model.statement.CgmesObjectSink;
+import com.powsybl.cgmes.model.statement.DeferredCgmesObjectSink;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
 import com.powsybl.iidm.network.*;
@@ -309,16 +311,19 @@ public final class EquipmentExport {
                 // create a new fictitious substation inside this network
                 fictSubstationId = writeFictitiousSubstationFor(network);
             }
-            CgmesRecords.VoltageLevelEq voltageLevelEq = new CgmesRecords.VoltageLevelEq(
-                context.getNamingStrategy().getCgmesId(voltageLevel),
-                voltageLevel.getNameOrId(),
-                voltageLevel.getLowVoltageLimit(),
-                voltageLevel.getHighVoltageLimit(),
-                substationId.orElse(fictSubstationId),
-                baseVoltageId
-            );
-            writer.writeVoltageLevel(voltageLevelEq);
+            writer.writeVoltageLevel(voltageLevel(voltageLevel, substationId.orElse(fictSubstationId), baseVoltageId, context));
         }
+    }
+
+    private static CgmesRecords.VoltageLevelEq voltageLevel(VoltageLevel voltageLevel, String substationId, String baseVoltageId, CgmesExportContext context) {
+        return new CgmesRecords.VoltageLevelEq(
+            context.getNamingStrategy().getCgmesId(voltageLevel),
+            voltageLevel.getNameOrId(),
+            voltageLevel.getLowVoltageLimit(),
+            voltageLevel.getHighVoltageLimit(),
+            substationId,
+            baseVoltageId
+        );
     }
 
     private void writeBusbarSections() throws XMLStreamException {
@@ -893,19 +898,23 @@ public final class EquipmentExport {
 
     private void writeLines() throws XMLStreamException {
         for (Line line : network.getLines()) {
-            double baseVoltage = Math.max(line.getTerminal1().getVoltageLevel().getNominalV(), line.getTerminal2().getVoltageLevel().getNominalV());
-            CgmesRecords.ACLineSegmentEq lineEq = new CgmesRecords.ACLineSegmentEq(
-                context.getNamingStrategy().getCgmesId(line),
-                line.getNameOrId(),
-                line.getR(),
-                line.getX(),
-                line.getG1() + line.getG2(),
-                line.getB1() + line.getB2(),
-                context.getBaseVoltageIdFromNominalV(baseVoltage)
-            );
-            writer.writeACLineSegment(lineEq);
+            writer.writeACLineSegment(acLineSegment(line, context));
             writeBranchLimits(line, getTerminalId(line.getTerminal1(), context), getTerminalId(line.getTerminal2(), context));
         }
+    }
+
+    private static CgmesRecords.ACLineSegmentEq acLineSegment(Line line, CgmesExportContext context) {
+        double baseVoltage = Math.max(line.getTerminal1().getVoltageLevel().getNominalV(), line.getTerminal2().getVoltageLevel().getNominalV());
+        return acLineSegment(context.getNamingStrategy().getCgmesId(line), line.getNameOrId(), line.getR(), line.getX(),
+            line.getG1(), line.getG2(), line.getB1(), line.getB2(), context.getBaseVoltageIdFromNominalV(baseVoltage));
+    }
+
+    /**
+     * The ACLineSegment of a line, with gch = g1 + g2 and bch = b1 + b2.
+     */
+    static CgmesRecords.ACLineSegmentEq acLineSegment(String rdfId, String name, double r, double x,
+                                                      double g1, double g2, double b1, double b2, String baseVoltage) {
+        return new CgmesRecords.ACLineSegmentEq(rdfId, name, r, x, g1 + g2, b1 + b2, baseVoltage);
     }
 
     private void writeTwoWindingsTransformers() throws XMLStreamException {
@@ -916,45 +925,10 @@ public final class EquipmentExport {
                 twt.getSubstation().map(s -> context.getNamingStrategy().getCgmesId(s)).orElse(null)
             );
             writer.writePowerTransformer(powerTransformer);
-            String end1Id = context.getNamingStrategy().getCgmesIdFromAlias(twt, ALIAS_TRANSFORMER_END1);
-
-            // High voltage could be assigned to endNumber = 1 if parameterized.
-            EndNumberAssignerForTwoWindingsTransformer endNumberAssigner = new EndNumberAssignerForTwoWindingsTransformer(twt, context.exportTransformersWithHighestVoltageAtEnd1());
-            PowerTransformerEndsParameters p = new PowerTransformerEndsParameters(twt, endNumberAssigner.getEndNumberForSide1());
-
-            String baseVoltage1Id = context.getBaseVoltageIdFromNominalV(twt.getTerminal1().getVoltageLevel().getNominalV());
-            CgmesRecords.PowerTransformerEndEq end1 = new CgmesRecords.PowerTransformerEndEq(
-                end1Id,
-                twt.getNameOrId() + "_1",
-                endNumberAssigner.getEndNumberForSide1(),
-                p.getEnd1R(),
-                p.getEnd1X(),
-                p.getEnd1G(),
-                p.getEnd1B(),
-                getValidRatedS(twt),
-                twt.getRatedU1(),
-                context.getNamingStrategy().getCgmesId(twt),
-                baseVoltage1Id,
-                getTerminalId(twt.getTerminal1(), context)
-            );
-            writer.writePowerTransformerEnd(end1);
-            String end2Id = context.getNamingStrategy().getCgmesIdFromAlias(twt, ALIAS_TRANSFORMER_END2);
-            String baseVoltage2Id = context.getBaseVoltageIdFromNominalV(twt.getTerminal2().getVoltageLevel().getNominalV());
-            CgmesRecords.PowerTransformerEndEq end2 = new CgmesRecords.PowerTransformerEndEq(
-                end2Id,
-                twt.getNameOrId() + "_2",
-                endNumberAssigner.getEndNumberForSide2(),
-                p.getEnd2R(),
-                p.getEnd2X(),
-                p.getEnd2G(),
-                p.getEnd2B(),
-                getValidRatedS(twt),
-                twt.getRatedU2(),
-                context.getNamingStrategy().getCgmesId(twt),
-                baseVoltage2Id,
-                getTerminalId(twt.getTerminal2(), context)
-            );
-            writer.writePowerTransformerEnd(end2);
+            List<CgmesRecords.PowerTransformerEndEq> ends = powerTransformerEnds(twt, context);
+            writer.writePowerTransformerEnd(ends.get(0));
+            writer.writePowerTransformerEnd(ends.get(1));
+            String end1Id = ends.get(0).rdfId();
 
             // Export tap changers:
             // We are exporting the tap changer as it is modeled in IIDM, always at end 1
@@ -963,6 +937,51 @@ public final class EquipmentExport {
             writeRatioTapChanger(twt, twt.getRatioTapChanger(), twt.getNameOrId(), endNumber, end1Id, twt.getRatedU1());
             writeBranchLimits(twt, getTerminalId(twt.getTerminal1(), context), getTerminalId(twt.getTerminal2(), context));
         }
+    }
+
+    /**
+     * The PowerTransformerEnd objects of the sides 1 and 2 of a two windings transformer.
+     */
+    private static List<CgmesRecords.PowerTransformerEndEq> powerTransformerEnds(TwoWindingsTransformer twt, CgmesExportContext context) {
+        String end1Id = context.getNamingStrategy().getCgmesIdFromAlias(twt, ALIAS_TRANSFORMER_END1);
+
+        // High voltage could be assigned to endNumber = 1 if parameterized.
+        EndNumberAssignerForTwoWindingsTransformer endNumberAssigner = new EndNumberAssignerForTwoWindingsTransformer(twt, context.exportTransformersWithHighestVoltageAtEnd1());
+        PowerTransformerEndsParameters p = new PowerTransformerEndsParameters(endNumberAssigner.getEndNumberForSide1(),
+            twt.getRatedU1(), twt.getRatedU2(), twt.getR(), twt.getX(), twt.getG(), twt.getB());
+
+        String baseVoltage1Id = context.getBaseVoltageIdFromNominalV(twt.getTerminal1().getVoltageLevel().getNominalV());
+        CgmesRecords.PowerTransformerEndEq end1 = new CgmesRecords.PowerTransformerEndEq(
+            end1Id,
+            twt.getNameOrId() + "_1",
+            endNumberAssigner.getEndNumberForSide1(),
+            p.getEnd1R(),
+            p.getEnd1X(),
+            p.getEnd1G(),
+            p.getEnd1B(),
+            getValidRatedS(twt),
+            twt.getRatedU1(),
+            context.getNamingStrategy().getCgmesId(twt),
+            baseVoltage1Id,
+            getTerminalId(twt.getTerminal1(), context)
+        );
+        String end2Id = context.getNamingStrategy().getCgmesIdFromAlias(twt, ALIAS_TRANSFORMER_END2);
+        String baseVoltage2Id = context.getBaseVoltageIdFromNominalV(twt.getTerminal2().getVoltageLevel().getNominalV());
+        CgmesRecords.PowerTransformerEndEq end2 = new CgmesRecords.PowerTransformerEndEq(
+            end2Id,
+            twt.getNameOrId() + "_2",
+            endNumberAssigner.getEndNumberForSide2(),
+            p.getEnd2R(),
+            p.getEnd2X(),
+            p.getEnd2G(),
+            p.getEnd2B(),
+            getValidRatedS(twt),
+            twt.getRatedU2(),
+            context.getNamingStrategy().getCgmesId(twt),
+            baseVoltage2Id,
+            getTerminalId(twt.getTerminal2(), context)
+        );
+        return List.of(end1, end2);
     }
 
     private void writeThreeWindingsTransformers() throws XMLStreamException {
@@ -982,7 +1001,7 @@ public final class EquipmentExport {
         }
     }
 
-    private double getValidRatedS(RatioTapChangerHolder transformer) {
+    private static double getValidRatedS(RatioTapChangerHolder transformer) {
         return switch (transformer) {
             case TwoWindingsTransformer tw2 ->
                 Double.isNaN(tw2.getRatedS()) ? CgmesExportContext.POWER_TRANSFORMER_END_RATED_S_DEFAULT_VALUE : tw2.getRatedS();
@@ -1064,53 +1083,72 @@ public final class EquipmentExport {
         }
     }
 
-    private static final class PowerTransformerEndsParameters {
+    /**
+     * The impedances of the two ends of a two windings transformer, from the values of the transformer.
+     */
+    static final class PowerTransformerEndsParameters {
 
-        private PowerTransformerEndsParameters(TwoWindingsTransformer twt, int endNumberForSide1) {
-            this.twt = twt;
+        PowerTransformerEndsParameters(int endNumberForSide1, double ratedU1, double ratedU2, double r, double x, double g, double b) {
             this.endNumberForSide1 = endNumberForSide1;
-            double a0 = twt.getRatedU1() / twt.getRatedU2();
+            double a0 = ratedU1 / ratedU2;
             a02 = a0 * a0;
+            this.r = r;
+            this.x = x;
+            this.g = g;
+            this.b = b;
         }
 
-        private double getEnd1R() {
-            return endNumberForSide1 == 1 ? twt.getR() * a02 : 0;
+        double getEnd1R() {
+            return endNumberForSide1 == 1 ? r * a02 : 0;
         }
 
-        private double getEnd1X() {
-            return endNumberForSide1 == 1 ? twt.getX() * a02 : 0;
+        double getEnd1X() {
+            return endNumberForSide1 == 1 ? x * a02 : 0;
         }
 
-        private double getEnd1G() {
-            return endNumberForSide1 == 1 ? twt.getG() / a02 : 0;
+        double getEnd1G() {
+            return endNumberForSide1 == 1 ? g / a02 : 0;
         }
 
-        private double getEnd1B() {
-            return endNumberForSide1 == 1 ? twt.getB() / a02 : 0;
+        double getEnd1B() {
+            return endNumberForSide1 == 1 ? b / a02 : 0;
         }
 
-        private double getEnd2R() {
-            return endNumberForSide1 == 1 ? 0 : twt.getR();
+        double getEnd2R() {
+            return endNumberForSide1 == 1 ? 0 : r;
         }
 
-        private double getEnd2X() {
-            return endNumberForSide1 == 1 ? 0 : twt.getX();
+        double getEnd2X() {
+            return endNumberForSide1 == 1 ? 0 : x;
         }
 
-        private double getEnd2G() {
-            return endNumberForSide1 == 1 ? 0 : twt.getG();
+        double getEnd2G() {
+            return endNumberForSide1 == 1 ? 0 : g;
         }
 
-        private double getEnd2B() {
-            return endNumberForSide1 == 1 ? 0 : twt.getB();
+        double getEnd2B() {
+            return endNumberForSide1 == 1 ? 0 : b;
         }
 
         private final int endNumberForSide1;
-        private final TwoWindingsTransformer twt;
         private final double a02;
+        private final double r;
+        private final double x;
+        private final double g;
+        private final double b;
     }
 
     private void writeThreeWindingsTransformerEnd(ThreeWindingsTransformer.Leg leg, int endNumber) throws XMLStreamException {
+        ThreeWindingsTransformer twt = leg.getTransformer();
+        int legNumber = leg.getSide().getNum();
+        CgmesRecords.PowerTransformerEndEq end = powerTransformerEnd(leg, endNumber, context);
+        writer.writePowerTransformerEnd(end);
+        writePhaseTapChanger(twt, leg.getPhaseTapChanger(), end.name(), legNumber, end.rdfId(), leg.getRatedU());
+        writeRatioTapChanger(twt, leg.getRatioTapChanger(), end.name(), legNumber, end.rdfId(), leg.getRatedU());
+        writeFlowsLimits(leg, end.terminal());
+    }
+
+    private static CgmesRecords.PowerTransformerEndEq powerTransformerEnd(ThreeWindingsTransformer.Leg leg, int endNumber, CgmesExportContext context) {
         // Retrieve identifiers for export
         ThreeWindingsTransformer twt = leg.getTransformer();
         int legNumber = leg.getSide().getNum();
@@ -1118,35 +1156,26 @@ public final class EquipmentExport {
         String twtName = twt.getNameOrId() + "_" + legNumber;
         String terminalId = getTerminalId(leg.getTerminal(), context);
         String endId = context.getNamingStrategy().getCgmesIdFromAlias(twt, CgmesExportUtil.getTransformerEndAliasType(String.valueOf(legNumber)));
+        String baseVoltageId = context.getBaseVoltageIdFromNominalV(leg.getTerminal().getVoltageLevel().getNominalV());
+        return powerTransformerEnd(endId, twtName, endNumber, twt.getRatedU0(), leg.getR(), leg.getX(), leg.getG(), leg.getB(),
+            getValidRatedS(leg), leg.getRatedU(), twtId, baseVoltageId, terminalId);
+    }
 
+    /**
+     * The PowerTransformerEnd of a leg of a three windings transformer, with the impedance of the leg moved to the rated voltage of the leg.
+     */
+    static CgmesRecords.PowerTransformerEndEq powerTransformerEnd(String endId, String name, int endNumber, double ratedU0,
+                                                                  double legR, double legX, double legG, double legB, double ratedS, double ratedU,
+                                                                  String twtId, String baseVoltageId, String terminalId) {
         // structural ratio at end1
-        double ratedU0 = twt.getRatedU0();
-        double a0 = leg.getRatedU() / ratedU0;
+        double a0 = ratedU / ratedU0;
         // move structural ratio from end1 to end2
         double a02 = a0 * a0;
-        double r = leg.getR() * a02;
-        double x = leg.getX() * a02;
-        double g = leg.getG() / a02;
-        double b = leg.getB() / a02;
-        String baseVoltageId = context.getBaseVoltageIdFromNominalV(leg.getTerminal().getVoltageLevel().getNominalV());
-        CgmesRecords.PowerTransformerEndEq end = new CgmesRecords.PowerTransformerEndEq(
-            endId,
-            twtName,
-            endNumber,
-            r,
-            x,
-            g,
-            b,
-            getValidRatedS(leg),
-            leg.getRatedU(),
-            twtId,
-            baseVoltageId,
-            terminalId
-        );
-        writer.writePowerTransformerEnd(end);
-        writePhaseTapChanger(twt, leg.getPhaseTapChanger(), twtName, legNumber, endId, leg.getRatedU());
-        writeRatioTapChanger(twt, leg.getRatioTapChanger(), twtName, legNumber, endId, leg.getRatedU());
-        writeFlowsLimits(leg, terminalId);
+        double r = legR * a02;
+        double x = legX * a02;
+        double g = legG / a02;
+        double b = legB / a02;
+        return new CgmesRecords.PowerTransformerEndEq(endId, name, endNumber, r, x, g, b, ratedS, ratedU, twtId, baseVoltageId, terminalId);
     }
 
     private <C extends Connectable<C>> String getTapChangerAliasType(C eq, TapChanger<?, ?, ?, ?> tapChanger, int endNumber) {
@@ -1409,19 +1438,22 @@ public final class EquipmentExport {
             // New Equivalent Injection
             writeBoundaryLineEquivalentInjection(boundaryLine, baseVoltageId, connectivityNodeId, exported);
 
-            // Cast the boundaryLine to an AcLineSegment
-            CgmesRecords.ACLineSegmentEq line = new CgmesRecords.ACLineSegmentEq(
-                context.getNamingStrategy().getCgmesId(boundaryLine),
-                boundaryLine.getNameOrId(),
-                boundaryLine.getR(),
-                boundaryLine.getX(),
-                boundaryLine.getG(),
-                boundaryLine.getB(),
-                context.getBaseVoltageIdFromNominalV(boundaryLine.getTerminal().getVoltageLevel().getNominalV())
-            );
-            writer.writeACLineSegment(line);
+            writer.writeACLineSegment(acLineSegment(boundaryLine, context));
             writeFlowsLimits(boundaryLine, getTerminalId(boundaryLine.getTerminal(), context));
         }
+    }
+
+    private static CgmesRecords.ACLineSegmentEq acLineSegment(BoundaryLine boundaryLine, CgmesExportContext context) {
+        // Cast the boundaryLine to an AcLineSegment
+        return new CgmesRecords.ACLineSegmentEq(
+            context.getNamingStrategy().getCgmesId(boundaryLine),
+            boundaryLine.getNameOrId(),
+            boundaryLine.getR(),
+            boundaryLine.getX(),
+            boundaryLine.getG(),
+            boundaryLine.getB(),
+            context.getBaseVoltageIdFromNominalV(boundaryLine.getTerminal().getVoltageLevel().getNominalV())
+        );
     }
 
     private void writeBoundaryLineEquivalentInjection(BoundaryLine boundaryLine, String baseVoltageId, String connectivityNodeId, List<String> exported) throws XMLStreamException {
@@ -1619,37 +1651,27 @@ public final class EquipmentExport {
     }
 
     private void writeBranchLimits(Branch<?> branch, String terminalId1, String terminalId2) throws XMLStreamException {
-        Collection<OperationalLimitsGroup> limitsGroups1 = new ArrayList<>();
-        if (context.isExportAllLimitsGroup()) {
-            limitsGroups1.addAll(branch.getOperationalLimitsGroups1());
-        } else {
-            limitsGroups1.addAll(branch.getAllSelectedOperationalLimitsGroups(TwoSides.ONE));
-        }
-        for (OperationalLimitsGroup limitsGroup : limitsGroups1) {
+        for (OperationalLimitsGroup limitsGroup : exportedLimitsGroups(branch, TwoSides.ONE, context)) {
             writeLimitsGroup(limitsGroup, terminalId1);
         }
-
-        Collection<OperationalLimitsGroup> limitsGroups2 = new ArrayList<>();
-        if (context.isExportAllLimitsGroup()) {
-            limitsGroups2.addAll(branch.getOperationalLimitsGroups2());
-        } else {
-            limitsGroups2.addAll(branch.getAllSelectedOperationalLimitsGroups(TwoSides.TWO));
-        }
-        for (OperationalLimitsGroup limitsGroup : limitsGroups2) {
+        for (OperationalLimitsGroup limitsGroup : exportedLimitsGroups(branch, TwoSides.TWO, context)) {
             writeLimitsGroup(limitsGroup, terminalId2);
         }
     }
 
     private void writeFlowsLimits(FlowsLimitsHolder holder, String terminalId) throws XMLStreamException {
-        Collection<OperationalLimitsGroup> limitsGroups = new ArrayList<>();
-        if (context.isExportAllLimitsGroup()) {
-            limitsGroups.addAll(holder.getOperationalLimitsGroups());
-        } else {
-            limitsGroups.addAll(holder.getAllSelectedOperationalLimitsGroups());
-        }
-        for (OperationalLimitsGroup limitsGroup : limitsGroups) {
+        for (OperationalLimitsGroup limitsGroup : exportedLimitsGroups(holder, context)) {
             writeLimitsGroup(limitsGroup, terminalId);
         }
+    }
+
+    private static Collection<OperationalLimitsGroup> exportedLimitsGroups(Branch<?> branch, TwoSides side, CgmesExportContext context) {
+        Collection<OperationalLimitsGroup> allLimitsGroups = side == TwoSides.ONE ? branch.getOperationalLimitsGroups1() : branch.getOperationalLimitsGroups2();
+        return context.isExportAllLimitsGroup() ? allLimitsGroups : branch.getAllSelectedOperationalLimitsGroups(side);
+    }
+
+    private static Collection<OperationalLimitsGroup> exportedLimitsGroups(FlowsLimitsHolder holder, CgmesExportContext context) {
+        return context.isExportAllLimitsGroup() ? holder.getOperationalLimitsGroups() : holder.getAllSelectedOperationalLimitsGroups();
     }
 
     private void writeLimitsGroup(OperationalLimitsGroup limitsGroup, String terminalId) throws XMLStreamException {
@@ -1659,12 +1681,7 @@ public final class EquipmentExport {
         }
 
         // Write the OperationalLimitSet
-        String operationalLimitSetId;
-        if (limitsGroup.hasProperty(PROPERTY_OPERATIONAL_LIMIT_SET_RDFID)) {
-            operationalLimitSetId = limitsGroup.getProperty(PROPERTY_OPERATIONAL_LIMIT_SET_RDFID);
-        } else {
-            operationalLimitSetId = context.getNamingStrategy().getCgmesId(ref(terminalId), ref(limitsGroup.getId()), OPERATIONAL_LIMIT_SET);
-        }
+        String operationalLimitSetId = operationalLimitSetId(limitsGroup, terminalId, context);
         String operationalLimitSetName;
         if (limitsGroup.hasProperty(PROPERTY_OPERATIONAL_LIMIT_SET_NAME)) {
             operationalLimitSetName = limitsGroup.getProperty(PROPERTY_OPERATIONAL_LIMIT_SET_NAME);
@@ -1694,68 +1711,174 @@ public final class EquipmentExport {
     }
 
     private void writeLoadingLimits(LoadingLimits limits, String operationalLimitSetId) throws XMLStreamException {
-        if (!(limits instanceof CurrentLimits) && context.isCim16BusBranchExport()) {
+        if (!isExportedLoadingLimits(limits, context)) {
             // In CIM16, ActivePowerLimit and ApparentPowerLimit are part of EquipmentOperation profile
             return;
         }
 
-        // Write the permanent limit type (if not already written)
-        String operationalLimitTypeId = context.getNamingStrategy().getCgmesId(PATL, OPERATIONAL_LIMIT_TYPE, ref(network));
-        if (!exportedLimitTypes.contains(operationalLimitTypeId)) {
-            CgmesRecords.OperationalLimitTypeEq operationalLimitType = new CgmesRecords.OperationalLimitTypeEq(
-                operationalLimitTypeId,
-                "PATL",
-                0,
-                true,
-                "patl");
-            writer.writeOperationalLimitType(operationalLimitType);
-            exportedLimitTypes.add(operationalLimitTypeId);
+        for (OperationalLimitWithType operationalLimit : operationalLimits(loadingLimitClassName(limits), limits.getPermanentLimit(),
+                limits.getTemporaryLimits(), operationalLimitSetId, network, context)) {
+            // Write the limit type (if not already written)
+            if (exportedLimitTypes.add(operationalLimit.type().rdfId())) {
+                writer.writeOperationalLimitType(operationalLimit.type());
+            }
+            writer.writeOperationalLimit(operationalLimit.limit());
         }
+    }
 
-        // Write the permanent limit
-        String className = loadingLimitClassName(limits);
+    private static boolean isExportedLoadingLimits(LoadingLimits limits, CgmesExportContext context) {
+        return limits instanceof CurrentLimits || !context.isCim16BusBranchExport();
+    }
+
+    private static String operationalLimitSetId(OperationalLimitsGroup limitsGroup, String terminalId, CgmesExportContext context) {
+        String operationalLimitSetId;
+        if (limitsGroup.hasProperty(PROPERTY_OPERATIONAL_LIMIT_SET_RDFID)) {
+            operationalLimitSetId = limitsGroup.getProperty(PROPERTY_OPERATIONAL_LIMIT_SET_RDFID);
+        } else {
+            operationalLimitSetId = context.getNamingStrategy().getCgmesId(ref(terminalId), ref(limitsGroup.getId()), OPERATIONAL_LIMIT_SET);
+        }
+        return operationalLimitSetId;
+    }
+
+    /**
+     * A limit value and its limit type.
+     */
+    record OperationalLimitWithType(CgmesRecords.OperationalLimitTypeEq type, CgmesRecords.OperationalLimitEq limit) {
+    }
+
+    /**
+     * The limit values of a loading limits object, with their types: first the permanent limit, then the temporary limits.
+     */
+    static List<OperationalLimitWithType> operationalLimits(String className, double permanentLimit, Collection<LoadingLimits.TemporaryLimit> temporaryLimits,
+                                                            String operationalLimitSetId, Network network, CgmesExportContext context) {
+        List<OperationalLimitWithType> operationalLimits = new ArrayList<>();
+
+        // The permanent limit and its type
+        String operationalLimitTypeId = context.getNamingStrategy().getCgmesId(PATL, OPERATIONAL_LIMIT_TYPE, ref(network));
+        CgmesRecords.OperationalLimitTypeEq operationalLimitType = new CgmesRecords.OperationalLimitTypeEq(
+            operationalLimitTypeId,
+            "PATL",
+            0,
+            true,
+            "patl");
         String operationalLimitId = context.getNamingStrategy().getCgmesId(ref(operationalLimitSetId), ref(className), PATL, OPERATIONAL_LIMIT_VALUE);
         CgmesRecords.OperationalLimitEq operationalLimit = new CgmesRecords.OperationalLimitEq(
             className,
             operationalLimitId,
             "PATL",
-            limits.getPermanentLimit(),
+            permanentLimit,
             operationalLimitTypeId,
             operationalLimitSetId
         );
-        writer.writeOperationalLimit(operationalLimit);
+        operationalLimits.add(new OperationalLimitWithType(operationalLimitType, operationalLimit));
 
-        if (!limits.getTemporaryLimits().isEmpty()) {
-            for (LoadingLimits.TemporaryLimit temporaryLimit : limits.getTemporaryLimits()) {
-                int acceptableDuration = temporaryLimit.getAcceptableDuration();
+        for (LoadingLimits.TemporaryLimit temporaryLimit : temporaryLimits) {
+            int acceptableDuration = temporaryLimit.getAcceptableDuration();
 
-                // Write the temporary limit type (if not already written)
-                operationalLimitTypeId = context.getNamingStrategy().getCgmesId(TATL, ref(acceptableDuration), OPERATIONAL_LIMIT_TYPE, ref(network));
-                if (!exportedLimitTypes.contains(operationalLimitTypeId)) {
-                    CgmesRecords.OperationalLimitTypeEq operationalLimitType = new CgmesRecords.OperationalLimitTypeEq(
-                        operationalLimitTypeId,
-                        "TATL " + temporaryLimit.getAcceptableDuration(),
-                        temporaryLimit.getAcceptableDuration(),
-                        false,
-                        "tatl");
-                    writer.writeOperationalLimitType(operationalLimitType);
-                    exportedLimitTypes.add(operationalLimitTypeId);
+            // The temporary limit type
+            operationalLimitTypeId = context.getNamingStrategy().getCgmesId(TATL, ref(acceptableDuration), OPERATIONAL_LIMIT_TYPE, ref(network));
+            CgmesRecords.OperationalLimitTypeEq temporaryLimitType = new CgmesRecords.OperationalLimitTypeEq(
+                operationalLimitTypeId,
+                "TATL " + temporaryLimit.getAcceptableDuration(),
+                temporaryLimit.getAcceptableDuration(),
+                false,
+                "tatl");
+
+            // The temporary limit
+            operationalLimitId = context.getNamingStrategy().getCgmesId(ref(operationalLimitSetId), ref(className), TATL, ref(acceptableDuration), OPERATIONAL_LIMIT_VALUE);
+            String temporaryLimitName = temporaryLimit.getName().isEmpty() ?
+                "TATL " + temporaryLimit.getAcceptableDuration() : // If the temporary limit name is empty, write TATL and the acceptable duration
+                temporaryLimit.getName();
+            CgmesRecords.OperationalLimitEq temporaryOperationalLimit = new CgmesRecords.OperationalLimitEq(
+                className,
+                operationalLimitId,
+                temporaryLimitName,
+                temporaryLimit.getValue(),
+                operationalLimitTypeId,
+                operationalLimitSetId
+            );
+            operationalLimits.add(new OperationalLimitWithType(temporaryLimitType, temporaryOperationalLimit));
+        }
+        return operationalLimits;
+    }
+
+    /**
+     * Export the EQ objects that an EQ difference can change, for the given identifiables, with the values of the EQ export:
+     * <ul>
+     *     <li>a line or a boundary line gives its ACLineSegment, and a tie line the ACLineSegment objects of its boundary lines;</li>
+     *     <li>a two or three windings transformer gives its PowerTransformerEnd objects;</li>
+     *     <li>these identifiables also give the limit values of their exported limits groups, with the limit types;</li>
+     *     <li>a voltage level gives its VoltageLevel.</li>
+     * </ul>
+     * The other identifiables give no object. An object that several identifiables give is sent once.
+     */
+    static void exportObjects(Network network, Collection<? extends Identifiable<?>> identifiables, CgmesObjectSink sink,
+                              CgmesExportContext context) throws XMLStreamException {
+        DeferredCgmesObjectSink deferredSink = new DeferredCgmesObjectSink();
+        for (Identifiable<?> identifiable : identifiables) {
+            exportObjects(network, identifiable, deferredSink, context);
+        }
+        deferredSink.sendAll(sink);
+    }
+
+    private static void exportObjects(Network network, Identifiable<?> identifiable, CgmesObjectSink sink, CgmesExportContext context) throws XMLStreamException {
+        switch (identifiable) {
+            case Line line -> {
+                sink.accept(acLineSegment(line, context).normalize(context));
+                exportLimits(network, exportedLimitsGroups(line, TwoSides.ONE, context), getTerminalId(line.getTerminal1(), context), sink, context);
+                exportLimits(network, exportedLimitsGroups(line, TwoSides.TWO, context), getTerminalId(line.getTerminal2(), context), sink, context);
+            }
+            case TieLine tieLine -> {
+                exportObjects(network, tieLine.getBoundaryLine1(), sink, context);
+                exportObjects(network, tieLine.getBoundaryLine2(), sink, context);
+            }
+            case BoundaryLine boundaryLine -> {
+                sink.accept(acLineSegment(boundaryLine, context).normalize(context));
+                exportLimits(network, exportedLimitsGroups(boundaryLine, context), getTerminalId(boundaryLine.getTerminal(), context), sink, context);
+            }
+            case TwoWindingsTransformer twt -> {
+                for (CgmesRecords.PowerTransformerEndEq end : powerTransformerEnds(twt, context)) {
+                    sink.accept(end.normalize(context));
                 }
+                exportLimits(network, exportedLimitsGroups(twt, TwoSides.ONE, context), getTerminalId(twt.getTerminal1(), context), sink, context);
+                exportLimits(network, exportedLimitsGroups(twt, TwoSides.TWO, context), getTerminalId(twt.getTerminal2(), context), sink, context);
+            }
+            case ThreeWindingsTransformer twt -> {
+                EndNumberAssignerForThreeWindingsTransformer endNumberAssigner = new EndNumberAssignerForThreeWindingsTransformer(twt, context.exportTransformersWithHighestVoltageAtEnd1());
+                exportLeg(network, twt.getLeg1(), endNumberAssigner.getEndNumberForLeg1(), sink, context);
+                exportLeg(network, twt.getLeg2(), endNumberAssigner.getEndNumberForLeg2(), sink, context);
+                exportLeg(network, twt.getLeg3(), endNumberAssigner.getEndNumberForLeg3(), sink, context);
+            }
+            // The VoltageLevel object has no substation and no base voltage
+            case VoltageLevel voltageLevel -> sink.accept(voltageLevel(voltageLevel, null, null, context).normalize(context));
+            default -> {
+                // An EQ difference changes no EQ object of the other identifiables
+            }
+        }
+    }
 
-                // Write the temporary limit
-                operationalLimitId = context.getNamingStrategy().getCgmesId(ref(operationalLimitSetId), ref(className), TATL, ref(acceptableDuration), OPERATIONAL_LIMIT_VALUE);
-                String temporaryLimitName = temporaryLimit.getName().isEmpty() ?
-                    "TATL " + temporaryLimit.getAcceptableDuration() : // If the temporary limit name is empty, write TATL and the acceptable duration
-                    temporaryLimit.getName();
-                CgmesRecords.OperationalLimitEq temporaryOperationalLimit = new CgmesRecords.OperationalLimitEq(
-                    className,
-                    operationalLimitId,
-                    temporaryLimitName,
-                    temporaryLimit.getValue(),
-                    operationalLimitTypeId,
-                    operationalLimitSetId
-                );
-                writer.writeOperationalLimit(temporaryOperationalLimit);
+    private static void exportLeg(Network network, ThreeWindingsTransformer.Leg leg, int endNumber, CgmesObjectSink sink,
+                                  CgmesExportContext context) throws XMLStreamException {
+        CgmesRecords.PowerTransformerEndEq end = powerTransformerEnd(leg, endNumber, context);
+        sink.accept(end.normalize(context));
+        exportLimits(network, exportedLimitsGroups(leg, context), end.terminal(), sink, context);
+    }
+
+    private static void exportLimits(Network network, Collection<OperationalLimitsGroup> limitsGroups, String terminalId, CgmesObjectSink sink,
+                                     CgmesExportContext context) throws XMLStreamException {
+        for (OperationalLimitsGroup limitsGroup : limitsGroups) {
+            String operationalLimitSetId = operationalLimitSetId(limitsGroup, terminalId, context);
+            List<LoadingLimits> loadingLimits = Stream.of(limitsGroup.getActivePowerLimits(), limitsGroup.getApparentPowerLimits(), limitsGroup.getCurrentLimits())
+                .flatMap(Optional::stream)
+                .map(LoadingLimits.class::cast)
+                .filter(limits -> isExportedLoadingLimits(limits, context))
+                .toList();
+            for (LoadingLimits limits : loadingLimits) {
+                for (OperationalLimitWithType operationalLimit : operationalLimits(loadingLimitClassName(limits), limits.getPermanentLimit(),
+                        limits.getTemporaryLimits(), operationalLimitSetId, network, context)) {
+                    sink.accept(operationalLimit.type().normalize(context));
+                    sink.accept(operationalLimit.limit().normalize(context));
+                }
             }
         }
     }
