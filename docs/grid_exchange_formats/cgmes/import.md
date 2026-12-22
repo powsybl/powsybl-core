@@ -39,6 +39,7 @@ The remaining SSH files are partial, including only the changes relative to the 
 In the first step, we can import the EQ and 00 SSH files using the `Network.read` method. 
 Then, we can perform one update for each of the remaining SSH files using the `network.update` method. 
 Before performing the updates, the property `iidm.import.cgmes.use-previous-values-during-update` must be set to `true` to fill in any missing data in the partial SSH files using the values previously recorded in the model.
+To update only the equipment of each partial SSH file, also set the property `iidm.import.cgmes.update-only-objects-in-files` to `true`. The equipment without data in the file then keeps its values and its flows.
 
 PowSyBl uses variants to record operational data. In this case, we are performing the update on the same variant, so at the end, PowSyBl will only contain the operational data corresponding to the last hour.
 
