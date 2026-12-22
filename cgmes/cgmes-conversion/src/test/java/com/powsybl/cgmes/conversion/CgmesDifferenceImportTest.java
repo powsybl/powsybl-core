@@ -48,7 +48,10 @@ import org.slf4j.LoggerFactory;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -659,16 +662,44 @@ class CgmesDifferenceImportTest {
     }
 
     /**
-     * The SSH update sets the state variables of all the elements again, also of the elements without a change.
+     * The SSH update changes only the elements of the plan: an element without a change keeps its state variables.
      */
     @Test
-    void applyResetsTheStateVariablesOfAnElementWithoutChange() {
+    void applyKeepsTheStateVariablesOfAnElementWithoutChange() {
         Generator generator = network.getGenerators().iterator().next();
         generator.getTerminal().setP(-123.0);
 
         planAndApply(network, loadDifference());
 
-        assertNotEquals(-123.0, generator.getTerminal().getP());
+        assertEquals(-123.0, generator.getTerminal().getP());
+    }
+
+    /**
+     * The apply updates only the objects of the plan, with the previous values,
+     * also when the parameters of the user ask for the full update without the previous values.
+     */
+    @Test
+    void applyChangesOnlyTheObjectsOfThePlan() {
+        Map<String, CgmesObject> before = sshObjects();
+        Properties parameters = new Properties();
+        parameters.put(CgmesImport.UPDATE_ONLY_OBJECTS_IN_FILES, "false");
+        parameters.put(CgmesImport.USE_PREVIOUS_VALUES_DURING_UPDATE, "false");
+
+        CgmesDifferenceImport.apply(network, CgmesDifferenceImport.plan(network, loadDifference(), FAIL), parameters, ReportNode.NO_OP);
+
+        Map<String, CgmesObject> after = sshObjects();
+        assertEquals(before.keySet(), after.keySet());
+        Set<String> changed = before.keySet().stream()
+            .filter(subject -> !before.get(subject).equals(after.get(subject)))
+            .collect(Collectors.toSet());
+        assertEquals(Set.of(loadObject.subject()), changed);
+        assertEquals(610.0, load.getP0());
+    }
+
+    private Map<String, CgmesObject> sshObjects() {
+        Map<String, CgmesObject> objects = new HashMap<>();
+        SteadyStateHypothesisExport.export(network, o -> objects.put(o.subject(), o), new CgmesExportContext(network));
+        return objects;
     }
 
     @Test

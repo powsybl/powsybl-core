@@ -155,9 +155,12 @@ A conflict shows that the network is not in the state of the sender before the c
 ### Apply of a plan
 
 The apply writes the target objects of the plan as a partial SSH file in memory.
-Then the SSH update of the CGMES import reads this file with `iidm.import.cgmes.use-previous-values-during-update` set to `true`.
-Thus the elements without a target object keep their SSH values.
-The update sets the state variables of all the elements again, also of the elements without a change.
+Then the SSH update of the CGMES import reads this file with `iidm.import.cgmes.update-only-objects-in-files` and `iidm.import.cgmes.use-previous-values-during-update` set to `true`, and with the other import parameters of the user.
+Thus the update changes only the elements of the target objects, and the elements without a target object keep their SSH values.
+An element can have several CGMES objects, for example a transformer with its tap changer and the regulating control of the tap changer. The CGMES objects of an element that are not in the plan keep their previous values.
+The partial SSH file has no SV data. Thus, after the apply, the state variables of the network are:
+- Flows: the elements of the target objects have no flows at their terminals (`NaN`), no solved tap position and no solved section count. The other elements keep their flows, their solved tap positions and their solved section counts.
+- Voltages and angles: the update sets them again for all the buses. Without SV data, all the buses have no voltage and no angle (`NaN`).
 
 The apply records the events of the update. The apply fails if the SSH update throws an exception.
 The SSH update ignores some values with no exception:
@@ -203,7 +206,7 @@ This route imports the complete model again.
 
 ### Limits
 
-`CgmesDifferenceImport.apply` runs the SSH update with the default values of the import parameters, except `iidm.import.cgmes.use-previous-values-during-update`.
+`CgmesDifferenceImport.apply(Network, CgmesDifferencePlan, ReportNode)` runs the SSH update with the default values of the import parameters, except `iidm.import.cgmes.update-only-objects-in-files` and `iidm.import.cgmes.use-previous-values-during-update`.
 Thus the import does not cover a network that the CGMES import read with other identifier parameters.
 An example is `iidm.import.cgmes.source-for-iidm-id` set to `rdfID`.
 

@@ -381,7 +381,8 @@ public class CgmesImport implements Importer {
         }
         UnsupportedChangeBehavior behavior = UnsupportedChangeBehavior.valueOf(
                 Parameter.readString(getFormat(), p, DIFFERENCE_CONFLICT_BEHAVIOR_PARAMETER, defaultValueConfig));
-        CgmesDifferenceImport.apply(network, CgmesDifferenceImport.plan(network, difference, behavior), reportNode);
+        CgmesDifferenceImport.apply(network, CgmesDifferenceImport.plan(network, difference, behavior),
+                Objects.requireNonNullElseGet(p, Properties::new), reportNode);
     }
 
     static class FilteredReadOnlyDataSource implements ReadOnlyDataSource {

@@ -126,8 +126,19 @@ public final class CgmesDifferenceImport {
      *                          then the exception of the undo is a suppressed exception
      */
     public static void apply(Network network, CgmesDifferencePlan plan, ReportNode reportNode) {
+        apply(network, plan, new Properties(), reportNode);
+    }
+
+    /**
+     * Apply the changes of a plan to the network, as {@link #apply(Network, CgmesDifferencePlan, ReportNode)},
+     * with the import parameters of the SSH update. The update is always only for the objects of the plan, with the previous values.
+     *
+     * @param parameters the import parameters of the SSH update
+     */
+    public static void apply(Network network, CgmesDifferencePlan plan, Properties parameters, ReportNode reportNode) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(plan);
+        Objects.requireNonNull(parameters);
         Objects.requireNonNull(reportNode);
         CgmesDifferenceModel difference = plan.difference();
         checkId(difference.header());
@@ -152,18 +163,19 @@ public final class CgmesDifferenceImport {
             throw new UncheckedXmlStreamException(e);
         }
 
-        updateOrLeaveUnchanged(network, plan, partialSsh, reportNode);
+        updateOrLeaveUnchanged(network, plan, partialSsh, parameters, reportNode);
     }
 
     /**
      * Update the network, or throw and set the network back.
      */
     @SuppressWarnings("checkstyle:IllegalCatchWarning") // Every exception of the update sets the network back, and is rethrown
-    private static void updateOrLeaveUnchanged(Network network, CgmesDifferencePlan plan, MemDataSource partialSsh, ReportNode reportNode) {
+    private static void updateOrLeaveUnchanged(Network network, CgmesDifferencePlan plan, MemDataSource partialSsh, Properties parameters,
+                                               ReportNode reportNode) {
         String id = plan.difference().header().getId();
         SshUpdateUndo undo = SshUpdateUndo.start(network);
         try {
-            sshUpdate(network, partialSsh, reportNode, id);
+            sshUpdate(network, partialSsh, parameters, reportNode, id);
         } catch (Exception e) {
             undo.stop();
             undoAfter(undo, e);
@@ -181,8 +193,10 @@ public final class CgmesDifferenceImport {
         }
     }
 
-    private static void sshUpdate(Network network, MemDataSource partialSsh, ReportNode reportNode, String id) {
+    private static void sshUpdate(Network network, MemDataSource partialSsh, Properties userParameters, ReportNode reportNode, String id) {
         Properties parameters = new Properties();
+        parameters.putAll(userParameters);
+        parameters.put(CgmesImport.UPDATE_ONLY_OBJECTS_IN_FILES, "true");
         parameters.put(CgmesImport.USE_PREVIOUS_VALUES_DURING_UPDATE, "true");
         try {
             new CgmesImport().update(network, partialSsh, parameters, reportNode);
