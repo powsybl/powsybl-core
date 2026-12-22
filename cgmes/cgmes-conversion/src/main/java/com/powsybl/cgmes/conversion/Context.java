@@ -9,24 +9,23 @@
 package com.powsybl.cgmes.conversion;
 
 import com.powsybl.cgmes.conversion.Conversion.Config;
+import com.powsybl.cgmes.conversion.elements.TerminalConversion;
 import com.powsybl.cgmes.conversion.elements.dc.DCMapping;
 import com.powsybl.cgmes.conversion.naming.NamingStrategy;
+import com.powsybl.cgmes.extensions.CgmesTapChangers;
 import com.powsybl.cgmes.model.CgmesModel;
 import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.PowerFlow;
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.iidm.network.IdentifiableType;
-import com.powsybl.iidm.network.Network;
-import com.powsybl.iidm.network.Terminal;
+import com.powsybl.iidm.network.*;
 import com.powsybl.triplestore.api.PropertyBag;
 import com.powsybl.triplestore.api.PropertyBags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * @author Luma Zamarreño {@literal <zamarrenolm at aia.es>}
@@ -214,6 +213,90 @@ public class Context {
         buildUpdateCache(equivalentInjections, cgmes.equivalentInjections(), CgmesNames.EQUIVALENT_INJECTION);
         buildUpdateCache(svVoltages, cgmes.svVoltages(), CgmesNames.TOPOLOGICAL_NODE);
         buildUpdateCache(switches, cgmes.switches(), CgmesNames.SWITCH);
+        if (config.updateOnlyObjectsInFiles()) {
+            buildUpdateScope();
+        }
+    }
+
+    // The elements of the cached objects: by id or alias, else by a reference in a property, a tap changer or a limits group
+    private void buildUpdateScope() {
+        Set<String> notFoundControls = addToUpdateScope(List.of(regulatingControls));
+        Set<String> notFoundUnits = addToUpdateScope(List.of(generatingUnits));
+        Set<String> notFoundInjections = addToUpdateScope(List.of(equivalentInjections));
+        Set<String> notFoundOthers = addToUpdateScope(List.of(cgmesTerminals, cgmesDcTerminals, ratioTapChangers, phaseTapChangers,
+                operationalLimits, switches));
+        cgmesTerminals.keySet().stream()
+                .map(id -> network.getIdentifiable(TerminalConversion.fictitiousSwitchId(id)))
+                .filter(Objects::nonNull)
+                .forEach(updateScope::add);
+        if (!notFoundControls.isEmpty() || !notFoundUnits.isEmpty() || !notFoundInjections.isEmpty()) {
+            // Only these types refer to a regulating control, a generating unit or an equivalent injection
+            Stream.<Stream<? extends Identifiable<?>>>of(network.getGeneratorStream(), network.getShuntCompensatorStream(),
+                    network.getStaticVarCompensatorStream(), network.getBoundaryLineStream(),
+                    network.getTwoWindingsTransformerStream(), network.getThreeWindingsTransformerStream())
+                .flatMap(identifiables -> identifiables)
+                .filter(identifiable -> notFoundControls.contains(identifiable.getProperty(Conversion.PROPERTY_REGULATING_CONTROL))
+                    || notFoundUnits.contains(identifiable.getProperty(Conversion.PROPERTY_GENERATING_UNIT))
+                    || notFoundInjections.contains(identifiable.getProperty(Conversion.PROPERTY_EQUIVALENT_INJECTION))
+                    || !notFoundControls.isEmpty() && tapChangerReferences(identifiable).anyMatch(notFoundControls::contains))
+                .forEach(updateScope::add);
+        }
+        if (!notFoundOthers.isEmpty()) {
+            network.getIdentifiables().forEach(identifiable -> {
+                if (cgmesReferences(identifiable).anyMatch(notFoundOthers::contains)) {
+                    updateScope.add(identifiable);
+                }
+            });
+        }
+    }
+
+    // Adds the identifiables of the ids of the caches to the update scope, and returns the ids that are not in the network
+    private Set<String> addToUpdateScope(List<Map<String, PropertyBag>> caches) {
+        Set<String> notFound = new HashSet<>();
+        caches.forEach(cache -> cache.keySet().forEach(id -> {
+            Identifiable<?> identifiable = network.getIdentifiable(id);
+            if (identifiable != null) {
+                updateScope.add(identifiable);
+            } else {
+                notFound.add(id);
+            }
+        }));
+        return notFound;
+    }
+
+    private static Stream<String> tapChangerReferences(Identifiable<?> identifiable) {
+        return identifiable.getExtensionByName(CgmesTapChangers.NAME) instanceof CgmesTapChangers<?> tapChangers
+                ? tapChangers.getTapChangers().stream()
+                    .flatMap(tapChanger -> Stream.of(tapChanger.getId(), tapChanger.getControlId()))
+                    .filter(Objects::nonNull)
+                : Stream.empty();
+    }
+
+    private static Stream<String> cgmesReferences(Identifiable<?> identifiable) {
+        Stream<String> propertyValues = Stream.concat(Stream.<PropertiesHolder>of(identifiable), limitsGroups(identifiable))
+                .flatMap(holder -> holder.getPropertyNames().stream().map(holder::getProperty))
+                .flatMap(value -> Arrays.stream(value.split(";")));
+        return Stream.concat(propertyValues, tapChangerReferences(identifiable));
+    }
+
+    private static Stream<OperationalLimitsGroup> limitsGroups(Identifiable<?> identifiable) {
+        return switch (identifiable) {
+            case Branch<?> branch ->
+                Stream.concat(branch.getOperationalLimitsGroups1().stream(), branch.getOperationalLimitsGroups2().stream());
+            case ThreeWindingsTransformer t3w -> t3w.getLegStream().flatMap(leg -> leg.getOperationalLimitsGroups().stream());
+            case FlowsLimitsHolder holder -> holder.getOperationalLimitsGroups().stream();
+            default -> Stream.empty();
+        };
+    }
+
+    /**
+     * The elements to update when the update is only for the objects in the files: the elements of the cached objects
+     * and the elements of the given ids.
+     */
+    public Set<Identifiable<?>> updateScope(Collection<String> ids) {
+        Set<Identifiable<?>> scope = new LinkedHashSet<>(updateScope);
+        ids.stream().map(network::getIdentifiable).filter(Objects::nonNull).forEach(scope::add);
+        return scope;
     }
 
     private static void buildUpdateCache(Map<String, PropertyBag> cache, PropertyBags cgmesPropertyBags, String tagId) {
@@ -394,5 +477,6 @@ public class Context {
     private final Map<String, PropertyBag> equivalentInjections;
     private final Map<String, PropertyBag> svVoltages;
     private final Map<String, PropertyBag> switches;
+    private final Set<Identifiable<?>> updateScope = new LinkedHashSet<>();
     private static final Logger LOG = LoggerFactory.getLogger(Context.class);
 }

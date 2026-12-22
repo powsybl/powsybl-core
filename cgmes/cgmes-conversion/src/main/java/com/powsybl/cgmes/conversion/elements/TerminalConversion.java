@@ -96,7 +96,10 @@ public final class TerminalConversion {
         moveSwitchNode(sw, node, newNode);
     }
 
-    private static void moveSwitchNode(Switch sw, int node, int newNode) {
+    /**
+     * Create the switch again with its node {@code node} replaced by {@code newNode}.
+     */
+    public static void moveSwitchNode(Switch sw, int node, int newNode) {
         int node1 = sw.getVoltageLevel().getNodeBreakerView().getNode1(sw.getId());
         int node2 = sw.getVoltageLevel().getNodeBreakerView().getNode2(sw.getId());
         VoltageLevel.NodeBreakerView.SwitchAdder adder = sw.getVoltageLevel().getNodeBreakerView().newSwitch()
@@ -143,7 +146,7 @@ public final class TerminalConversion {
     // The terminal associated with the fictitious switch is recorded as a property because the alias must be unique.
     // In some cases, it may have already been recorded as an alias associated with other equipment
     private static void createSwitch(VoltageLevel voltageLevel, String cgmesTerminalId, int node1, int node2, Context context) {
-        String switchId = cgmesTerminalId + "_SW_fict";
+        String switchId = fictitiousSwitchId(cgmesTerminalId);
         // The switch is closed for all variants but the current one.
         // 2 calls to setOpen() are needed.
         Switch sw = voltageLevel.getNodeBreakerView().newSwitch()
@@ -172,6 +175,13 @@ public final class TerminalConversion {
             case ALIAS_TERMINAL_BOUNDARY -> null;
             default -> throw new PowsyblException("Unexpected terminal " + terminalId + " in the connectable " + connectable.getId());
         };
+    }
+
+    /**
+     * The id of the fictitious switch of a disconnected terminal.
+     */
+    public static String fictitiousSwitchId(String cgmesTerminalId) {
+        return cgmesTerminalId + "_SW_fict";
     }
 
     public static void update(Switch sw, Context context) {
