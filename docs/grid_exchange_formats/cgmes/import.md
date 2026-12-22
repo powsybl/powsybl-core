@@ -208,8 +208,9 @@ This route imports the complete model again.
 ### Limits
 
 `CgmesDifferenceImport.apply(Network, CgmesDifferencePlan, ReportNode)` runs the SSH update with the default values of the import parameters, except `iidm.import.cgmes.update-only-objects-in-files` and `iidm.import.cgmes.use-previous-values-during-update`.
-Thus the import does not cover a network that the CGMES import read with other identifier parameters.
+Thus this method does not cover a network that the CGMES import read with other identifier parameters.
 An example is `iidm.import.cgmes.source-for-iidm-id` set to `rdfID`.
+For such a network, use `network.update` with the import parameters of the network: it gives them to `CgmesDifferenceImport.apply(Network, CgmesDifferencePlan, Properties, ReportNode)`.
 
 
 (cgmes-import-level-of-detail)=
