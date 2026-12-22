@@ -67,9 +67,13 @@ class CgmesDifferenceUpdateTest {
      * The difference file of the change of the active power of the load of the sender, with the given id and superseded model.
      */
     private byte[] differenceFile(double p0, String id, String supersedes) throws XMLStreamException {
+        return differenceFile(LOAD, p0, id, supersedes);
+    }
+
+    private byte[] differenceFile(String loadId, double p0, String id, String supersedes) throws XMLStreamException {
         NetworkEventRecorder recorder = new NetworkEventRecorder();
         sender.addListener(recorder);
-        sender.getLoad(LOAD).setP0(p0);
+        sender.getLoad(loadId).setP0(p0);
         sender.removeListener(recorder);
         CgmesExportContext context = new CgmesExportContext(sender).setSshDifferenceEvents(recorder.getEvents(), FAIL);
         CgmesMetadataModel header = CgmesExport.initializeModelForExport(sender, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, true);
@@ -93,6 +97,25 @@ class CgmesDifferenceUpdateTest {
         Properties properties = new Properties();
         properties.put(CgmesImport.DIFFERENCE_CONFLICT_BEHAVIOR, behavior);
         return properties;
+    }
+
+    /**
+     * A network read with the rdf:ID of the CGMES objects as identifiers takes a difference with the same import parameters.
+     */
+    @Test
+    void differenceAppliesToANetworkReadWithRdfIds() throws XMLStreamException {
+        Properties rdfIds = new Properties();
+        rdfIds.put(CgmesImport.SOURCE_FOR_IIDM_ID, CgmesImport.SOURCE_FOR_IIDM_ID_RDFID);
+        MemDataSource model = CgmesTestModels.cgmesFiles(EurostagTutorialExample1Factory.create());
+        sender = Network.read(model, rdfIds);
+        receiver = Network.read(model, rdfIds);
+        String loadId = receiver.getLoads().iterator().next().getId();
+        MemDataSource difference = dataSource(differenceFile(loadId, 610.0, FIRST, sshModelId(receiver)));
+
+        receiver.update(difference, rdfIds);
+
+        assertEquals(610.0, receiver.getLoad(loadId).getP0());
+        assertEquals(FIRST, sshModelId(receiver));
     }
 
     /**

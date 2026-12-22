@@ -15,6 +15,7 @@ import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedC
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisWriter;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
+import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.CgmesNamespace;
 import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.cgmes.model.statement.CgmesDifferenceModel;
@@ -28,6 +29,7 @@ import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.xml.XmlUtil;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.triplestore.api.QueryCatalog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,6 +47,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Import an SSH or an EQ difference model into a network.
@@ -71,13 +74,20 @@ public final class CgmesDifferenceImport {
      */
     private static final String PARTIAL_SSH_FILE_NAME = "difference_SSH.xml";
 
+    private static final Pattern CIM_PREDICATE = Pattern.compile("cim:(\\w+\\.\\w+)");
+
     private CgmesDifferenceImport() {
     }
 
     /**
      * Check an SSH or an EQ difference model against a network, and make the change of each subject. The network does not change.
+     * <p>
      * The import supports only the content of the SSH difference export: the SSH profile,
      * and the objects and properties of the partial SSH export of the network.
+     * The export also writes properties that the SSH update does not read, because the network has no attribute for them.
+     * The changes ignore the difference values of these properties, as the update does: the value of the export stays,
+     * and a reverse value that is not the value of the export is not a conflict.
+     * <p>
      * A difference model with the EQ profile is an EQ difference model. The import supports only the content of the EQ difference export:
      * the EQ and EquipmentOperation profiles, the objects and properties of {@link EquipmentExport#exportObjects},
      * and the additions and removals of limit values and limit types of a new duration of a temporary limit.
@@ -85,9 +95,10 @@ public final class CgmesDifferenceImport {
      * @param network the network that receives the difference
      * @param difference the difference model
      * @param behavior what to do with a conflict or with content that the import does not support:
-     *                 {@link UnsupportedChangeBehavior#FAIL} throws at the first one.
+     *                 {@link UnsupportedChangeBehavior#FAIL} throws at the first one;
      *                 {@link UnsupportedChangeBehavior#IGNORE} logs a warning, keeps the forward values of a conflict,
      *                 and leaves out the subject of unsupported content
+     * @return the plan, with the change of each subject that the difference changes
      * @throws PowsyblException if the header has no id, if the difference does not supersede the SSH or EQ model of the network
      *                          or has its id, or with {@link UnsupportedChangeBehavior#FAIL}, at the first conflict or unsupported content
      */
@@ -147,8 +158,19 @@ public final class CgmesDifferenceImport {
      *                          then the exception of the undo is a suppressed exception
      */
     public static void apply(Network network, CgmesDifferencePlan plan, ReportNode reportNode) {
+        apply(network, plan, new Properties(), reportNode);
+    }
+
+    /**
+     * Apply the changes of a plan to the network, as {@link #apply(Network, CgmesDifferencePlan, ReportNode)},
+     * with the import parameters of the SSH update. The update is always only for the objects of the plan, with the previous values.
+     *
+     * @param parameters the import parameters of the SSH update
+     */
+    public static void apply(Network network, CgmesDifferencePlan plan, Properties parameters, ReportNode reportNode) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(plan);
+        Objects.requireNonNull(parameters);
         Objects.requireNonNull(reportNode);
         CgmesDifferenceModel difference = plan.difference();
         checkId(difference.header());
@@ -178,18 +200,19 @@ public final class CgmesDifferenceImport {
             throw new UncheckedXmlStreamException(e);
         }
 
-        updateOrLeaveUnchanged(network, plan, partialSsh, reportNode);
+        updateOrLeaveUnchanged(network, plan, partialSsh, parameters, reportNode);
     }
 
     /**
      * Update the network, or throw and set the network back.
      */
     @SuppressWarnings("checkstyle:IllegalCatchWarning") // Every exception of the update sets the network back, and is rethrown
-    private static void updateOrLeaveUnchanged(Network network, CgmesDifferencePlan plan, MemDataSource partialSsh, ReportNode reportNode) {
+    private static void updateOrLeaveUnchanged(Network network, CgmesDifferencePlan plan, MemDataSource partialSsh, Properties parameters,
+                                               ReportNode reportNode) {
         String id = plan.difference().header().getId();
         SshUpdateUndo undo = SshUpdateUndo.start(network);
         try {
-            sshUpdate(network, partialSsh, reportNode, id);
+            sshUpdate(network, partialSsh, parameters, reportNode, id);
         } catch (Exception e) {
             undo.stop();
             undoAfter(undo, e);
@@ -207,8 +230,10 @@ public final class CgmesDifferenceImport {
         }
     }
 
-    private static void sshUpdate(Network network, MemDataSource partialSsh, ReportNode reportNode, String id) {
+    private static void sshUpdate(Network network, MemDataSource partialSsh, Properties userParameters, ReportNode reportNode, String id) {
         Properties parameters = new Properties();
+        parameters.putAll(userParameters);
+        parameters.put(CgmesImport.UPDATE_ONLY_OBJECTS_IN_FILES, "true");
         parameters.put(CgmesImport.USE_PREVIOUS_VALUES_DURING_UPDATE, "true");
         try {
             new CgmesImport().update(network, partialSsh, parameters, reportNode);
@@ -282,8 +307,9 @@ public final class CgmesDifferenceImport {
 
     /**
      * The profile of a difference model: SSH, or EQ with the EquipmentOperation profile, in the CIM version of the network.
+     * For SSH, the predicates that the SSH update reads. An EQ change takes the difference values of all the predicates.
      */
-    private record Profile(CgmesSubset subset, String name, List<String> uris, String supportedContentDoc) {
+    private record Profile(CgmesSubset subset, String name, List<String> uris, String supportedContentDoc, Set<String> readPredicates) {
 
         /**
          * EQ if the header has the EQ profile, else SSH.
@@ -293,7 +319,7 @@ public final class CgmesDifferenceImport {
             String eqProfile = cim.getProfileUri(CgmesSubset.EQUIPMENT.getIdentifier());
             Profile profile;
             if (header.getProfiles().contains(eqProfile)) {
-                profile = new Profile(CgmesSubset.EQUIPMENT, "EQ", List.of(eqProfile, cim.getProfileUri("EQ_OP")), EQ_SUPPORTED_CONTENT_DOC);
+                profile = new Profile(CgmesSubset.EQUIPMENT, "EQ", List.of(eqProfile, cim.getProfileUri("EQ_OP")), EQ_SUPPORTED_CONTENT_DOC, null);
             } else {
                 profile = ssh(context);
             }
@@ -302,17 +328,26 @@ public final class CgmesDifferenceImport {
 
         static Profile ssh(CgmesExportContext context) {
             String sshProfile = CgmesNamespace.getCim(context.getCimVersion()).getProfileUri(CgmesSubset.STEADY_STATE_HYPOTHESIS.getIdentifier());
-            return new Profile(CgmesSubset.STEADY_STATE_HYPOTHESIS, "SSH", List.of(sshProfile), SUPPORTED_CONTENT_DOC);
+            return new Profile(CgmesSubset.STEADY_STATE_HYPOTHESIS, "SSH", List.of(sshProfile), SUPPORTED_CONTENT_DOC,
+                updatePredicates(context.getCimVersion()));
         }
 
         boolean isEq() {
             return subset == CgmesSubset.EQUIPMENT;
+        }
+
+        /**
+         * True if the change takes the difference values of the property: always for EQ, and as {@link #isReadByUpdate} for SSH.
+         */
+        boolean isRead(CgmesObject current, CgmesProperty property) {
+            return isEq() || isReadByUpdate(current, property, readPredicates);
         }
     }
 
     /**
      * The change of one subject, or null if its content is not supported and the behavior is IGNORE.
      * An optional EQ property can be absent from the network, or from the target.
+     * A property that the SSH update does not read keeps the value of the export.
      */
     private static CgmesObjectChange change(String subject, String reason, CgmesObject current, Map<String, CgmesStatement> reverse,
                                             Map<String, CgmesStatement> forward, Profile profile, UnsupportedChangeBehavior behavior) {
@@ -323,8 +358,9 @@ public final class CgmesDifferenceImport {
         List<String> conflicts = new ArrayList<>();
         List<CgmesProperty> targetProperties = new ArrayList<>();
         for (CgmesProperty property : current.properties()) {
-            CgmesStatement reverseStatement = reverse.get(property.predicate());
-            CgmesStatement forwardStatement = forward.get(property.predicate());
+            boolean read = profile.isRead(current, property);
+            CgmesStatement reverseStatement = read ? reverse.get(property.predicate()) : null;
+            CgmesStatement forwardStatement = read ? forward.get(property.predicate()) : null;
             if (reverseStatement != null && !CgmesProperty.sameObject(reverseStatement.object(), property.object())) {
                 conflicts.add(property.predicate() + ": reverse " + reverseStatement.object() + ", network " + property.object());
             } else if (reverseStatement == null && forwardStatement != null) {
@@ -409,6 +445,29 @@ public final class CgmesDifferenceImport {
         if (!conflicts.isEmpty()) {
             conflict("the reverse values of " + removed.type() + " " + removed.subject() + " are not the values of the network: " + conflicts, behavior);
         }
+    }
+
+    /**
+     * The predicates that the queries of the SSH update read for the CIM version, as {@code Class.property}.
+     */
+    private static Set<String> updatePredicates(int cimVersion) {
+        QueryCatalog queryCatalog = new QueryCatalog(String.format("CIM%d%s.sparql", cimVersion, Conversion.QUERY_CATALOG_NAME_UPDATE));
+        Set<String> predicates = new HashSet<>();
+        queryCatalog.values().forEach(query -> CIM_PREDICATE.matcher(query).results().forEach(result -> predicates.add(result.group(1))));
+        return predicates;
+    }
+
+    /**
+     * True if the SSH update reads the property. The update uses {@code RegulatingControl.discrete} only to find the control,
+     * and the target deadband only of a discrete control.
+     */
+    private static boolean isReadByUpdate(CgmesObject current, CgmesProperty property, Set<String> updatePredicates) {
+        boolean read = updatePredicates.contains(property.predicate()) && !CgmesNames.REGULATING_CONTROL_DISCRETE.equals(property.predicate());
+        if (read && CgmesNames.REGULATING_CONTROL_TARGET_DEADBAND.equals(property.predicate())) {
+            read = current.properties().stream()
+                .anyMatch(p -> CgmesNames.REGULATING_CONTROL_DISCRETE.equals(p.predicate()) && Boolean.parseBoolean(p.object()));
+        }
+        return read;
     }
 
     /**
