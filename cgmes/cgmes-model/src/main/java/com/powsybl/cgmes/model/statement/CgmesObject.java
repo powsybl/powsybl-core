@@ -67,7 +67,6 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
 
     /**
      * Get the statements of this object: first the class, then one statement for each property.
-     * A statement has no namespace: only {@link CgmesObjectXmlWriter} writes the namespace of a property.
      */
     public List<CgmesStatement> statements() {
         List<CgmesStatement> statements = new ArrayList<>(properties.size() + 1);
@@ -88,7 +87,6 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
             CgmesProperty property = properties.get(i);
             CgmesProperty otherProperty = other.properties.get(i);
             same = property.predicate().equals(otherProperty.predicate()) && property.resource() == otherProperty.resource()
-                && Objects.equals(property.namespace(), otherProperty.namespace())
                 && CgmesProperty.sameObject(property.object(), otherProperty.object());
         }
         return same;
@@ -128,14 +126,6 @@ public record CgmesObject(String subject, String type, List<CgmesProperty> prope
          */
         public Builder resource(String predicate, String object) {
             properties.add(new CgmesProperty(predicate, object, true));
-            return this;
-        }
-
-        /**
-         * Add a property with a resource object and a predicate in the given namespace.
-         */
-        public Builder resource(String namespace, String predicate, String object) {
-            properties.add(new CgmesProperty(predicate, object, true, Objects.requireNonNull(namespace)));
             return this;
         }
 

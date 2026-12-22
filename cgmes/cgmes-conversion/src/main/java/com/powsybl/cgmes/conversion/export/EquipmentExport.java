@@ -60,7 +60,6 @@ public final class EquipmentExport {
     private static final Logger LOG = LoggerFactory.getLogger(EquipmentExport.class);
     static final String EQ_DIFFERENCE_DOC = "See the section \"EQ difference export\" "
         + "of the CGMES export documentation (docs/grid_exchange_formats/cgmes/export.md).";
-    private static final Set<String> LIMIT_VALUE_CLASSES = Set.of(CgmesNames.CURRENT_LIMIT, CgmesNames.ACTIVE_POWER_LIMIT, CgmesNames.APPARENT_POWER_LIMIT);
 
     private final Network network;
     private final EquipmentWriter writer;
@@ -183,12 +182,9 @@ public final class EquipmentExport {
      *     <li>For each EQ object of these identifiables, the reverse is the object before the changes,
      *     calculated from the old values of the events, and the forward is the object of the network now.</li>
      *     <li>An object that is the same before and after the changes ({@link CgmesObject#sameAs}) is not in the difference.</li>
-     *     <li>A new duration of a temporary limit removes the limit value of the old duration and adds the limit value of the new duration.
-     *     It adds the limit type of the new duration if no other limit value has it,
-     *     and removes the limit type of the old duration if no other limit value has it.</li>
      *     <li>An identifiable is not supported if an old value that it needs is unknown,
-     *     if a limit value changes its name, or if the changes add or remove another object. The behavior of the context
-     *     tells what to do with it: fail, or leave it out of the difference.</li>
+     *     if a limit value changes its name, or if the changes add or remove an object, for example a new duration
+     *     of a temporary limit. The behavior of the context tells what to do with it: fail, or leave it out of the difference.</li>
      * </ul>
      *
      * @throws PowsyblException if the context has no events of an EQ difference, or with
@@ -213,7 +209,7 @@ public final class EquipmentExport {
                 throw new PowsyblException("The objects of the EQ difference before and after the changes are not a supported change");
             }
         }
-        return new CgmesDifference(changes(network, objects, context));
+        return new CgmesDifference(changes(objects));
     }
 
     /**
@@ -247,39 +243,19 @@ public final class EquipmentExport {
             CgmesObject cgmesObject = before != null ? before : after;
             if (reason == null && before != null && after != null && !Objects.equals(name(before), name(after))) {
                 reason = "the changes change the name of the " + cgmesObject.type() + " " + subject;
-            } else if (reason == null && (before == null || after == null)
-                && !LIMIT_VALUE_CLASSES.contains(cgmesObject.type()) && !CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(cgmesObject.type())) {
+            } else if (reason == null && (before == null || after == null)) {
                 reason = "the changes add or remove the " + cgmesObject.type() + " " + subject;
             }
-        }
-        Map<String, Long> limitValuesBefore = limitValuesBySet(reverse);
-        Map<String, Long> limitValuesAfter = limitValuesBySet(forward);
-        if (reason == null && !limitValuesBefore.equals(limitValuesAfter)) {
-            reason = "the changes add or remove a limit value: before the changes " + limitValuesBefore + ", after the changes " + limitValuesAfter;
         }
         return reason;
     }
 
     private static String name(CgmesObject cgmesObject) {
-        return propertyObject(cgmesObject, CgmesNames.IDENTIFIED_OBJECT_NAME);
-    }
-
-    private static String propertyObject(CgmesObject cgmesObject, String predicate) {
         return cgmesObject.properties().stream()
-            .filter(property -> property.predicate().equals(predicate))
+            .filter(property -> property.predicate().equals(CgmesNames.IDENTIFIED_OBJECT_NAME))
             .map(CgmesProperty::object)
             .findFirst()
             .orElse(null);
-    }
-
-    /**
-     * The number of limit values of each limit set and class.
-     */
-    private static Map<String, Long> limitValuesBySet(Map<String, CgmesObject> objects) {
-        return objects.values().stream()
-            .filter(cgmesObject -> LIMIT_VALUE_CLASSES.contains(cgmesObject.type()))
-            .collect(Collectors.groupingBy(cgmesObject -> cgmesObject.type() + " of " + propertyObject(cgmesObject, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_SET),
-                TreeMap::new, Collectors.counting()));
     }
 
     /**
@@ -321,61 +297,12 @@ public final class EquipmentExport {
         return objects;
     }
 
-    // The changed and added objects in the order of the export, then the removed objects
-    private static List<CgmesObjectChange> changes(Network network, DifferenceObjects objects, CgmesExportContext context) {
-        List<CgmesObject> added = objects.forward().values().stream().filter(o -> !objects.reverse().containsKey(o.subject())).toList();
-        List<CgmesObject> removed = objects.reverse().values().stream().filter(o -> !objects.forward().containsKey(o.subject())).toList();
-        Set<String> otherLimitTypes = Set.of();
-        if (Stream.concat(added.stream(), removed.stream()).anyMatch(o -> CgmesNames.OPERATIONAL_LIMIT_TYPE.equals(o.type()))) {
-            Set<String> changedSubjects = new HashSet<>(objects.reverse().keySet());
-            changedSubjects.addAll(objects.forward().keySet());
-            otherLimitTypes = limitTypesOfOtherLimitValues(network, changedSubjects, context);
-        }
-        List<CgmesObjectChange> changes = new ArrayList<>();
-        for (CgmesObject forward : objects.forward().values()) {
-            CgmesObject reverse = objects.reverse().get(forward.subject());
-            if (reverse != null && !reverse.sameAs(forward)) {
-                changes.add(new CgmesObjectChange(reverse, forward));
-            } else if (reverse == null && !otherLimitTypes.contains(toRdfAbout(forward.subject(), context))) {
-                changes.add(CgmesObjectChange.addition(withMasterResourceId(forward, context)));
-            }
-        }
-        for (CgmesObject reverse : removed) {
-            if (!otherLimitTypes.contains(toRdfAbout(reverse.subject(), context))) {
-                changes.add(CgmesObjectChange.removal(withMasterResourceId(reverse, context)));
-            }
-        }
-        return changes;
-    }
-
-    /**
-     * The references to the limit types of the limit values of the network that are not in the given subjects.
-     */
-    private static Set<String> limitTypesOfOtherLimitValues(Network network, Set<String> subjects, CgmesExportContext context) {
-        List<Identifiable<?>> holders = new ArrayList<>();
-        network.getLines().forEach(holders::add);
-        network.getBoundaryLines(BoundaryLineFilter.ALL).forEach(holders::add);
-        network.getTwoWindingsTransformers().forEach(holders::add);
-        network.getThreeWindingsTransformers().forEach(holders::add);
-        Map<String, CgmesObject> objects = objectsBySubject(network, holders, context, EqOldValues.NONE);
-        return objects.values().stream()
-            .filter(cgmesObject -> LIMIT_VALUE_CLASSES.contains(cgmesObject.type()) && !subjects.contains(cgmesObject.subject()))
-            .map(cgmesObject -> propertyObject(cgmesObject, CgmesNames.OPERATIONAL_LIMIT_OPERATIONAL_LIMIT_TYPE))
-            .collect(Collectors.toSet());
-    }
-
-    /**
-     * The given object with its mRID in CGMES 3, as the EQ export writes an object that it creates.
-     */
-    private static CgmesObject withMasterResourceId(CgmesObject cgmesObject, CgmesExportContext context) {
-        CgmesObject withMasterResourceId = cgmesObject;
-        if (context.getCim().getVersion() >= 100) {
-            List<CgmesProperty> properties = new ArrayList<>();
-            properties.add(new CgmesProperty(CgmesNames.MRID, toMasterResourceId(cgmesObject.subject(), context), false));
-            properties.addAll(cgmesObject.properties());
-            withMasterResourceId = new CgmesObject(cgmesObject.subject(), cgmesObject.type(), properties);
-        }
-        return withMasterResourceId;
+    // The changed objects, in the order of the export
+    private static List<CgmesObjectChange> changes(DifferenceObjects objects) {
+        return objects.forward().values().stream()
+            .filter(forward -> !objects.reverse().get(forward.subject()).sameAs(forward))
+            .map(forward -> new CgmesObjectChange(objects.reverse().get(forward.subject()), forward))
+            .toList();
     }
 
     private void writeConnectivityNodes() throws XMLStreamException {

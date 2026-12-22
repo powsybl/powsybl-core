@@ -487,7 +487,9 @@ public final class EquipmentWriter extends AbstractCgmesWriter {
         writeStartId(OPERATIONAL_LIMIT_TYPE, limitType.rdfId(), true);
         writeAttribute(cimNamespace, IDENTIFIED_OBJECT_NAME, getValidName(limitType.name()));
         writeResource(cimNamespace, OPERATIONAL_LIMIT_TYPE_DIRECTION, cimNamespace + OPERATIONAL_LIMIT_DIRECTION_KIND_ABSOLUTE_VALUE);
-        writeResource(euNamespace, limitTypeKindPredicate(context), limitTypeKind(limitType.kind(), context));
+        String limitTypeAttributeName = context.getCimVersion() == 16 ? OPERATIONAL_LIMIT_TYPE + ".limitType" : OPERATIONAL_LIMIT_TYPE + ".kind";
+        String limitKindClassName = context.getCimVersion() == 16 ? "LimitTypeKind" : "LimitKind";
+        writeResource(euNamespace, limitTypeAttributeName, euNamespace + limitKindClassName + "." + limitType.kind());
         if (context.getCimVersion() == 100) {
             writeAttribute(cimNamespace, OPERATIONAL_LIMIT_TYPE_IS_INFINITE_DURATION, Boolean.toString(limitType.isInfiniteDuration()));
         }
@@ -495,21 +497,6 @@ public final class EquipmentWriter extends AbstractCgmesWriter {
             writeAttribute(cimNamespace, OPERATIONAL_LIMIT_TYPE_ACCEPTABLE_DURATION, format(limitType.acceptableDuration()));
         }
         writeEnd();
-    }
-
-    /**
-     * The predicate of the kind of a limit type, in the eu namespace.
-     */
-    static String limitTypeKindPredicate(CgmesExportContext context) {
-        return context.getCimVersion() == 16 ? OPERATIONAL_LIMIT_TYPE + ".limitType" : OPERATIONAL_LIMIT_TYPE + ".kind";
-    }
-
-    /**
-     * The IRI of the given kind of a limit type, for example {@code patl} or {@code tatl}.
-     */
-    static String limitTypeKind(String kind, CgmesExportContext context) {
-        String limitKindClassName = context.getCimVersion() == 16 ? "LimitTypeKind" : "LimitKind";
-        return context.getCim().getEuNamespace() + limitKindClassName + "." + kind;
     }
 
     /**
