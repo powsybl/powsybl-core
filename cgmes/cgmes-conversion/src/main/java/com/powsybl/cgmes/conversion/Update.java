@@ -40,7 +40,8 @@ public final class Update {
         addPropertyBags(cgmes.energySources(), CgmesNames.ENERGY_SOURCE, equipmentIdPropertyBag);
         addPropertyBags(cgmes.asynchronousMachines(), CgmesNames.ASYNCHRONOUS_MACHINE, equipmentIdPropertyBag);
 
-        network.getLoads().forEach(load -> updateLoad(load, getPropertyBag(load.getId(), equipmentIdPropertyBag), context));
+        toUpdate(network.getLoads(), Load.class, equipmentIdPropertyBag, context)
+            .forEach(load -> updateLoad(load, getPropertyBag(load.getId(), equipmentIdPropertyBag), context));
         context.popReportNode();
     }
 
@@ -66,7 +67,8 @@ public final class Update {
         addPropertyBags(cgmes.equivalentInjections(), CgmesNames.EQUIVALENT_INJECTION, equipmentIdPropertyBag);
         addPropertyBags(cgmes.externalNetworkInjections(), CgmesNames.EXTERNAL_NETWORK_INJECTION, equipmentIdPropertyBag);
 
-        network.getGenerators().forEach(generator -> updateGenerator(generator, equipmentIdPropertyBag, context));
+        toUpdate(network.getGenerators(), Generator.class, equipmentIdPropertyBag, context)
+            .forEach(generator -> updateGenerator(generator, equipmentIdPropertyBag, context));
         context.popReportNode();
     }
 
@@ -83,11 +85,13 @@ public final class Update {
 
     static void updateTransformers(Network network, Context context) {
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.TWO_WINDINGS_TRANSFORMER.name()));
-        network.getTwoWindingsTransformers().forEach(t2w -> TwoWindingsTransformerConversion.update(t2w, context));
+        toUpdate(network.getTwoWindingsTransformers(), TwoWindingsTransformer.class, Map.of(), context)
+            .forEach(t2w -> TwoWindingsTransformerConversion.update(t2w, context));
         context.popReportNode();
 
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.THREE_WINDINGS_TRANSFORMER.name()));
-        network.getThreeWindingsTransformers().forEach(t3w -> ThreeWindingsTransformerConversion.update(t3w, context));
+        toUpdate(network.getThreeWindingsTransformers(), ThreeWindingsTransformer.class, Map.of(), context)
+            .forEach(t3w -> ThreeWindingsTransformerConversion.update(t3w, context));
         context.popReportNode();
     }
 
@@ -97,7 +101,7 @@ public final class Update {
         Map<String, PropertyBag> equipmentIdPropertyBag = new HashMap<>();
         addPropertyBags(cgmes.staticVarCompensators(), CgmesNames.STATIC_VAR_COMPENSATOR, equipmentIdPropertyBag);
 
-        network.getStaticVarCompensators()
+        toUpdate(network.getStaticVarCompensators(), StaticVarCompensator.class, equipmentIdPropertyBag, context)
             .forEach(staticVarCompensator -> StaticVarCompensatorConversion.update(staticVarCompensator, getPropertyBag(staticVarCompensator.getId(), equipmentIdPropertyBag), context));
         context.popReportNode();
     }
@@ -109,7 +113,7 @@ public final class Update {
         addPropertyBags(cgmes.shuntCompensators(), CgmesNames.SHUNT_COMPENSATOR, equipmentIdPropertyBag);
         addPropertyBags(cgmes.equivalentShunts(), CgmesNames.EQUIVALENT_SHUNT, equipmentIdPropertyBag);
 
-        network.getShuntCompensators()
+        toUpdate(network.getShuntCompensators(), ShuntCompensator.class, equipmentIdPropertyBag, context)
             .forEach(shuntCompensator -> updateShuntCompensator(shuntCompensator, getPropertyBag(shuntCompensator.getId(), equipmentIdPropertyBag), context));
         context.popReportNode();
     }
@@ -128,7 +132,7 @@ public final class Update {
 
         Map<String, PropertyBag> equipmentIdPropertyBag = new HashMap<>();
         addPropertyBags(cgmes.acDcConverters(), CgmesNames.ACDC_CONVERTER, equipmentIdPropertyBag);
-        network.getHvdcLines()
+        hvdcLinesToUpdate(network, equipmentIdPropertyBag, context)
             .forEach(hvdcLine -> HvdcLineConversion.update(hvdcLine,
                 getPropertyBag(hvdcLine.getConverterStation1().getId(), equipmentIdPropertyBag),
                 getPropertyBag(hvdcLine.getConverterStation2().getId(), equipmentIdPropertyBag),
@@ -139,7 +143,8 @@ public final class Update {
 
     static void updateBoundaryLines(Network network, Context context) {
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.BOUNDARY_LINE.name()));
-        network.getBoundaryLines().forEach(boundaryLine -> updateBoundaryLine(boundaryLine, context));
+        toUpdate(network.getBoundaryLines(), BoundaryLine.class, Map.of(), context)
+            .forEach(boundaryLine -> updateBoundaryLine(boundaryLine, context));
         context.popReportNode();
     }
 
@@ -156,7 +161,8 @@ public final class Update {
 
     static void updateLines(Network network, Context context) {
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.LINE.name()));
-        network.getLines().forEach(line -> updateLine(line, context));
+        toUpdate(network.getLines(), Line.class, Map.of(), context)
+            .forEach(line -> updateLine(line, context));
         context.popReportNode();
     }
 
@@ -172,7 +178,8 @@ public final class Update {
 
     static void updateSwitches(Network network, Context context) {
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.SWITCH.name()));
-        network.getSwitches().forEach(sw -> updateSwitch(sw, context));
+        toUpdate(network.getSwitches(), Switch.class, Map.of(), context)
+            .forEach(sw -> updateSwitch(sw, context));
         context.popReportNode();
     }
 
@@ -219,13 +226,15 @@ public final class Update {
 
     static void updateVoltageLevels(Network network, Context context) {
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.VOLTAGE_LEVEL.name()));
-        network.getVoltageLevels().forEach(voltageLevel -> VoltageLevelConversion.update(voltageLevel, context));
+        toUpdate(network.getVoltageLevels(), VoltageLevel.class, Map.of(), context)
+            .forEach(voltageLevel -> VoltageLevelConversion.update(voltageLevel, context));
         context.popReportNode();
     }
 
     static void updateGrounds(Network network, Context context) {
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.GROUND.name()));
-        network.getGrounds().forEach(ground -> GroundConversion.update(ground, context));
+        toUpdate(network.getGrounds(), Ground.class, Map.of(), context)
+            .forEach(ground -> GroundConversion.update(ground, context));
         context.popReportNode();
     }
 
@@ -241,25 +250,29 @@ public final class Update {
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.AREA.name()));
         Map<String, PropertyBag> equipmentIdPropertyBag = new HashMap<>();
         addPropertyBags(cgmes.controlAreas(), CgmesNames.CONTROL_AREA, equipmentIdPropertyBag);
-        network.getAreas().forEach(area -> ControlAreaConversion.update(area, getPropertyBag(area.getId(), equipmentIdPropertyBag), context));
+        toUpdate(network.getAreas(), Area.class, equipmentIdPropertyBag, context)
+            .forEach(area -> ControlAreaConversion.update(area, getPropertyBag(area.getId(), equipmentIdPropertyBag), context));
         context.popReportNode();
     }
 
     static void updateDcSwitches(Network network, Context context) {
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.DC_SWITCH.name()));
-        network.getDcSwitches().forEach(dcSwitch -> DCSwitchConversion.update(dcSwitch, context));
+        toUpdate(network.getDcSwitches(), DcSwitch.class, Map.of(), context)
+            .forEach(dcSwitch -> DCSwitchConversion.update(dcSwitch, context));
         context.popReportNode();
     }
 
     static void updateDcGrounds(Network network, Context context) {
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.DC_GROUND.name()));
-        network.getDcGrounds().forEach(dcGround -> DCGroundConversion.update(dcGround, context));
+        toUpdate(network.getDcGrounds(), DcGround.class, Map.of(), context)
+            .forEach(dcGround -> DCGroundConversion.update(dcGround, context));
         context.popReportNode();
     }
 
     static void updateDcLines(Network network, Context context) {
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.DC_LINE.name()));
-        network.getDcLines().forEach(dcLine -> DCLineSegmentConversion.update(dcLine, context));
+        toUpdate(network.getDcLines(), DcLine.class, Map.of(), context)
+            .forEach(dcLine -> DCLineSegmentConversion.update(dcLine, context));
         context.popReportNode();
     }
 
@@ -268,11 +281,13 @@ public final class Update {
         addPropertyBags(cgmes.acDcConverters(), CgmesNames.ACDC_CONVERTER, equipmentIdPropertyBag);
 
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.LINE_COMMUTATED_CONVERTER.name()));
-        network.getLineCommutatedConverters().forEach(lcc -> AcDcConverterConversion.update(lcc, getPropertyBag(lcc.getId(), equipmentIdPropertyBag), context));
+        toUpdate(network.getLineCommutatedConverters(), LineCommutatedConverter.class, equipmentIdPropertyBag, context)
+            .forEach(lcc -> AcDcConverterConversion.update(lcc, getPropertyBag(lcc.getId(), equipmentIdPropertyBag), context));
         context.popReportNode();
 
         context.pushReportNode(CgmesReports.updatingElementTypeReport(context.getReportNode(), IdentifiableType.VOLTAGE_SOURCE_CONVERTER.name()));
-        network.getVoltageSourceConverters().forEach(vsc -> AcDcConverterConversion.update(vsc, getPropertyBag(vsc.getId(), equipmentIdPropertyBag), context));
+        toUpdate(network.getVoltageSourceConverters(), VoltageSourceConverter.class, equipmentIdPropertyBag, context)
+            .forEach(vsc -> AcDcConverterConversion.update(vsc, getPropertyBag(vsc.getId(), equipmentIdPropertyBag), context));
         context.popReportNode();
     }
 
@@ -291,6 +306,23 @@ public final class Update {
         // Voltage and angle in starBus as properties
         network.getThreeWindingsTransformers().forEach(ThreeWindingsTransformerConversion::calculateVoltageAndAngleInStarBus);
         context.popReportNode();
+    }
+
+    // All the elements, or only the elements of the objects in the files and of the given equipment bags
+    private static <T> Iterable<T> toUpdate(Iterable<T> all, Class<T> type, Map<String, PropertyBag> equipmentIdPropertyBag,
+                                            Context context) {
+        return context.config().updateOnlyObjectsInFiles()
+                ? context.updateScope(equipmentIdPropertyBag.keySet()).stream().filter(type::isInstance).map(type::cast).toList()
+                : all;
+    }
+
+    // The HVDC lines of the converter stations are also in the scope
+    private static Iterable<HvdcLine> hvdcLinesToUpdate(Network network, Map<String, PropertyBag> equipmentIdPropertyBag, Context context) {
+        return context.config().updateOnlyObjectsInFiles()
+                ? context.updateScope(equipmentIdPropertyBag.keySet()).stream()
+                    .map(identifiable -> identifiable instanceof HvdcConverterStation<?> station ? station.getHvdcLine() : identifiable)
+                    .filter(HvdcLine.class::isInstance).map(HvdcLine.class::cast).distinct().toList()
+                : network.getHvdcLines();
     }
 
     private static void addPropertyBags(PropertyBags propertyBags, String idTag, Map<String, PropertyBag> equipmentIdPropertyBag) {

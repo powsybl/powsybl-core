@@ -39,6 +39,7 @@ The remaining SSH files are partial, including only the changes relative to the 
 In the first step, we can import the EQ and 00 SSH files using the `Network.read` method. 
 Then, we can perform one update for each of the remaining SSH files using the `network.update` method. 
 Before performing the updates, the property `iidm.import.cgmes.use-previous-values-during-update` must be set to `true` to fill in any missing data in the partial SSH files using the values previously recorded in the model.
+To update only the equipment of each partial SSH file, also set the property `iidm.import.cgmes.update-only-objects-in-files` to `true`. The equipment without data in the file then keeps its values and its flows.
 
 PowSyBl uses variants to record operational data. In this case, we are performing the update on the same variant, so at the end, PowSyBl will only contain the operational data corresponding to the last hour.
 
@@ -86,7 +87,7 @@ CgmesDifferenceImport.apply(network, plan, ReportNode.NO_OP);
 
 The plan contains one `CgmesObjectChange` for each changed CGMES object: the current object of the network and the target object.
 The current object is the object of the [partial SSH export](export.md#partial-ssh-export) of the network now.
-The target object is the current object with the forward values.
+The target object is the current object with the forward values of the properties that the update reads.
 
 ### Supported content
 
@@ -111,6 +112,21 @@ The import does not support the other content, for example:
 
 The reader refuses a file with a class or a property outside the CIM namespace, for example in the `eu:` namespace.
 
+### Properties that the update does not read
+
+The SSH export also writes properties that the SSH update of the CGMES import does not use, because the network has no attribute for them.
+The plan ignores the difference values of these properties, as the update does:
+- The target object keeps the value of the export.
+- A reverse value that is not the value of the export is not a conflict.
+
+The plan finds the converter properties from the queries of the SSH update. A rule of the plan adds the two properties of the regulating control. The properties are:
+- `CsConverter.targetAlpha`, `CsConverter.targetGamma` and `CsConverter.targetIdc`.
+- `VsConverter.droop`, `VsConverter.droopCompensation` and `VsConverter.qShare`.
+- `RegulatingControl.discrete`: the update uses it only to find the regulating control.
+- `RegulatingControl.targetDeadband` of a regulating control that is not discrete, for example the control of a generator or of a static var compensator. Only the shunt compensators and the tap changers use a target deadband.
+
+Thus the values of these properties in a difference from another tool are lost, with no error.
+
 ### Checks of the header
 
 A difference applies only on the SSH model that it supersedes. The plan and the apply check the header:
@@ -124,7 +140,7 @@ Thus the same difference does not apply two times.
 
 ### Conflicts and unsupported content
 
-The plan compares each reverse value with the current value of the network.
+The plan compares each reverse value with the current value of the network, for each property that the update reads (see [Properties that the update does not read](#properties-that-the-update-does-not-read)).
 If they are not equal, the change is a conflict. Two decimal numbers with the same value are equal, for example `600` and `600.0`, or `-0` and `0`.
 The comparison has no tolerance: `1e-12` is not equal to `0`. A forward value without a reverse value is also a conflict.
 A conflict shows that the network is not in the state of the sender before the changes.
@@ -140,12 +156,21 @@ A conflict shows that the network is not in the state of the sender before the c
 ### Apply of a plan
 
 The apply writes the target objects of the plan as a partial SSH file in memory.
-Then the SSH update of the CGMES import reads this file with `iidm.import.cgmes.use-previous-values-during-update` set to `true`.
-Thus the elements without a target object keep their SSH values.
-The update sets the state variables of all the elements again, also of the elements without a change.
+Then the SSH update of the CGMES import reads this file with `iidm.import.cgmes.update-only-objects-in-files` and `iidm.import.cgmes.use-previous-values-during-update` set to `true`, and with the other import parameters of the user.
+Thus the update changes only the elements of the target objects, and the elements without a target object keep their SSH values.
+An element can have several CGMES objects, for example a transformer with its tap changer and the regulating control of the tap changer. The CGMES objects of an element that are not in the plan keep their previous values.
+The partial SSH file has no SV data. Thus, after the apply, the state variables of the network are:
+- Flows: the elements of the target objects have no flows at their terminals (`NaN`), no solved tap position and no solved section count. The other elements keep their flows, their solved tap positions and their solved section counts.
+- Voltages and angles: the update sets them again for all the buses. Without SV data, all the buses have no voltage and no angle (`NaN`).
 
 The apply records the events of the update. The apply fails if the SSH update throws an exception.
-The SSH update ignores some values with no exception, for example a tap step out of range. The apply does not check these values.
+The SSH update ignores some values with no exception:
+- In the simplified DC model, the update gives the values of the converters and of their DC terminals from the HVDC line. A value of one converter that does not agree with the line is lost.
+- In a node-breaker network, the switches give the connection status. The update ignores the `ACDCTerminal.connected` of the terminal of a switch or of a busbar section.
+- IIDM has one regulating flag for `RegulatingControl.enabled` and `TapChanger.controlEnabled`. When the network does not regulate and the difference sets only one of the two flags to true, the update cannot know the other flag, and the regulation stays off.
+- The update rounds `TapChanger.step` and `ShuntCompensator.sections` to the nearest integer. CGMES allows continuous values, but IIDM keeps only integer positions.
+
+The apply does not check these values.
 
 If the apply fails, it sets back the old value of each event with the IIDM setters.
 It also sets back the case date, the forecast distance, the CGMES metadata and the voltages of the buses.
@@ -182,9 +207,10 @@ This route imports the complete model again.
 
 ### Limits
 
-`CgmesDifferenceImport.apply` runs the SSH update with the default values of the import parameters, except `iidm.import.cgmes.use-previous-values-during-update`.
-Thus the import does not cover a network that the CGMES import read with other identifier parameters.
+`CgmesDifferenceImport.apply(Network, CgmesDifferencePlan, ReportNode)` runs the SSH update with the default values of the import parameters, except `iidm.import.cgmes.update-only-objects-in-files` and `iidm.import.cgmes.use-previous-values-during-update`.
+Thus this method does not cover a network that the CGMES import read with other identifier parameters.
 An example is `iidm.import.cgmes.source-for-iidm-id` set to `rdfID`.
+For such a network, use `network.update` with the import parameters of the network: it gives them to `CgmesDifferenceImport.apply(Network, CgmesDifferencePlan, Properties, ReportNode)`.
 
 
 (cgmes-import-level-of-detail)=
@@ -1050,6 +1076,15 @@ Optional property that defines whether the CGMES importer should use previous va
 When EQ and one or more SSH files are imported separately, and this property is set to `true`, the importer will use values from previously imported SSH files to complete missing attributes in the SSH file currently being imported.
 If set to `false`, missing SSH attributes will be filled using default values. 
 This property does not apply to SV data. SV data is handled as a complete dataset, with no support for partial updates of the SV file.
+`false` by default.
+
+**iidm.import.cgmes.update-only-objects-in-files**<br>
+Optional property that defines whether an update changes only the network elements of the CGMES objects in the files of the update.
+An element is in the update if a CGMES object of the files has its id, one of its aliases, or a reference in one of its properties, its tap changers or its operational limits groups.
+If set to `false`, the update changes all the network elements: the elements without an object in the files get their previous values or default values, as `iidm.import.cgmes.use-previous-values-during-update` defines.
+If set to `true`, the state variables after the update are:
+- Flows: the elements of the objects in the files get the flows, the solved tap positions and the solved section counts of the SV data of the files. Without SV data, they have no flows (`NaN`), no solved tap position and no solved section count. The other elements keep their flows, their solved tap positions and their solved section counts.
+- Voltages and angles: the update sets them again for all the buses, from the SV data of the files. Without SV data, all the buses have no voltage and no angle (`NaN`). This is also true if set to `false`.
 `false` by default.
 
 **iidm.import.cgmes.remove-properties-and-aliases-after-import**<br>
