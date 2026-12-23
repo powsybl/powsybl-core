@@ -3,7 +3,7 @@
 The `dynamic-security-analysis` command loads a grid file, apply dynamic models, and run a [dynamic security analysis](../../simulation/dynamic_security/index.md) simulation, to detect security violations on pre- or post-contingencies states. At the end of the simulation, the results are printed or exported to a file.
 
 ## Usage
-```
+```console
 $> itools dynamic-security-analysis --help
 usage: itools [OPTIONS] dynamic-security-analysis --case-file <FILE>
        [--contingencies-file <FILE>] --dynamic-models-file <FILE>

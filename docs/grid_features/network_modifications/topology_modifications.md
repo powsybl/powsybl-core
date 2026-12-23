@@ -37,11 +37,11 @@ It takes as input:
 - The ID of the bus or busbar section (in `BUS_BREAKER` or `NODE_BREAKER` voltage levels respectively) to which the
   injection should be connected.
 - The position order of the injection: when adding an injection to a `NODE_BREAKER` voltage level, this integer will be
-  used to create the [`ConnectablePosition` extension](../grid_model/extensions.md#connectable-position) that is
+  used to create the [`ConnectablePosition` extension](../../grid_model/extensions.md#connectable-position) that is
   used for visualization. It is optional for `BUS_BREAKER` voltage levels and will be ignored if specified.
-- Optionally, a name for the [`ConnectablePosition` extension](../grid_model/extensions.md#connectable-position).
+- Optionally, a name for the [`ConnectablePosition` extension](../../grid_model/extensions.md#connectable-position).
   By default, the ID of the injection will be used.
-- Optionally, the direction of the injection. It is also used to fill the [`ConnectablePosition` extension](../grid_model/extensions.md#connectable-position).
+- Optionally, the direction of the injection. It is also used to fill the [`ConnectablePosition` extension](../../grid_model/extensions.md#connectable-position).
   It indicates if the injection should be displayed at the top or at the bottom of the busbar section. By default, it is
   `BOTTOM`.
 - Optionally, a boolean `logOrThrowIfIncorrectPositionOrder`, that indicates what should happen if the position order is
@@ -61,8 +61,8 @@ If the voltage level topology kind is `BUS_BREAKER`, then the injection is added
 bus without any extension or switches.
 If the voltage level topology kind is `NODE_BREAKER`, then the injection is added to the voltage level and connected to
 the busbar section with a closed disconnector and a breaker. Additionally, open disconnectors will be created on every
-parallel busbar section. To know which busbar sections are parallel, the [`BusbarSectionPosition` extension](../grid_model/extensions.md#busbar-section-position)
-is used. The [`ConnectablePosition` extension](../grid_model/extensions.md#connectable-position) will also be
+parallel busbar section. To know which busbar sections are parallel, the [`BusbarSectionPosition` extension](../../grid_model/extensions.md#busbar-section-position)
+is used. The [`ConnectablePosition` extension](../../grid_model/extensions.md#connectable-position) will also be
 created for the injection with the given data, unless there are no extensions yet in the voltage level.
 
 For instance, adding a `Load` to a beforehand empty `NODE_BREAKER` voltage level can be done with:
@@ -79,7 +79,7 @@ new CreateFeederBayBuilder()
         .apply(network);
 ```
 It will result in:
-![Node/breaker network with new load](img/networkNodeBreakerWithLoad.svg){width="30%" align=center}
+![Node/breaker network with new load](../img/networkNodeBreakerWithLoad.svg){width="30%" align=center}
 
 Class: `CreateFeederBay`
 
@@ -92,15 +92,15 @@ It takes as input:
 - The ID of the bus or busbar section (in `BUS_BREAKER` or `NODE_BREAKER` voltage levels respectively) to which the side
   2 of the branch should be connected.
 - The position order of the branch on side 1. If the voltage level on side 1 of the branch is `NODE_BREAKER`, then
-  this integer is used to create the [`ConnectablePosition` extension](../grid_model/extensions.md#connectable-position)
+  this integer is used to create the [`ConnectablePosition` extension](../../grid_model/extensions.md#connectable-position)
   for the branch that is used for visualization and for positioning connectables relative to each other.
   It is optional for `BUS_BREAKER` voltage levels and will be ignored if specified.
 - The position order of the branch on side 2. It is the same but on the other side.
-- Optionally, a name for the feeder that will be added in the [`ConnectablePosition` extension](../grid_model/extensions.md#connectable-position)
+- Optionally, a name for the feeder that will be added in the [`ConnectablePosition` extension](../../grid_model/extensions.md#connectable-position)
   for side 1. This name is used for visualization. By default, it is the ID of the connectable.
 - Optionally, a name for the feeder for side 2.
 - Optionally, the direction of the feeder on side 1. This information will be used to fill the field in the
-  [`ConnectablePosition` extension](../grid_model/extensions.md#connectable-position) and indicates the relative
+  [`ConnectablePosition` extension](../../grid_model/extensions.md#connectable-position) and indicates the relative
   position of the branch with its busbar section on side 1. The default value is `TOP`.
 - Optionally, the direction on side 2.
 - Optionally, a boolean `logOrThrowIfIncorrectPositionOrder1`, that indicates what should happen if the position order is
@@ -121,12 +121,12 @@ For each side, if the voltage level topology kind is `BUS_BREAKER`, then the bra
 connected to the bus without any extension or switches. If the voltage level topology kind is `NODE_BREAKER`, then the
 branch is added to the voltage level and connected to the busbar section with a closed disconnector and a breaker.
 Additionally, open disconnectors will be created on every parallel busbar section. To know which busbar sections are
-parallel, the [`BusbarSectionPosition` extension](../grid_model/extensions.md#busbar-section-position)
-is used. The [`ConnectablePosition` extension](../grid_model/extensions.md#connectable-position) will also be
+parallel, the [`BusbarSectionPosition` extension](../../grid_model/extensions.md#busbar-section-position)
+is used. The [`ConnectablePosition` extension](../../grid_model/extensions.md#connectable-position) will also be
 created for the branch with the given data, unless no extensions are already available in the voltage level.
 
 For instance, here is a `Substation`:
-![Node/breaker network substation](img/networkNodeBreakerBeforeAddingTwoWindingTransformer.svg){width="100%" align=center}
+![Node/breaker network substation](../img/networkNodeBreakerBeforeAddingTwoWindingTransformer.svg){width="100%" align=center}
 Adding a `TwoWindingsTransformer` between both voltage levels of this substation can be done with:
 ```java
 TwoWindingsTransformerAdder twtAdder = substation.newTwoWindingsTransformer()
@@ -147,7 +147,7 @@ new CreateBranchFeederBaysBuilder()
         .apply(network);
 ```
 It will result in:
-![Node/breaker network with new two-winding transformer](img/networkNodeBreakerWithTwoWindingTransformer.svg){width="100%" align=center}
+![Node/breaker network with new two-winding transformer](../img/networkNodeBreakerWithTwoWindingTransformer.svg){width="100%" align=center}
 
 Class: `CreateBranchFeederBays`
 
@@ -166,7 +166,7 @@ busbar sections as such:
 A closed disconnector will be created on both busbar sections.
 A closed breaker will be created between the two closed disconnectors.
 An open disconnector will be created on every parallel busbar section. To find the parallel busbar sections, the
-[`BusbarSectionPosition` extension](../grid_model/extensions.md#busbar-section-position) is used.
+[`BusbarSectionPosition` extension](../../grid_model/extensions.md#busbar-section-position) is used.
 The coupling device can be created between busbar sections that are parallel or not. If the two busbar sections are
 parallel and there are exactly two parallel busbar sections, then no open disconnectors are created.
 
@@ -199,7 +199,7 @@ new CreateCouplingDeviceBuilder()
         .build()
         .apply(network);
 ```
-![Emtpy node/breaker network with coupling devices](img/networkNodeBreakerEmptyWithCouplingDevice.svg){width="100%" align=center}
+![Emtpy node/breaker network with coupling devices](../img/networkNodeBreakerEmptyWithCouplingDevice.svg){width="100%" align=center}
 
 Class: `CreateCouplingDevice`
 
@@ -251,7 +251,7 @@ new CreateVoltageLevelTopologyBuilder()
         .build()
         .apply(network);
 ```
-![Node/breaker network with busbar sections created with the network modification](img/networkNodeBreakerWithBusbarSections.svg){width="80%" align=center}
+![Node/breaker network with busbar sections created with the network modification](../img/networkNodeBreakerWithBusbarSections.svg){width="80%" align=center}
 
 
 Class: `CreateVoltageLevelTopology`
@@ -259,7 +259,7 @@ Class: `CreateVoltageLevelTopology`
 ### Create voltage level sections
 This class allows the creation of new busbar sections inside a voltage level in the NODE_BREAKER topology.
 The voltage level must already have been created, must already contain some busbar sections, and these busbar sections 
-must have the [`BusbarSectionPosition` extension](../grid_model/extensions.md#busbar-section-position),
+must have the [`BusbarSectionPosition` extension](../../grid_model/extensions.md#busbar-section-position),
 which indicates their position in the voltage level busbar sections matrix (busbarIndex and sectionIndex).
 When applied to a network, it will create new busbar sections before or after a reference busbar section.
 
@@ -293,7 +293,7 @@ new CreateVoltageLevelSectionsBuilder()
     .apply(network);
 ```
 It will result in three new busbar sections:
-![Voltage level with new busbar sections before first section](img/networkNodeBreakerCreateVlSectionsBeforeFirstSection.svg){width="80%" align=center}
+![Voltage level with new busbar sections before first section](../img/networkNodeBreakerCreateVlSectionsBeforeFirstSection.svg){width="80%" align=center}
 
 It is also possible to add new busbar sections on the right of the voltage level:
 ```java
@@ -307,7 +307,7 @@ new CreateVoltageLevelSectionsBuilder()
     .apply(network);
 ```
 It will result in three new busbar sections:
-![Voltage level with new busbar sections after last section](img/networkNodeBreakerCreateVlSectionsAfterLastSection.svg){width="80%" align=center}
+![Voltage level with new busbar sections after last section](../img/networkNodeBreakerCreateVlSectionsAfterLastSection.svg){width="80%" align=center}
 
 Or also between existing sections:
 ```java
@@ -322,7 +322,7 @@ new CreateVoltageLevelSectionsBuilder()
     .build()
     .apply(network);
 ```
-![Voltage level with new busbar sections between sections](img/networkNodeBreakerCreateVlSectionsBetweenSections.svg){width="80%" align=center}
+![Voltage level with new busbar sections between sections](../img/networkNodeBreakerCreateVlSectionsBetweenSections.svg){width="80%" align=center}
 
 In all of these single-line diagrams, the busbar sections that are added are the ones that are not connected to any feeders.
 
@@ -330,7 +330,7 @@ Class: `CreateVoltageLevelSections`
 
 ## Connect feeders to busbar sections
 This class allows the connection of feeders to busbar sections in `NODE_BREAKER` topology.
-The [`ConnectablePosition` extension](../grid_model/extensions.md#connectable-position) must be available for each busbar section in the voltage level.
+The [`ConnectablePosition` extension](../../grid_model/extensions.md#connectable-position) must be available for each busbar section in the voltage level.
 
 It takes as input:
 - A list of connectables that should be connected. None of them should be a `BusbarSection`.
@@ -346,7 +346,7 @@ as the first switch that connects the feeder to the other busbar sections. If al
 then the network modification will do nothing.
 
 Let's take an example. This is the voltage level before applying the modification:
-![Node/breaker network with coupling devices](img/networkNodeBreakerWithCouplingDevices.svg){width="100%" align=center}
+![Node/breaker network with coupling devices](../img/networkNodeBreakerWithCouplingDevices.svg){width="100%" align=center}
 
 If we apply the modification with both busbar sections, all the connectables and coupling devices:
 ```java
@@ -367,7 +367,7 @@ new ConnectFeedersToBusbarSectionsBuilder()
         .apply(network);
 ```
 We will get:
-![Node/breaker network with coupling devices and connected feeder](img/networkNodeBreakerWithFeedersConnected.svg){width="100%" align=center}
+![Node/breaker network with coupling devices and connected feeder](../img/networkNodeBreakerWithFeedersConnected.svg){width="100%" align=center}
 
 If we want to only connect the two-winding transformers on busbar section bbs3:
 ```java
@@ -384,7 +384,7 @@ new ConnectFeedersToBusbarSectionsBuilder()
         .apply(network);
 ```
 We will get:
-![Node/breaker network with connected transformers on bbs3](img/networkNodeBreakerWithTwtConnected.svg){width="100%" align=center}
+![Node/breaker network with connected transformers on bbs3](../img/networkNodeBreakerWithTwtConnected.svg){width="100%" align=center}
 
 Class: `ConnectFeedersToBusbarSections`
 
@@ -486,7 +486,7 @@ the feeder bay to the target busbar section, maintaining the correct topology.
 This modification ensures that the connectivity of the network is preserved while moving the feeder bay to its new position.
 
 For instance, this is a voltage level: 
-![Load1 in VL1.svg](img/networkNodeBreakerLoad1InVl1.svg)
+![Load1 in VL1.svg](../img/networkNodeBreakerLoad1InVl1.svg)
 With this modification, we can easily move load1 from bbs1 to bbs5, which is in another voltage level:
 ```java
 new MoveFeederBayBuilder()
@@ -496,7 +496,7 @@ new MoveFeederBayBuilder()
         .build()
         .apply(network);
 ```
-![Load1 in VL2.svg](img/networkNodeBreakerLoad1InVl2.svg)
+![Load1 in VL2.svg](../img/networkNodeBreakerLoad1InVl2.svg)
 Class: `MoveFeederBay`
 
 ## Line splitting and tapping
@@ -512,13 +512,13 @@ It takes as input:
 - The ID of the bus or busbar section in the switching voltage level where the lines will be connected.
 - The IDs for the two new line segments.
 - Optionally, names for the two new line segments.
-- Optionally, position orders for the new lines to create [`ConnectablePosition` extensions](../grid_model/extensions.md#connectable-position) for visualization.
+- Optionally, position orders for the new lines to create [`ConnectablePosition` extensions](../../grid_model/extensions.md#connectable-position) for visualization.
 
 When applied, the original line is removed and two new lines are created. Switches are automatically created in the 
 switching voltage level to connect the new lines to the specified bus or busbar section, according to the voltage level topology.
 
 For instance, let's look at this network area diagram of a network with three voltage levels:
-![Network area diagram](img/networkNodeBreakerAreaDiagram.svg)
+![Network area diagram](../img/networkNodeBreakerAreaDiagram.svg)
 
 We can connect a fictitious voltage level `VL_TEST` on the line between `VL3` and `VL2`:
 ```java
@@ -529,7 +529,7 @@ new ConnectVoltageLevelOnLineBuilder()
         .apply(network);
 ```
 The associated network area diagram is:
-![Network area diagram connect voltage level on line](img/networkNodeBreakerAreaDiagramConnectVlOnLine.svg)
+![Network area diagram connect voltage level on line](../img/networkNodeBreakerAreaDiagramConnectVlOnLine.svg)
 The line between `VL3` and `VL2` is now connected to the fictitious voltage level `VL_TEST` and cut in two lines.
 
 Class: `ConnectVoltageLevelOnLine`
@@ -575,10 +575,10 @@ It takes as input:
 - Optionally, the name for the two line segments.
 - The original line to be cut.
 - The `LineAdder` for the new line connecting the existing voltage level to the tee point.
-- Optionally, a position order for the new line connection to create [`ConnectablePosition` extensions](../grid_model/extensions.md#connectable-position) for visualization.
+- Optionally, a position order for the new line connection to create [`ConnectablePosition` extensions](../../grid_model/extensions.md#connectable-position) for visualization.
 
 For instance, let's look at this network area diagram of a network with three voltage levels:
-![Network area diagram](img/networkNodeBreakerAreaDiagram.svg)
+![Network area diagram](../img/networkNodeBreakerAreaDiagram.svg)
 
 We can connect a fictitious voltage level `VL_TEST` on the line between `VL3` and `VL2` through a tee point:
 ```java
@@ -598,7 +598,7 @@ new CreateLineOnLineBuilder()
         .apply(network);
 ```
 The associated network area diagram is:
-![Network area tee point](img/networkNodeBreakerAreaDiagramTeePoint.svg)!
+![Network area tee point](../img/networkNodeBreakerAreaDiagramTeePoint.svg)!
 The line between `VL3` and `VL2` is now connected to the fictitious voltage level `VL_TEST` via a new line. 
 A fictitious voltage level has been created to represent the tee point.
 

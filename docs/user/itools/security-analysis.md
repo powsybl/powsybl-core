@@ -20,7 +20,7 @@ There are two main implementations for the `ContingenciesProviderFactory` that c
 
 ## Usage
 
-``` shell
+```console
 $> itools security-analysis --help
 usage: itools [OPTIONS] security-analysis [--actions-file <FILE>] --case-file
        <FILE> [--contingencies-file <FILE>] [--external] [--help] [-I
@@ -176,7 +176,7 @@ implementations.
 
 ### Example 1
 The following example shows how to run a security analysis simulation to detect only pre-contingency violations for a given network:
-```
+```console
 $> itools security-analysis --case-file 20170322_1844_SN3_FR2.uct
 ```
 
@@ -195,7 +195,7 @@ Pre-contingency violations:
 The following example shows how to run a security analysis simulation to detect the post-contingency violations status of a given network and a set of contingencies.
 
 **Content of the contingencies.groovy file:**``
-```
+```console
 $> cat contingencies.groovy
 contingency('HV_line_1') {
     equipments 'NHV1_NHV2_1'
@@ -206,7 +206,7 @@ contingency('HV_line_2') {
 ```
 
 To run a post-contingencies security analysis, use the `--contingencies-file` argument:
-```
+```console
 $> itools security-analysis --case-file eurostag_example.xiidm --contingencies-file contingencies.groovy
 Loading network 'eurostag_example.xiidm'
 Pre-contingency violations:
@@ -369,7 +369,7 @@ The "version" field of a JSON action list must be located at the top of the obje
 
 #### Output
 
-``` shell
+```text
 Pre-contingency violations:
 +--------+---------------+-----+---------+--------------+----------------+----------------+-------+-------+------------------+----------------+
 | Action | Equipment (0) | End | Country | Base voltage | Violation type | Violation name | Value | Limit | abs(value-limit) | Loading rate % |
@@ -405,14 +405,14 @@ itools security-analysis \
   --output-file "/tmp/result.json" --output-format JSON
 ```
 A result can show that no more limit violations exist when `operatorStrategyResults:limitViolations` is empty.
-```json 
-...
+```json
+// ...
 "operatorStrategyResults" : [ {
     "conditionalActionsResults" : [ {
       "conditionalActionsId" : "strategy_gen_load",
       "status" : "CONVERGED",
       "limitViolationsResult" : {
-        "limitViolations" : [ ],  <== no more limit violations
+        "limitViolations" : [ ],  // no more limit violations
         "actionsTaken" : [ ]
       }
     }]
@@ -505,7 +505,7 @@ itools security-analysis \
 
 #### Output
 The scaling affects results as pre-contingency violations
-``` shell
+```text
 Pre-contingency violations:
 +--------+---------------+-------+---------+--------------+----------------+----------------+----------+----------+------------------+----------------+
 | Action | Equipment (1) | End   | Country | Base voltage | Violation type | Violation name | Value    | Limit    | abs(value-limit) | Loading rate % |
@@ -513,4 +513,3 @@ Pre-contingency violations:
 |        | NHV1_NHV2_1   | VLHV1 | FR      |          380 | CURRENT        | permanent      | 456,7690 | 414,0000 |          42,7690 |          99,30 |
 +--------+---------------+-------+---------+--------------+----------------+----------------+----------+----------+------------------+----------------+
 ```
-***

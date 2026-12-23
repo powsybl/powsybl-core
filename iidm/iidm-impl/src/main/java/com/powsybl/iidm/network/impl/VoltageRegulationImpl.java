@@ -257,7 +257,7 @@ public class VoltageRegulationImpl implements VoltageRegulationExt {
             false,
             isRegulating(),
             isWithTerminal(),
-            getMode(),
+            newMode,
             network.get().getMinValidationLevel(),
             network.get().getReportNodeContext().getReportNode());
         setModeOnCurrentVariant(newMode);

@@ -63,7 +63,15 @@ public class TimeNodeCalc extends AbstractSingleChildNodeCalc {
         generator.writeEndObject();
     }
 
+    /**
+     * @deprecated Use {@link #parseJson(JsonParser, int)} instead.
+     */
+    @Deprecated(forRemoval = true)
     static NodeCalc parseJson(JsonParser parser) throws IOException {
+        return parseJson(parser, 0);
+    }
+
+    static NodeCalc parseJson(JsonParser parser, int depth) throws IOException {
         NodeCalc child = null;
         JsonToken token;
         while ((token = parser.nextToken()) != null) {
@@ -77,7 +85,7 @@ public class TimeNodeCalc extends AbstractSingleChildNodeCalc {
                     }
                     return new TimeNodeCalc(child);
                 }
-                case FIELD_NAME -> child = NodeCalc.parseJson(parser, token);
+                case FIELD_NAME -> child = NodeCalc.parseJson(parser, token, depth);
                 default -> throw NodeCalc.createUnexpectedToken(token);
             }
         }

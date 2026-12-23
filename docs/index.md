@@ -10,12 +10,11 @@ to build state-of-the-art applications.
 
 Check the [Getting started](./user/index.md) and [Configuration](./user/configuration/index.md) pages to learn how to install and configure PowSyBl.
 
+% TODO: fix links when pages are added
 ```{toctree}
 ---
 maxdepth: 2
 hidden: true
-todo:
-    - fix links when pages are added
 ---
 grid_exchange_formats/index
 grid_model/index.md

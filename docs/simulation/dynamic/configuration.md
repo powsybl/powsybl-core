@@ -42,7 +42,7 @@ The parameters may also be overridden with a JSON file, in which case the config
   "stopTime" : 1,
   "debugDir": "/tmp/debugDir",
   "extensions" : {
-    ...
+    // ...
   }
 }
 ```

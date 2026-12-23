@@ -3,7 +3,7 @@
 The `loadflow` command loads a grid file and run a [load flow](../../simulation/loadflow/index.md) simulation. In the end, the results and the modified network can be exported to files.
 
 ## Usage
-```
+```console
 $> itools loadflow --help
 usage: itools [OPTIONS] loadflow --case-file <FILE> [-E <property=value>]
               [--export-parameters <EXPORT_PARAMETERS>] [--help] [-I <property=value>]
@@ -77,7 +77,7 @@ The expected results are described in the [load flow documentation](../../simula
 
 ## Examples
 The following example shows how to run a power flow simulation, using the default configuration:
-```
+```console
 $> itools loadflow --case-file case.xiidm
 Loading network 'case.xiidm'
 loadflow results:
@@ -95,7 +95,7 @@ Components results:
 ```
 
 The following example shows how to run a power flow simulation, using a parameter file:
-```
+```console
 $> itools loadflow --case-file case.xiidm --parameters-file loadflowparameters.json
 loadflow results:
 +--------+-----------------------------------------------------------------------------------------+
