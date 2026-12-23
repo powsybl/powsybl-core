@@ -683,6 +683,92 @@ class CreateFeederBayTest extends AbstractModificationTest {
         assertEquals(Optional.of(55), position.getFeeder().getOrder());
     }
 
+    @Test
+    void testWithIsolatedBusbarSectionWithoutPosition() {
+        Network network = createNetworkWithBusbarSectionWithoutPosition();
+
+        createLoadFeederBay(network, "L2", "VL_1_1", 1);
+
+        assertLoadPositionOrder(network, "L2", 1);
+    }
+
+    @Test
+    void testWithConnectedBusbarSectionWithoutPosition() {
+        Network network = createNetworkWithBusbarSectionWithoutPosition();
+        connectBusbarSectionWithoutPosition(network);
+
+        createLoadFeederBay(network, "L2", "VL_1_1", 1);
+
+        assertLoadPositionOrder(network, "L2", 1);
+    }
+
+    @Test
+    void testFeedersBehindBusbarSectionWithoutPositionAreIgnored() {
+        Network network = createNetworkWithBusbarSectionWithoutPosition();
+        connectBusbarSectionWithoutPosition(network);
+        createLoadFeederBay(network, "L2", "BBS_NO_POSITION", 10);
+
+        // Only the order 0 of L1 is taken into account, not the order 10 of L2
+        Optional<Range<Integer>> expectedRange = Optional.of(Range.of(1, Integer.MAX_VALUE));
+        assertEquals(expectedRange, getUnusedOrderPositionsAfter(network.getBusbarSection("VL_1_1")));
+        assertEquals(expectedRange, getUnusedOrderPositionsBefore(network.getBusbarSection("VL_1_2")));
+        assertLoadPositionOrder(network, "L2", 10);
+    }
+
+    /**
+     * Voltage level with two positioned busbar sections, a load of order 0 on the first one, and an isolated busbar
+     * section without {@link BusbarSectionPosition} extension.
+     */
+    private static Network createNetworkWithBusbarSectionWithoutPosition() {
+        Network network = Network.create("test", "test");
+        VoltageLevel vl = network.newVoltageLevel()
+            .setId("VL")
+            .setNominalV(225.0)
+            .setTopologyKind(TopologyKind.NODE_BREAKER)
+            .add();
+        new CreateVoltageLevelTopologyBuilder()
+            .withVoltageLevelId("VL")
+            .withAlignedBusesOrBusbarCount(1)
+            .withSectionCount(2)
+            .withSwitchKinds(SwitchKind.BREAKER)
+            .build()
+            .apply(network, true, ReportNode.NO_OP);
+        createLoadFeederBay(network, "L1", "VL_1_1", 0);
+        vl.getNodeBreakerView().newBusbarSection()
+            .setId("BBS_NO_POSITION")
+            .setNode(vl.getNodeBreakerView().getMaximumNodeIndex() + 1)
+            .add();
+        return network;
+    }
+
+    private static void connectBusbarSectionWithoutPosition(Network network) {
+        int node1 = network.getBusbarSection("VL_1_1").getTerminal().getNodeBreakerView().getNode();
+        int node2 = network.getBusbarSection("BBS_NO_POSITION").getTerminal().getNodeBreakerView().getNode();
+        createSwitch(network.getVoltageLevel("VL"), "BBS_NO_POSITION_DISCONNECTOR", SwitchKind.DISCONNECTOR, false, node1, node2);
+    }
+
+    private static void createLoadFeederBay(Network network, String loadId, String busbarSectionId, int positionOrder) {
+        LoadAdder loadAdder = network.getVoltageLevel("VL").newLoad()
+            .setId(loadId)
+            .setP0(0)
+            .setQ0(0);
+        new CreateFeederBayBuilder()
+            .withInjectionAdder(loadAdder)
+            .withBusOrBusbarSectionId(busbarSectionId)
+            .withInjectionPositionOrder(positionOrder)
+            .withInjectionDirection(BOTTOM)
+            .build()
+            .apply(network, true, ReportNode.NO_OP);
+    }
+
+    private static void assertLoadPositionOrder(Network network, String loadId, int expectedOrder) {
+        Load load = network.getLoad(loadId);
+        assertNotNull(load);
+        ConnectablePosition<Load> position = load.getExtension(ConnectablePosition.class);
+        assertNotNull(position);
+        assertEquals(Optional.of(expectedOrder), position.getFeeder().getOrder());
+    }
+
     private static Network createNetworkWithInternalLine() {
         Network network = Network.create("testNetwork", "test");
 
