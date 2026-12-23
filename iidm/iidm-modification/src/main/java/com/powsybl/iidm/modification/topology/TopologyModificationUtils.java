@@ -285,11 +285,13 @@ public final class TopologyModificationUtils {
     /**
      * Utility method that associates a busbar section position index to the orders taken by all the connectables
      * of the busbar sections of this index.
+     * Busbar sections without {@link BusbarSectionPosition} extension, and feeders reachable only through them, are ignored.
      **/
     static NavigableMap<Integer, List<Integer>> getSliceOrdersMap(VoltageLevel voltageLevel) {
         // Compute the map of connectables by busbar sections
         Map<BusbarSection, Set<ConnectableAndSide>> connectablesByBbs = new LinkedHashMap<>();
         voltageLevel.getConnectableStream(BusbarSection.class)
+                .filter(bbs -> bbs.getExtension(BusbarSectionPosition.class) != null)
                 .forEach(bbs -> fillConnectablesMap(bbs, connectablesByBbs));
 
         // Merging the map by section index
@@ -338,7 +340,7 @@ public final class TopologyModificationUtils {
                 Connectable<?> connectable = terminal.getConnectable();
                 if (connectable instanceof BusbarSection otherBbs) {
                     BusbarSectionPosition otherBbPosition = otherBbs.getExtension(BusbarSectionPosition.class);
-                    if (otherBbPosition.getSectionIndex() == bbSection) {
+                    if (otherBbPosition != null && otherBbPosition.getSectionIndex() == bbSection) {
                         connectablesByBbs.put(otherBbs, connectables);
                         return TraverseResult.CONTINUE;
                     } else {
@@ -417,6 +419,7 @@ public final class TopologyModificationUtils {
      * index of the given busbar section and the minimum position on the given busbar section.
      * For two busbar sections with following indexes BBS1 with used orders 1,2,3 and BBS2 with used orders 7,8, this method
      * applied to BBS2 will return a range from 4 to 6.
+     * Other busbar sections without {@link BusbarSectionPosition} extension, and feeders reachable only through them, are ignored.
      */
     public static Optional<Range<Integer>> getUnusedOrderPositionsBefore(BusbarSection bbs) {
         BusbarSectionPosition busbarSectionPosition = bbs.getExtension(BusbarSectionPosition.class);
@@ -440,6 +443,7 @@ public final class TopologyModificationUtils {
      * index of the given busbar section and the maximum position on the given busbar section.
      * For two busbar sections with following indexes BBS1 with used orders 1,2,3 and BBS2 with used orders 7,8, this method
      * applied to BBS1 will return a range from 4 to 6.
+     * Other busbar sections without {@link BusbarSectionPosition} extension, and feeders reachable only through them, are ignored.
      */
     public static Optional<Range<Integer>> getUnusedOrderPositionsAfter(BusbarSection bbs) {
         BusbarSectionPosition busbarSectionPosition = bbs.getExtension(BusbarSectionPosition.class);
@@ -461,6 +465,7 @@ public final class TopologyModificationUtils {
      * Get the range of connectable positions delimited by neighbouring busbar sections, for a given busbar section.
      * If the range is empty (for instance if positions max on left side is above position min on right side), the range returned is empty.
      * Note that the connectable positions needs to be in ascending order in the voltage level for ascending busbar section index positions.
+     * Other busbar sections without {@link BusbarSectionPosition} extension, and feeders reachable only through them, are ignored.
      */
     public static Optional<Range<Integer>> getPositionRange(BusbarSection bbs) {
         BusbarSectionPosition positionExtension = bbs.getExtension(BusbarSectionPosition.class);
