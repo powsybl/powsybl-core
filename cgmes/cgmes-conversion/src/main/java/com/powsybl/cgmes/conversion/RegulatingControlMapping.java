@@ -212,8 +212,6 @@ public class RegulatingControlMapping {
         // Create the regulation
         if (checkControlMode(regulatingControl.mode(), ACTIVE_POWER)) {
             phaseTapChanger.setRegulationMode(PhaseTapChanger.RegulationMode.ACTIVE_POWER_CONTROL);
-        } else if (checkControlMode(regulatingControl.mode(), CURRENT_FLOW)) {
-            phaseTapChanger.setRegulationMode(PhaseTapChanger.RegulationMode.CURRENT_LIMITER);
         } else {
             context.ignored(regulatingControlId, "Unsupported TapChangerControl mode: " + regulatingControl.mode());
             return;
