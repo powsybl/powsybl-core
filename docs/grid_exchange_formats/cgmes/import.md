@@ -750,6 +750,8 @@ This extension is provided by the `com.powsybl:powsybl-cgmes-extensions` module.
 The `TapPosition` of the IIDM `TapChanger` is copied from the CGMES SSH `step` if present. If not, it is copied from CGMES `SVtapStep` or `normalStep` from EQ.
 The `SolvedTapPosition` is copied from `SVtapStep` if the SV is imported, and left to `null` otherwise.
 
+A CGMES `TapChangerControl` with mode `currentFlow` is not supported for a `PhaseTapChanger`: no IIDM regulation is created and a message is logged.
+
 (cgmes-metadata-models-import)=
 ### CGMES metadata models
 
