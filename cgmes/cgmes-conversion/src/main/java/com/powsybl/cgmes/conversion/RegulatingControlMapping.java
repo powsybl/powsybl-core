@@ -112,6 +112,10 @@ public class RegulatingControlMapping {
         // Set the voltage regulation for this connectable
         setRegulatingControl(connectable, holder, regulatingControlId, "");
 
+        if (connectable instanceof StaticVarCompensator svc) {
+            applyStaticVarCompensatorEqSlope(svc);
+        }
+
         // StaticVarCompensator may use its own regulation data as alternative
         if (connectable instanceof StaticVarCompensator svc
             && context.config().getUseSvcRegulationDataAsAlternative()

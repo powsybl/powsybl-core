@@ -46,8 +46,8 @@ public class StaticVarCompensatorConversion extends AbstractConductingEquipmentC
         StaticVarCompensator svc = adder.add();
         addAliasesAndProperties(svc);
         convertedTerminalsWithOnlyEq(svc.getTerminal());
-        if (svc.getVoltageRegulation() != null && slope >= 0) {
-            svc.getVoltageRegulation().setSlope(slope);
+        if (slope >= 0) {
+            svc.setProperty(PROPERTY_SVC_EQ_SLOPE, String.valueOf(slope));
         }
 
         setRegulatingControlProperty(svc);
@@ -55,6 +55,7 @@ public class StaticVarCompensatorConversion extends AbstractConductingEquipmentC
             // VoltageRegulation is mandatory for SVC in IIDM.
             setDefaultRegulatingControlData(svc);
         }
+        applyStaticVarCompensatorEqSlope(svc);
 
         // Store default target voltage for later use during update of the targetValue.
         double defaultTargetVoltage = p.asDouble("voltageSetPoint");

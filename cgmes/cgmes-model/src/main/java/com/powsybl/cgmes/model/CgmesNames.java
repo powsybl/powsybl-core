@@ -198,6 +198,7 @@ public final class CgmesNames {
     public static final String HIGH_VOLTAGE_LIMIT = "highVoltageLimit";
     public static final String LOW_VOLTAGE_LIMIT = "lowVoltageLimit";
     public static final String SVC_EQ_VOLTAGE_SET_POINT = "svcEquipmentVoltageSetPoint";
+    public static final String SVC_EQ_SLOPE = "svcEquipmentSlope";
 
     public static final String ENERGY_IDENT_CODE_EIC = "energyIdentCodeEic";
     public static final String P_TOLERANCE = "pTolerance";

@@ -1217,6 +1217,7 @@ public class Conversion {
     public static final String PROPERTY_REGULATING_CONTROL = CGMES_PREFIX_ALIAS_PROPERTIES + REGULATING_CONTROL;
     public static final String PROPERTY_SUB_REGION_ID = CGMES_PREFIX_ALIAS_PROPERTIES + SUB_REGION_ID;
     public static final String PROPERTY_SVC_EQ_VOLTAGE_SET_POINT = CGMES_PREFIX_ALIAS_PROPERTIES + SVC_EQ_VOLTAGE_SET_POINT;
+    public static final String PROPERTY_SVC_EQ_SLOPE = CGMES_PREFIX_ALIAS_PROPERTIES + SVC_EQ_SLOPE;
     public static final String PROPERTY_SYNCHRONOUS_MACHINE_TYPE = CGMES_PREFIX_ALIAS_PROPERTIES + "synchronousMachineType";
     public static final String PROPERTY_TERMINAL = CGMES_PREFIX_ALIAS_PROPERTIES + TERMINAL;
     public static final String PROPERTY_TERMINAL_BOUNDARY = CGMES_PREFIX_ALIAS_PROPERTIES + TERMINAL_BOUNDARY;
@@ -1228,6 +1229,16 @@ public class Conversion {
     public static final String PROPERTY_TP_BD_ID = CGMES_PREFIX_ALIAS_PROPERTIES + "TP_BD_ID";
     public static final String PROPERTY_UNMAPPED_REGULATING_TERMINAL = CGMES_PREFIX_ALIAS_PROPERTIES + "unmappedRegulatingTerminal";
     public static final String PROPERTY_WIND_GEN_UNIT_TYPE = CGMES_PREFIX_ALIAS_PROPERTIES + "windGenUnitType";
+
+    public static void applyStaticVarCompensatorEqSlope(StaticVarCompensator svc) {
+        String slopeProperty = svc.getProperty(PROPERTY_SVC_EQ_SLOPE);
+        if (slopeProperty != null && svc.getVoltageRegulation() != null) {
+            double slope = Double.parseDouble(slopeProperty);
+            if (slope >= 0) {
+                svc.getVoltageRegulation().setSlope(slope);
+            }
+        }
+    }
 
     public static String getOperationalLimitPropertyName(String limitSubclass, boolean isInfiniteDuration, int duration, String tagProperty) {
         if (isInfiniteDuration) {
