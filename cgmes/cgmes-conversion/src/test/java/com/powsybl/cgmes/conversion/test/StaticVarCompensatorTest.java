@@ -7,10 +7,15 @@
  */
 package com.powsybl.cgmes.conversion.test;
 
+import com.powsybl.commons.datasource.GenericReadOnlyDataSource;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.StaticVarCompensator;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Path;
 
 import static com.powsybl.cgmes.conversion.test.ConversionUtil.readCgmesResources;
 import static org.junit.jupiter.api.Assertions.*;
@@ -48,6 +53,23 @@ class StaticVarCompensatorTest {
 
         svc = network.getStaticVarCompensator("StaticVarCompensator-reactivePower-svcControlMode-on");
         assertExpectedControl(svc, RegulationMode.REACTIVE_POWER, Double.NaN, 10.0, true);
+    }
+
+    @Test
+    void staticVarCompensatorSlopeCgmesRoundTripTest(@TempDir Path tmpDir) throws IOException {
+        String svcId = "StaticVarCompensator-slope";
+        double expectedSlope = 0.01;
+        Network network = readCgmesResources(DIR, "staticVarCompensator_slope_roundtrip_EQ.xml");
+        StaticVarCompensator svc = network.getStaticVarCompensator(svcId);
+        assertEquals(expectedSlope, svc.getVoltageRegulation().getSlope(), 1e-7);
+
+        String basename = "svc-slope-roundtrip";
+        network.write("CGMES", null, tmpDir.resolve(basename));
+
+        Network reimported = Network.read(new GenericReadOnlyDataSource(tmpDir, basename));
+        StaticVarCompensator reimportedSvc = reimported.getStaticVarCompensator(svcId);
+        assertNotNull(reimportedSvc);
+        assertEquals(expectedSlope, reimportedSvc.getVoltageRegulation().getSlope(), 1e-7);
     }
 
     private static void assertExpectedControl(StaticVarCompensator staticVarCompensator, RegulationMode defaultRegulationMode,
